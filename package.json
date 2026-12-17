@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "foleystage-prd",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FoleyStage（幕声）高保真 UI 原型与交互实验工坊（Vue 3 + Rsbuild 2 + TypeScript，无第三方 UI 框架）",
+  "scripts": {
+    "dev": "rsbuild dev --env-mode development --config build/rsbuild.dev.config.ts",
+    "build": "rsbuild build --env-mode production --config build/rsbuild.prod.config.ts",
+    "preview": "rsbuild preview --env-mode production --config build/rsbuild.prod.config.ts",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "rstest run",
+    "test:watch": "rstest watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,vue,json,md,css,scss}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,vue,json,md,css,scss}\""
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.88.0",
+    "markdown-it-ts": "1.1.8",
+    "morphdom": "2.7.8",
+    "pinia": "4.1.0",
+    "vue": "3.5.46",
+    "vue-router": "^5.6.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@rsbuild/core": "2.3.3",
+    "@rsbuild/plugin-sass": "2.0.1",
+    "@rsbuild/plugin-vue": "2.0.1",
+    "@rstest/adapter-rsbuild": "0.12.6",
+    "@rstest/core": "0.12.6",
+    "@types/node": "24.19.4",
+    "eslint": "10.4.1",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-vue": "10.9.0",
+    "globals": "17.6.0",
+    "prettier": "3.8.3",
+    "sass": "1.108.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.59.0",
+    "unplugin-auto-import": "21.1.0",
+    "unplugin-vue-components": "32.1.0",
+    "vue-tsc": "3.3.14"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=12.0.0"
+  }
+}

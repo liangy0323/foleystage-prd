@@ -1,0 +1,136 @@
+/**
+ * FoleyStage（幕声）桌面端视觉令牌 — 纯中性暗黑单主题（实测校准剪映桌面端灰阶）+ #2DD4BF 差异化品牌主色
+ *
+ * 严格遵循纯无色偏中性灰（R=G=B）：
+ * - 首页外框：app-shell__stage 底色 #181818，app-sidebar 与舞台内卡片同色 #242424，导航激活 #303030
+ * - 导演台/写作台：#121212/#141414 深黑缝隙 + #262626 哑光面板 + #1C1C1C 内凹槽位
+ * - 差异化品牌主色：#2DD4BF（青翠微光，区别于剪映 #00C1CD），按钮字体统一纯白 #FFFFFF
+ */
+
+:root,
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* 字体体系 */
+  --font-sans:
+    'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei UI',
+    'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* 桌面字阶（全站字号硬下限 12px，严禁出现小于 12px 的字体） */
+  --font-size-xs: 12px;
+  --font-size-sm: 12px;
+  --font-size-md: 13px;
+  --font-size-base: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --line-height-body: 1.55;
+  --line-height-compact: 1.4;
+
+  /* 间距标尺 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 统一圆角 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+
+  /* 主壳结构尺寸 */
+  --layout-sidebar-width: 224px;
+  --layout-sidebar-collapsed-width: 64px;
+  --layout-titlebar-height: 46px;
+
+  /* 动效节奏 */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-normal: 200ms;
+  --duration-layout: 220ms;
+
+  /* 浮层层级 */
+  --z-drawer: 1000;
+  --z-dialog: 1100;
+  --z-overlay-stack: 1200;
+  --z-popover: 1250;
+  --z-toast: 2200;
+
+  /* ==================== 纯中性暗黑灰阶（实测像素校准，零蓝偏） ==================== */
+  --bg-canvas: #181818;
+  --bg-sidebar: #242424;
+  --bg-editor-canvas: #121212;
+  --bg-editor-topbar: #141414;
+  --bg-surface: #242424;
+  --bg-panel: #262626;
+  --bg-surface-elevated: #2c2c2c;
+  --bg-field: #1c1c1c;
+  --bg-field-focus: #202020;
+  --bg-backdrop: rgb(0 0 0 / 62%);
+  --bg-subtle: rgb(255 255 255 / 5%);
+  --bg-hover: rgb(255 255 255 / 8%);
+  --bg-active: #333333;
+  --bg-nav-hover: rgb(255 255 255 / 5.5%);
+  --bg-nav-active: #303030;
+  --segmented-track: #242424;
+  --segmented-active: #383838;
+  --segmented-edge: rgb(255 255 255 / 10%);
+
+  /* 文字四阶（纯中性灰白） */
+  --text-primary: #f0f0f0;
+  --text-secondary: #a3a3a3;
+  --text-muted: #737373;
+  --text-disabled: #4d4d4d;
+
+  /* 精细发丝边框 */
+  --border-subtle: rgb(255 255 255 / 6.5%);
+  --border-default: rgb(255 255 255 / 10%);
+  --border-strong: rgb(255 255 255 / 18%);
+  --bevel-top: inset 0 1px 0 rgb(255 255 255 / 6%);
+
+  /* 差异化唯一品牌主色：#2DD4BF（幕声青翠），按钮字体统一纯白 */
+  --color-primary: #2dd4bf;
+  --color-primary-hover: #22c4b0;
+  --color-primary-active: #14b8a6;
+  --color-primary-contrast: #ffffff;
+  --btn-text: #ffffff;
+  --color-primary-soft: rgb(45 212 191 / 13%);
+  --color-primary-soft-hover: rgb(45 212 191 / 20%);
+  --color-primary-border: rgb(45 212 191 / 38%);
+  --color-primary-focus: rgb(45 212 191 / 20%);
+  --color-primary-glow: rgb(45 212 191 / 34%);
+
+  /* 阴影 */
+  --shadow-card: 0 2px 8px -4px rgb(0 0 0 / 48%);
+  --shadow-card-hover: 0 12px 28px -12px rgb(0 0 0 / 72%), 0 2px 6px -2px rgb(0 0 0 / 38%);
+  --shadow-popover: 0 24px 56px -16px rgb(0 0 0 / 82%), 0 4px 12px -2px rgb(0 0 0 / 48%);
+
+  /* 播控硬件质感圆键 */
+  --transport-bg: linear-gradient(180deg, #343434 0%, #282828 100%);
+  --transport-border: rgb(255 255 255 / 14%);
+  --transport-fg: #ffffff;
+  --transport-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 3px 10px -4px rgb(0 0 0 / 68%);
+
+  /* 语义状态色 */
+  --color-success: #34d399;
+  --color-success-soft: rgb(52 211 153 / 13%);
+  --color-success-border: rgb(52 211 153 / 30%);
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgb(251 191 36 / 13%);
+  --color-warning-border: rgb(251 191 36 / 34%);
+  --color-danger: #f87171;
+  --color-danger-hover: #ef4444;
+  --color-danger-contrast: #ffffff;
+  --color-danger-soft: rgb(248 113 113 / 13%);
+  --color-danger-border: rgb(248 113 113 / 32%);
+  --color-info: #60a5fa;
+  --color-info-soft: rgb(96 165 250 / 12%);
+  --color-info-border: rgb(96 165 250 / 32%);
+  --status-danger-solid: #c93228;
+  --focus-ring-color: var(--color-primary);
+}

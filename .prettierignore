@@ -1,0 +1,9 @@
+dist/
+.rstest/
+node_modules/
+pnpm-lock.yaml
+auto-imports.d.ts
+components.d.ts
+# Keep the upstream Liquid Glass renderer byte-for-byte intact.
+src/engine/liquid-glass/engine.ts
+src/engine/liquid-glass/dom-snapshot.ts
