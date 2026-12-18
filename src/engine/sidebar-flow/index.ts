@@ -1,40 +1,34 @@
 import fragmentSource from './flow.frag?raw';
+import { particles, SIZE, STRIDE } from './particles';
 
 const vertexSource = `
-  attribute vec2 position;
-  varying vec2 uv;
+  attribute vec4 particle;
+  attribute vec4 tint;
+  uniform float phase;
+  uniform float scale;
+  varying vec4 color;
+  varying float radius;
+
   void main() {
-    uv = position * .5 + .5;
-    gl_Position = vec4(position, 0., 1.);
+    vec2 p = particle.xy;
+    float free = max(0., particle.w);
+    float seed = dot(p, vec2(1.83, 2.47));
+    // 前后两层不同步起伏，位移均以首帧为基准，循环首尾相接。
+    float back = step(particle.w, -0.5);
+    float wave = p.x * .028 + p.y * .012 + back * 2.7;
+    float flow = p.y * .018 + back * 3.;
+    p.x += 9. * (sin(phase + flow) - sin(flow));
+    p.y += 6. * (sin(wave - phase * 2.) - sin(wave));
+    p.y += 3. * (cos(phase + flow) - cos(flow));
+    p.xy += free * vec2(3. * (sin(seed + 2.*phase) - sin(seed)), 6. * (cos(seed + 3.*phase) - cos(seed)));
+
+    color = tint;
+    color.a *= 1. - .25 * free * (1. - cos(3.*phase));
+    radius = particle.z * scale * .5;
+    gl_PointSize = 2. * radius + 1.;
+    gl_Position = vec4(p / ${SIZE}. * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
   }
 `;
-
-// 坐标按 224 × 224 的侧栏画布定义，控制点在水平方向等距分布。
-function silkCurves(phase: number) {
-  const sway = Math.sin(phase);
-  const lift = Math.cos(phase);
-  return [
-    [116 + 9 * sway, 183 + 16 * lift, 57 + 22 * sway, 97 - 9 * lift],
-    [178 - 8 * lift, 211 - 14 * sway, 18 + 11 * lift, 64 + 10 * sway],
-    [154 - 14 * sway, 66 + 22 * lift, 70 - 14 * lift, 140 + 9 * sway],
-    [129 + 14 * lift, 119 - 10 * lift, 66 + 24 * sway, 177 - 13 * lift],
-    [148 - 11 * lift, 205 - 18 * sway, 139 + 12 * lift, 117 + 19 * sway],
-    [196 + 8 * sway, 128 - 18 * lift, 201 + 12 * sway, 86 - 8 * lift],
-  ];
-}
-
-// 无 WebGL 时复用首帧的控制点，每组线合为一条 SVG 路径。
-export function staticSilkPaths() {
-  const curves = silkCurves(0);
-  return [9, 6, 5].map((count, group) => {
-    const start = curves[group * 2];
-    const end = curves[group * 2 + 1];
-    return Array.from({ length: count + 1 }, (_, i) => {
-      const [a, b, c, d] = start.map((value, j) => value + ((end[j] - value) * i) / count);
-      return `M0 ${a} C74.67 ${b} 149.33 ${c} 224 ${d}`;
-    }).join(' ');
-  });
-}
 
 function attachShader(gl: WebGLRenderingContext, program: WebGLProgram, type: number, source: string): void {
   const shader = gl.createShader(type);
@@ -45,10 +39,10 @@ function attachShader(gl: WebGLRenderingContext, program: WebGLProgram, type: nu
   gl.deleteShader(shader);
 }
 
-/** 全屏三角形只覆盖侧栏插画区域。上下文丢失后由宿主重新创建。 */
+/** 点阵只上传一次，逐帧通过相位驱动顶点着色器。 */
 export function createSidebarFlow(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl', {
-    alpha: false,
+    alpha: true,
     antialias: false,
     depth: false,
     stencil: false,
@@ -75,27 +69,29 @@ export function createSidebarFlow(canvas: HTMLCanvasElement) {
 
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const position = gl.getAttribLocation(program, 'position');
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, particles, gl.STATIC_DRAW);
+    const bytes = Float32Array.BYTES_PER_ELEMENT;
+    for (const [index, name] of ['particle', 'tint'].entries()) {
+      const location = gl.getAttribLocation(program, name);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, 4, gl.FLOAT, false, STRIDE * bytes, index * 4 * bytes);
+    }
 
-    const curves = gl.getUniformLocation(program, 'curves[0]');
-    const resolution = gl.getUniformLocation(program, 'resolution');
-    const shell = gl.getUniformLocation(program, 'shell');
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const phase = gl.getUniformLocation(program, 'phase');
+    const scale = gl.getUniformLocation(program, 'scale');
     return {
-      resize(width: number, height: number, background: string) {
+      resize(width: number, height: number) {
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         gl.viewport(0, 0, width, height);
-        gl.uniform2f(resolution, width, height);
-        // 与 --bg-shell 的实际渲染色一致，避免渐隐处出现矩形边界。
-        const [r, g, b] = background.match(/[\d.]+/g)?.map(Number) ?? [];
-        gl.uniform3f(shell, r / 255, g / 255, b / 255);
+        gl.uniform1f(scale, width / SIZE);
       },
       draw(radians: number) {
-        gl.uniform4fv(curves, silkCurves(radians).flat());
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(phase, radians);
+        gl.drawArrays(gl.POINTS, 0, particles.length / STRIDE);
       },
       dispose,
     };

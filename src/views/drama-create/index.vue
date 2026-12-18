@@ -684,6 +684,8 @@ const handleSubmit = (): void => {
     characters: validCharacters,
   });
 
+  // 创建成功后由剧目持有封面地址，离开向导时不再释放。
+  coverPreviewUrl.value = '';
   toast.success(`已创建《${created.title}》，作品档案已落盘为 ${bibleFileName.value}`);
   void router.push({ name: 'drama-detail', params: { dramaId: created.id } });
 };

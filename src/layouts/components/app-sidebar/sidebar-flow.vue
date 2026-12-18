@@ -1,22 +1,24 @@
 <template>
   <div class="sidebar-flow" aria-hidden="true">
     <div class="sidebar-flow__surface">
-      <svg v-if="fallback" viewBox="0 0 224 224" preserveAspectRatio="none" fill="none">
-        <path v-for="(path, i) in paths" :key="i" :d="path" :stroke="['#516f6b', '#41505b', '#374648'][i]" />
-      </svg>
+      <canvas v-if="fallback" :width="SIZE * 2" :height="SIZE * 2" ref="still" />
       <canvas v-show="!fallback" ref="canvas" @webglcontextlost.prevent="onLost" @webglcontextrestored="onRestored" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { createSidebarFlow, staticSilkPaths } from '@/engine/sidebar-flow';
+import { createSidebarFlow } from '@/engine/sidebar-flow';
+import { drawStill, SIZE } from '@/engine/sidebar-flow/particles';
 
 const LOOP_MS = 36_000;
 const FRAME_MS = 1000 / 30;
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const fallback = ref(false);
-const paths = computed(staticSilkPaths);
+const still = useTemplateRef<HTMLCanvasElement>('still');
+watch(still, (el) => {
+  if (el) drawStill(el);
+});
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let renderer: ReturnType<typeof createSidebarFlow> = null;
 let frame = 0;
@@ -50,12 +52,9 @@ function sync() {
     fallback.value = true;
     return;
   }
-  const ratio = Math.min(window.devicePixelRatio, 2);
-  renderer.resize(
-    Math.round(el.clientWidth * ratio),
-    Math.round(el.clientHeight * ratio),
-    getComputedStyle(el).backgroundColor
-  );
+  // 至少两倍采样，低分屏上也保留粒子的亚像素移动。
+  const ratio = Math.max(2, Math.min(window.devicePixelRatio, 3));
+  renderer.resize(Math.round(el.clientWidth * ratio), Math.round(el.clientHeight * ratio));
   renderer.draw((elapsed / LOOP_MS) * Math.PI * 2);
   if (reducedMotion.matches) return;
   lastDraw = performance.now();
@@ -101,18 +100,13 @@ onBeforeUnmount(() => {
     inset: auto 0 0;
     height: min(100%, var(--layout-sidebar-width));
 
-    svg {
-      width: 100%;
-      height: 100%;
-      mask-image: linear-gradient(transparent 14%, black 36%, black 70%, transparent 96%);
-    }
+    mask-image: linear-gradient(transparent 8%, black 26%, black 74%, transparent 96%);
   }
 
   canvas {
     display: block;
     width: 100%;
     height: 100%;
-    background-color: var(--bg-shell);
   }
 }
 </style>

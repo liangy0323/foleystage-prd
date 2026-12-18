@@ -606,8 +606,27 @@ export const useAppStore = defineStore('app', () => {
     workbenchCache[episodeId] = state;
   };
 
+  const releaseDramaCover = (url?: string) => {
+    if (!url?.startsWith('blob:')) return;
+    if (novels.value.some((item) => item.coverUrl === url) || dramas.value.some((item) => item.coverUrl === url))
+      return;
+    URL.revokeObjectURL(url);
+  };
+
+  const updateDramaInfo = (id: string, patch: Partial<Pick<DramaProject, 'title' | 'coverUrl'>>): void => {
+    const drama = getDramaById(id);
+    if (!drama) return;
+    const previous = drama.coverUrl;
+    Object.assign(drama, patch);
+    if (previous !== drama.coverUrl) releaseDramaCover(previous);
+    drama.updatedAt = '刚刚更新';
+    markEdit(id);
+  };
+
   const deleteDrama = (dramaId: string): void => {
+    const coverUrl = getDramaById(dramaId)?.coverUrl;
     dramas.value = dramas.value.filter((item) => item.id !== dramaId);
+    releaseDramaCover(coverUrl);
   };
 
   const restoreSampleProjects = (): void => {
@@ -644,6 +663,7 @@ export const useAppStore = defineStore('app', () => {
     addNovelChapter,
     updateNovelChapter,
     createDramaWithCast,
+    updateDramaInfo,
     updateDramaBible,
     updateDramaCharacters,
     updateCharacterVoice,
