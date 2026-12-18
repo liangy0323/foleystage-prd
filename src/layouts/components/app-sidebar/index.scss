@@ -200,8 +200,7 @@
   &__poster {
     flex: none;
     width: 36px;
-    height: 36px;
-    border-radius: var(--radius-avatar);
+    --poster-radius: var(--radius-avatar);
   }
 
   &__recent-text {

@@ -1,7 +1,8 @@
 import { ROLE_COLORS } from '@/constants';
 import { confirmDialog, toast, useAudioPlayer } from '@/composables';
 import { useAppStore } from '@/stores';
-import type { DramaCharacterDraft, DramaEpisode, SelectOption, VoiceActorOption } from '@/types';
+import { formatDramaDuration, getEpisodeTrack } from '@/utils';
+import type { DramaCharacterDraft, SelectOption, VoiceActorOption } from '@/types';
 
 /**
  * 管理剧目详情中的单集和角色编辑。
@@ -18,7 +19,8 @@ export const useDramaDetail = () => {
     updateDramaCharacters,
     updateDramaBible,
   } = appStore;
-  const { playTrack, isTrackPlaying } = useAudioPlayer();
+  const player = useAudioPlayer();
+  const { playTrack, isTrackPlaying } = player;
 
   const roleTypeOptions: readonly SelectOption[] = [
     { value: 'narrator', label: '旁白' },
@@ -42,11 +44,14 @@ export const useDramaDetail = () => {
   const dramaId = computed(() => String(route.params.dramaId ?? ''));
   const drama = computed(() => getDramaById(dramaId.value));
 
-  const pageMeta = computed(() => {
+  const episodeRows = computed(() => {
     const project = drama.value;
-    if (!project) return undefined;
-    const source = project.sourceType === 'novel' ? '关联本地小说' : '自带文案';
-    return `${source} · ${project.episodes.length} 章节`;
+    if (!project) return [];
+    return project.episodes.map((episode) => ({ episode, track: getEpisodeTrack(project, episode) }));
+  });
+  const totalDuration = computed(() => {
+    const seconds = episodeRows.value.reduce((total, row) => total + (row.track?.duration ?? 0), 0);
+    return seconds ? formatDramaDuration(seconds) : '';
   });
 
   const activeTab = ref<'episodes' | 'cast' | 'bible'>('episodes');
@@ -60,21 +65,11 @@ export const useDramaDetail = () => {
   const tabOptions = computed(
     () =>
       [
-        { value: 'episodes', label: `章节列表 (${drama.value?.episodes.length ?? 0})` },
-        { value: 'cast', label: `角色与配音 (${drama.value?.characters.length ?? 0})` },
-        { value: 'bible', label: '作品档案' },
+        { value: 'episodes', label: '剧集列表', count: drama.value?.episodes.length },
+        { value: 'cast', label: '角色与配音', count: drama.value?.characters.length },
+        { value: 'bible', label: '作品档案', count: undefined },
       ] as const
   );
-
-  const dramaSummary = computed(() => {
-    if (!drama.value) return '';
-    if (drama.value.description.trim()) return drama.value.description.trim();
-    const firstLine = drama.value.worldBible
-      .split('\n')
-      .map((line) => line.replace(/^#+\s*/, '').trim())
-      .find((line) => line.length > 0 && !line.startsWith('《'));
-    return firstLine || '暂无作品简介，可在「作品档案」中补充立意与背景说明。';
-  });
 
   const isBibleDirty = computed(() => Boolean(drama.value && bibleDraft.value !== drama.value.worldBible));
 
@@ -99,12 +94,19 @@ export const useDramaDetail = () => {
     bibleDraft.value = drama.value.worldBible;
   };
 
-  watch(dramaId, syncDraftsFromStore, { immediate: true });
+  watch(
+    dramaId,
+    () => {
+      activeTab.value = 'episodes';
+      isCreateEpisodeOpen.value = false;
+      isVoicePickerOpen.value = false;
+      syncDraftsFromStore();
+    },
+    { immediate: true }
+  );
 
-  const formatEpisodeStatus = (status: DramaEpisode['status']): string => {
-    if (status === 'ready') return '已就绪';
-    if (status === 'reviewing') return '制作中';
-    return '草稿';
+  const stopEpisodePreview = (id: string): void => {
+    if (player.isTrackActive('drama-preview-' + id)) player.closePlayer();
   };
 
   const getBoundVoice = (voiceId: string): VoiceActorOption | undefined =>
@@ -132,6 +134,7 @@ export const useDramaDetail = () => {
     });
     if (!confirmed || drama.value !== currentDrama || !currentDrama.episodes.some((item) => item.id === episodeId))
       return;
+    stopEpisodePreview(episodeId);
     rebuildEpisodeFromChapter(drama.value.id, episodeId, chapterId);
     toast.success(`已重新同步「${title}」的正文快照`);
   };
@@ -140,13 +143,14 @@ export const useDramaDetail = () => {
     if (!drama.value) return;
     const currentDrama = drama.value;
     const confirmed = await confirmDialog({
-      title: '删除章节',
-      message: `确定删除章节「${title}」吗？该章节下的台词与试听草稿将一并移除。`,
+      title: '删除剧集',
+      message: `确定删除剧集「${title}」吗？该集下的台词与试听草稿将一并移除。`,
       type: 'danger',
       confirmText: '删除',
     });
     if (!confirmed || drama.value !== currentDrama || !currentDrama.episodes.some((item) => item.id === episodeId))
       return;
+    stopEpisodePreview(episodeId);
     deleteEpisode(drama.value.id, episodeId);
     toast.success(`已删除「${title}」`);
   };
@@ -213,17 +217,17 @@ export const useDramaDetail = () => {
     genderOptions,
     ageGroupOptions,
     drama,
-    pageMeta,
+    currentTrack: player.currentTrack,
+    episodeRows,
+    totalDuration,
     activeTab,
     isCreateEpisodeOpen,
     isVoicePickerOpen,
     castDrafts,
     bibleDraft,
     tabOptions,
-    dramaSummary,
     isBibleDirty,
     editingCharacter,
-    formatEpisodeStatus,
     getBoundVoice,
     isCharacterVoicePlaying,
     handleOpenEpisode,

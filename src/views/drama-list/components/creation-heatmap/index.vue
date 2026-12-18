@@ -1,16 +1,16 @@
 <template>
-  <section class="heatmap" aria-label="创作热力图">
-    <div v-if="calendar.activeDays" class="heatmap__heading">
-      <div class="heatmap__summary">
-        <span class="heatmap__title">创作足迹</span>
-        <span class="heatmap__days">
+  <section class="creation-heatmap" aria-label="创作热力图">
+    <div v-if="calendar.activeDays" class="creation-heatmap__heading">
+      <div class="creation-heatmap__summary">
+        <span class="creation-heatmap__title">创作足迹</span>
+        <span class="creation-heatmap__days">
           近一年活跃 <strong class="u-tabular">{{ calendar.activeDays }}</strong> 天
         </span>
       </div>
 
-      <div class="heatmap__meta">
-        <span v-if="props.demo" class="heatmap__note">示例数据</span>
-        <span class="heatmap__legend" aria-hidden="true">
+      <div class="creation-heatmap__meta">
+        <span v-if="props.demo" class="creation-heatmap__note">示例数据</span>
+        <span class="creation-heatmap__legend" aria-hidden="true">
           少
           <i v-for="level in [0, 1, 2, 3, 4]" :key="level" :data-level="level" />
           多
@@ -18,22 +18,22 @@
       </div>
     </div>
 
-    <div v-if="calendar.activeDays" class="heatmap__chart-wrap">
-      <div class="heatmap__chart">
-        <div class="heatmap__months" aria-hidden="true">
+    <div v-if="calendar.activeDays" class="creation-heatmap__chart-wrap">
+      <div class="creation-heatmap__chart">
+        <div class="creation-heatmap__months" aria-hidden="true">
           <span v-for="month in calendar.months" :key="month.column" :style="{ gridColumn: month.column + 1 }">
             {{ month.label }}
           </span>
         </div>
-        <div class="heatmap__week" aria-hidden="true">
+        <div class="creation-heatmap__week" aria-hidden="true">
           <span v-for="label in ['二', '四', '六']" :key="label">{{ label }}</span>
         </div>
-        <div class="heatmap__grid" role="group" aria-label="每日创作记录，使用方向键浏览">
+        <div class="creation-heatmap__grid" role="group" aria-label="每日创作记录，使用方向键浏览">
           <button
             v-for="(day, index) in calendar.days"
             :key="day.key"
             v-memo="[day, active === index, cursor === index]"
-            class="heatmap__cell"
+            class="creation-heatmap__cell"
             type="button"
             :data-level="day.level"
             :style="{ gridColumn: day.column + 1, gridRow: day.row + 1 }"
@@ -49,8 +49,11 @@
           >
             <span
               v-if="active === index"
-              class="heatmap__tooltip"
-              :class="{ 'heatmap__tooltip--start': day.column < 13, 'heatmap__tooltip--end': day.column > 39 }"
+              class="creation-heatmap__tooltip"
+              :class="{
+                'creation-heatmap__tooltip--start': day.column < 13,
+                'creation-heatmap__tooltip--end': day.column > 39,
+              }"
               role="tooltip"
               aria-hidden="true"
             >
@@ -64,7 +67,7 @@
 
     <base-empty
       v-else
-      class="heatmap__empty"
+      class="creation-heatmap__empty"
       size="sm"
       :image-width="90"
       title="暂无创作足迹"

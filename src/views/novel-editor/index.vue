@@ -11,9 +11,9 @@
 
     <div v-if="novel" class="novel-editor">
       <!-- 左栏：章节目录 -->
-      <aside class="panel chapters-col">
-        <header class="panel__head">
-          <span class="panel__title">章节目录</span>
+      <aside class="novel-panel chapters-col">
+        <header class="novel-panel__head">
+          <span class="novel-panel__title">章节目录</span>
           <button type="button" class="subtle-btn" @click="handleAddChapter">
             <plus :size="13" />
             <span>新章</span>
@@ -35,8 +35,8 @@
       </aside>
 
       <!-- 中栏：章节正文写作面 -->
-      <section v-if="activeChapter" class="panel writer-col">
-        <header class="panel__head">
+      <section v-if="activeChapter" class="novel-panel writer-col">
+        <header class="novel-panel__head">
           <input :value="activeChapter.title" type="text" class="writer-col__title-input" @input="handleTitleInput" />
           <span class="writer-col__hint">此处修改仅保存原小说，不影响已有声剧单集快照</span>
         </header>
@@ -49,9 +49,9 @@
       </section>
 
       <!-- 右栏：世界观 / 人物卡 / AI 写作助手大框 -->
-      <aside class="panel bible-col">
-        <header class="panel__head">
-          <span class="panel__title">设定与 AI 写作</span>
+      <aside class="novel-panel bible-col">
+        <header class="novel-panel__head">
+          <span class="novel-panel__title">设定与 AI 写作</span>
           <span class="meta-pill">Gemini / Qwen</span>
         </header>
         <div class="bible-col__body">

@@ -1,14 +1,15 @@
-.dramas-empty {
-  flex: 1;
-}
+@use '../../assets/styles/modules/drama' as drama;
 
-.dramas {
+.drama-hub {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 8px 4px 16px;
   container-type: inline-size;
+
+  &__empty {
+    flex: 1;
+  }
 
   &__tools,
   &__source {
@@ -20,10 +21,12 @@
   &__filter {
     flex: 0 0 124px;
   }
+
   &__source {
     gap: 7px;
     font-size: var(--font-size-md);
   }
+
   &__list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -50,9 +53,9 @@
 
   &__cover {
     flex: 0 0 56px;
-    aspect-ratio: 1;
-    border-radius: var(--radius-lg);
+    --poster-radius: var(--radius-lg);
   }
+
   &__play {
     position: absolute;
     inset: 0;
@@ -64,6 +67,7 @@
     backdrop-filter: blur(4px);
     color: var(--btn-text);
     transition: opacity var(--duration-fast);
+
     &:hover,
     &:focus-visible,
     &[aria-pressed='true'] {
@@ -88,14 +92,17 @@
   &__title {
     font-size: var(--font-size-base);
     font-weight: 600;
+
     &::after {
       content: '';
       position: absolute;
       inset: 0;
       border-radius: var(--radius-xl);
     }
+
     &:focus-visible {
       outline: none;
+
       &::after {
         outline: 2px solid var(--color-primary);
       }
@@ -108,10 +115,12 @@
     white-space: nowrap;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
+
     span + span {
       display: inline-flex;
       align-items: center;
     }
+
     span + span::before {
       content: '';
       width: 3px;
@@ -132,50 +141,42 @@
   }
 
   &__action {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    height: 32px;
-    padding: 0 16px;
-    border-radius: var(--radius-pill);
-    background: var(--text-primary);
-    color: var(--bg-workspace);
-    font-size: var(--font-size-md);
-    font-weight: 600;
-    transition: background-color var(--duration-fast);
-    &:hover,
-    &:focus-visible {
-      background: var(--color-primary);
-    }
+    @include drama.entry;
   }
 }
 
 @container (max-width: 740px) {
   .drama-row {
     gap: 10px;
+
     &__source {
       margin-right: 2px;
     }
+
     &__meta span:last-child {
       display: none;
     }
   }
 }
+
 @container (max-width: 610px) {
-  .drama-row__source {
-    display: none;
+  .drama-row {
+    &__source {
+      display: none;
+    }
   }
 }
+
 @container (max-width: 475px) {
   .drama-row {
     &__cover {
       flex-basis: 44px;
     }
+
     &__meta span + span {
       display: none;
     }
+
     &__action {
       padding: 0 10px;
     }

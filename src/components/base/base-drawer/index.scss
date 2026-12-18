@@ -1,36 +1,3 @@
-.base-drawer__overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  background-color: var(--bg-backdrop);
-  overflow: hidden;
-
-  &--rtl {
-    justify-content: flex-end;
-  }
-
-  &--ltr {
-    justify-content: flex-start;
-  }
-
-  &--ttb {
-    align-items: flex-start;
-  }
-
-  &--btt {
-    align-items: flex-end;
-  }
-
-  &--modeless {
-    background-color: transparent;
-    pointer-events: none;
-
-    .base-drawer {
-      pointer-events: auto;
-    }
-  }
-}
-
 .base-drawer {
   position: relative;
   display: flex;
@@ -56,6 +23,39 @@
 
   &--btt {
     border-top: 1px solid var(--border-default);
+  }
+
+  &__overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    background-color: var(--bg-backdrop);
+    overflow: hidden;
+
+    &--rtl {
+      justify-content: flex-end;
+    }
+
+    &--ltr {
+      justify-content: flex-start;
+    }
+
+    &--ttb {
+      align-items: flex-start;
+    }
+
+    &--btt {
+      align-items: flex-end;
+    }
+
+    &--modeless {
+      background-color: transparent;
+      pointer-events: none;
+
+      .base-drawer {
+        pointer-events: auto;
+      }
+    }
   }
 
   &__header {

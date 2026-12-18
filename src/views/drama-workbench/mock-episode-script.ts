@@ -86,11 +86,8 @@ export const formatClock = (seconds: number): string => {
  * 将播放秒数显示到十分之一秒，便于核对剪辑起点。
  */
 export const formatClockPrecise = (seconds: number): string => {
-  const safe = Math.max(0, seconds);
-  const min = Math.floor(safe / 60);
-  const sec = Math.floor(safe % 60);
-  const tenth = Math.floor((safe % 1) * 10);
-  return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${tenth}`;
+  const tenths = Math.floor(Math.max(0, seconds) * 10 + 1e-7);
+  return formatClock(tenths / 10) + '.' + (tenths % 10);
 };
 
 const RAINY_BLADE_EP1_SEED: readonly RawSeedLine[] = [

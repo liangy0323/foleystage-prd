@@ -14,7 +14,7 @@
           clearable
           class="voice-picker__search"
           aria-label="搜索配音演员"
-          placeholder="搜索音色、风格或引擎"
+          placeholder="搜索音色或风格"
         >
           <template #prefix>
             <base-icon icon="Search" :size="14" aria-hidden="true" />
@@ -75,7 +75,6 @@
                   {{ voice.source === 'clone' ? '本地克隆' : '预置声库' }}
                 </span>
                 <span class="voice-item__tag">{{ formatGender(voice.gender) }} · {{ formatAge(voice.ageGroup) }}</span>
-                <span class="voice-item__tag">{{ voice.provider }}</span>
               </div>
 
               <p class="voice-item__style">{{ voice.style }}</p>
@@ -88,11 +87,7 @@
     <template #footer="{ close }">
       <div class="voice-picker__foot">
         <span class="voice-picker__selected">
-          {{
-            selectedVoice
-              ? `已选：${selectedVoice.label}（${selectedVoice.provider}）`
-              : '点击播放可右下角试听，选择配音演员后确认'
-          }}
+          {{ selectedVoice ? `已选：${selectedVoice.label}` : '点击播放可右下角试听，选择配音演员后确认' }}
         </span>
 
         <div class="voice-picker__actions">

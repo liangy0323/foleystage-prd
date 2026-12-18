@@ -52,12 +52,12 @@
     color: var(--text-secondary);
     transition: background-color var(--duration-fast) ease;
 
-    &:hover {
+    &:hover:not(&--active) {
       background-color: var(--bg-nav-hover);
       color: var(--text-primary);
     }
 
-    &.settings-dialog__tab--active {
+    &--active {
       background-color: var(--bg-nav-active);
       color: var(--text-primary);
       font-weight: 600;

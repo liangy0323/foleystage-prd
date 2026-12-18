@@ -213,42 +213,44 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-.base-scrollbar__bar {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  z-index: 2;
-  border-radius: var(--radius-pill);
+.base-scrollbar {
+  &__bar {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    z-index: 2;
+    border-radius: var(--radius-pill);
 
-  &--vertical {
-    top: 2px;
-    width: 6px;
+    &--vertical {
+      top: 2px;
+      width: 6px;
 
-    .base-scrollbar__thumb {
-      width: 100%;
+      .base-scrollbar__thumb {
+        width: 100%;
+      }
+    }
+
+    &--horizontal {
+      left: 2px;
+      height: 6px;
+
+      .base-scrollbar__thumb {
+        height: 100%;
+      }
     }
   }
 
-  &--horizontal {
-    left: 2px;
-    height: 6px;
+  &__thumb {
+    position: relative;
+    display: block;
+    border-radius: var(--radius-pill);
+    background-color: var(--border-strong);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) ease;
 
-    .base-scrollbar__thumb {
-      height: 100%;
+    &:hover {
+      background-color: var(--text-muted);
     }
-  }
-}
-
-.base-scrollbar__thumb {
-  position: relative;
-  display: block;
-  border-radius: var(--radius-pill);
-  background-color: var(--border-strong);
-  cursor: pointer;
-  transition: background-color var(--duration-fast) ease;
-
-  &:hover {
-    background-color: var(--text-muted);
   }
 }
 

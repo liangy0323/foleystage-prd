@@ -1,42 +1,155 @@
-/* 只覆盖指定业务区中由子组件实际渲染的节点，避免修改基础组件的全局行为。 */
-.drama-workbench .drama-workbench__side-tabs .base-segmented__item {
-  flex: 1;
-  justify-content: center;
+/* 用父级 Block 限定子组件的内部节点。& &__element 保留外层作用域和原有选择器优先级。 */
+.base-page {
+  & &__content {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: 4px 20px 24px;
+  }
 }
-.base-page .base-page__content {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  padding: 4px 20px 24px;
+
+.app-sidebar {
+  & &__nav {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
 }
-.app-sidebar .app-sidebar__nav {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
+
+.ai-director {
+  & &__feed {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+  }
 }
-.ai-director .ai-director__feed {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+
+.line-inspector {
+  & &__content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px;
+  }
 }
-.line-inspector .line-inspector__content {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 14px;
+
+.script-stage {
+  & &__toolbar {
+    .base-segmented {
+      background-color: var(--bg-field);
+    }
+  }
+
+  & &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 4px 8px 20px;
+  }
 }
-.script-stage .script-stage__toolbar .base-segmented {
-  background-color: var(--bg-field);
+
+.wb-topbar {
+  @container (max-width: 980px) {
+    .base-button {
+      padding-inline: 8px;
+    }
+  }
 }
-.script-stage .script-stage__list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px 20px;
+
+.global-audio-player {
+  body:has(.create-footer, .markdown-drawer) & {
+    bottom: calc(var(--layout-page-footer-height) + var(--space-6));
+  }
 }
-@container (max-width:900px) {
-  .wb-topbar .base-button {
-    padding-inline: 8px;
+
+.markdown-drawer {
+  .md-editor[data-theme='dark'] {
+    --md-color: var(--text-primary);
+    --md-hover-color: var(--color-primary);
+    --md-bk-color: var(--bg-workspace);
+    --md-bk-color-outstand: var(--bg-surface);
+    --md-bk-hover-color: var(--bg-hover);
+    --md-border-color: var(--border-default);
+    --md-border-hover-color: var(--border-strong);
+    --md-border-active-color: var(--color-primary);
+    height: 100%;
+    border: none;
+    font-family: var(--font-sans);
+  }
+
+  &--preview .md-editor-input-wrapper {
+    display: none;
+  }
+
+  .md-editor .cm-editor .cm-scroller {
+    line-height: 1.85;
+    font-family: Consolas, 'SFMono-Regular', var(--font-sans);
+  }
+
+  .md-editor .cm-editor .cm-content {
+    padding: var(--space-4);
+    caret-color: var(--color-primary);
+  }
+
+  .md-editor-toolbar-wrapper {
+    --md-color: var(--text-secondary);
+    padding: 6px var(--space-3);
+    background-color: var(--bg-field);
+  }
+
+  .md-editor-preview {
+    --md-theme-heading-color: var(--text-primary);
+    padding: var(--space-6) var(--space-8);
+    color: var(--text-primary);
+    font-size: var(--font-size-reading);
+    line-height: 1.9;
+    word-break: normal;
+    overflow-wrap: anywhere;
+
+    h1 {
+      margin-top: 0;
+      font-size: 24px;
+    }
+
+    h2 {
+      font-size: var(--font-size-display);
+      border-left: 3px solid var(--color-primary);
+      padding-left: 10px;
+    }
+
+    li::marker,
+    a {
+      color: var(--color-primary);
+    }
+  }
+
+  &--with-player {
+    .md-editor-preview,
+    .md-editor .cm-editor .cm-content {
+      padding-bottom: calc(var(--layout-player-height) + var(--space-6) * 2);
+    }
+  }
+
+  @media (max-width: 760px) {
+    &--split {
+      .md-editor-content-wrapper {
+        flex-direction: column;
+      }
+
+      .md-editor-content-wrapper > .md-editor-custom-scrollbar {
+        flex: 1 1 0% !important;
+        width: 100% !important;
+        min-height: 0;
+      }
+
+      .md-editor-input-wrapper {
+        border-bottom: 1px solid var(--border-default);
+      }
+
+      .md-editor-resize-operate {
+        display: none !important;
+      }
+    }
   }
 }

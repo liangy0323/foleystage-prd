@@ -1,0 +1,214 @@
+@use '../../../../assets/styles/modules/drama' as drama;
+
+.episode-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 78px;
+  padding: 12px 0 12px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color var(--duration-fast);
+
+  &:hover,
+  &:focus-within,
+  &:has(:popover-open) {
+    background: var(--bg-subtle);
+  }
+
+  &__play,
+  &__index {
+    display: grid;
+    place-items: center;
+    flex: 0 0 32px;
+    height: 32px;
+    color: var(--text-secondary);
+    font-size: var(--font-size-md);
+    font-weight: 500;
+  }
+
+  &__play {
+    position: relative;
+    z-index: 1;
+    border-radius: var(--radius-circle);
+  }
+
+  &__play-icon {
+    display: none;
+  }
+
+  &:hover,
+  &:focus-within,
+  &--playing {
+    .episode-row__play {
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    .episode-row__play-icon {
+      display: block;
+    }
+
+    .episode-row__number {
+      display: none;
+    }
+
+    .episode-row__wave {
+      color: var(--color-primary);
+    }
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__top,
+  &__sub {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+
+  &__title,
+  &__snippet,
+  &__source {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  &__title {
+    font-size: var(--font-size-reading);
+    font-weight: 600;
+  }
+
+  &__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &__link:focus-visible::after {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  &__status {
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+
+    &[data-status='reviewing'] {
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    &[data-status='ready'] {
+      background-color: var(--color-success-soft);
+      color: var(--color-success);
+    }
+  }
+
+  &__source {
+    max-width: 46%;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+
+    svg {
+      display: inline-block;
+      vertical-align: -2px;
+      margin-right: 4px;
+    }
+  }
+
+  &__sub {
+    margin-top: 5px;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    gap: var(--space-3);
+  }
+
+  &__snippet {
+    max-width: 42em;
+    padding-left: var(--space-3);
+    border-left: 1px solid var(--border-strong);
+    line-height: 1.2;
+  }
+
+  &__audio {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 46px;
+    gap: var(--space-3);
+    margin-right: var(--space-2);
+    align-items: center;
+    color: var(--text-secondary);
+    font-size: var(--font-size-md);
+  }
+
+  &__wave {
+    width: 90px;
+    color: var(--text-muted);
+    transition: color var(--duration-fast);
+  }
+
+  &__action {
+    @include drama.entry;
+    white-space: nowrap;
+  }
+
+  &__more {
+    position: relative;
+    margin-left: -8px;
+  }
+
+  &__menu {
+    @include drama.menu;
+  }
+
+  &__delete {
+    color: var(--color-danger);
+  }
+
+  @container (max-width: 830px) {
+    gap: 10px;
+
+    &__wave,
+    &__snippet {
+      display: none;
+    }
+  }
+
+  @container (max-width: 580px) {
+    padding-left: 0;
+    gap: 6px;
+
+    &__source {
+      display: none;
+    }
+
+    &__action {
+      padding: 0 10px;
+    }
+
+    &__more {
+      margin-left: 0;
+    }
+
+    &__meta {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  @container (max-width: 435px) {
+    &__audio {
+      display: none;
+    }
+  }
+}

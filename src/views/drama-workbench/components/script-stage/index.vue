@@ -1,7 +1,7 @@
 <template>
   <section class="script-stage" aria-label="画本与台词舞台">
     <!-- 冷启动：新建章节待拆画本 -->
-    <div v-if="!props.isParsed" class="script-stage__cold">
+    <div v-if="!props.isParsed || props.isParsing" class="script-stage__cold">
       <div v-if="props.isParsing" class="script-stage__parsing">
         <base-spark-loading :size="44" :label="props.parseStageTitle" />
         <p class="script-stage__parsing-title">{{ props.parseStageTitle }}</p>
@@ -72,12 +72,13 @@
             <button
               type="button"
               class="script-stage__cast-main"
+              :aria-pressed="props.speakerFilter === char.id"
               :title="`按「${char.name}」筛选台词`"
               @click="handleToggleSpeakerFilter(char.id)"
             >
               <span class="script-stage__dot" :style="{ backgroundColor: char.color }" />
               <span class="script-stage__cast-name">{{ char.name }}</span>
-              <span class="script-stage__cast-engine">{{ char.ttsEngine || '未配音' }}</span>
+              <span class="script-stage__cast-count u-tabular">{{ speakerCounts.get(char.id) ?? 0 }}</span>
             </button>
             <button
               type="button"
@@ -91,6 +92,16 @@
           </div>
         </div>
 
+        <span class="script-stage__tip u-tabular">{{ props.sfxCount }} 音效 · 预估 {{ props.estimatedCost }}</span>
+        <base-button
+          variant="ghost"
+          size="sm"
+          :aria-pressed="multi"
+          title="多选台词，也可用 Ctrl / Shift 点击"
+          @click="handleMulti"
+        >
+          <base-icon icon="ListChecks" :size="14" />{{ multi ? '退出多选' : '多选' }}
+        </base-button>
         <base-button variant="ghost" size="sm" @click="emits('insertLine')">
           <base-icon icon="Plus" :size="14" aria-hidden="true" />
           插入台词
@@ -99,18 +110,29 @@
 
       <!-- 筛选与工具栏 -->
       <div class="script-stage__toolbar">
-        <base-segmented
-          :model-value="props.filterMode"
-          :options="filterOptions"
-          size="sm"
-          @update:model-value="emits('update:filterMode', $event as 'all' | 'flagged')"
-        />
+        <div class="script-stage__compact-filter">
+          <base-select
+            size="sm"
+            :model-value="props.filterMode"
+            :options="filterOptions"
+            aria-label="台词状态"
+            @update:model-value="emits('update:filterMode', $event as LineFilter)"
+          />
+        </div>
+        <div class="script-stage__filters">
+          <base-segmented
+            :model-value="props.filterMode"
+            :options="filterOptions"
+            size="sm"
+            @update:model-value="emits('update:filterMode', $event ?? 'all')"
+          />
+        </div>
 
         <div class="script-stage__search">
           <base-input
             :model-value="props.searchQuery"
             size="sm"
-            placeholder="搜索台词文本或情绪…"
+            placeholder="搜索台词、情绪或备注…"
             clearable
             @update:model-value="emits('update:searchQuery', String($event))"
           >
@@ -119,10 +141,34 @@
             </template>
           </base-input>
         </div>
-
-        <span class="script-stage__tip">点句即听 · 与下方时间轴双向同步</span>
       </div>
-
+      <div v-if="multi" class="script-stage__batch">
+        <base-button
+          variant="ghost"
+          size="xs"
+          @click="selectedIds = selectedIds.length === visibleLines.length ? [] : visibleLines.map((l) => l.id)"
+          >{{ selectedIds.length === visibleLines.length ? '清空' : '全选' }}</base-button
+        >
+        <span>已选 {{ selectedIds.length }} 句</span>
+        <base-button variant="secondary" size="xs" :disabled="!selectedIds.length" @click="editOpen = true"
+          >批量编辑</base-button
+        >
+        <base-button
+          variant="secondary"
+          size="xs"
+          :disabled="!selectedIds.length"
+          @click="emits('synthesize', selectedIds)"
+          >合成所选</base-button
+        >
+        <base-button
+          variant="ghost"
+          size="xs"
+          :disabled="!selectedIds.length"
+          @click="emits('deleteLines', selectedIds)"
+          >删除</base-button
+        >
+      </div>
+      <batch-edit v-model="editOpen" :count="selectedIds.length" :characters="props.characters" @apply="handleApply" />
       <!-- 快速核对（审听模式）浮条 -->
       <div v-if="props.isTriageMode && currentTriageLine" class="script-stage__triage">
         <div class="script-stage__triage-info">
@@ -147,7 +193,7 @@
           </base-button>
           <base-button variant="secondary" size="sm" @click="emits('triageReroll')">
             <base-icon icon="AudioWaveform" :size="14" aria-hidden="true" />
-            重抽此句
+            重新合成
           </base-button>
           <base-button variant="ghost" size="sm" @click="emits('exitTriage')">退出</base-button>
         </div>
@@ -160,23 +206,33 @@
             <article
               :id="`wb-line-${line.id}`"
               class="script-line"
+              tabindex="0"
+              @keydown.enter.self.prevent="handlePick(line.id, $event)"
+              @mousedown.shift.prevent
+              :aria-label="'第 ' + line.order + ' 句'"
+              :title="multi ? '单击勾选，Shift 连选' : undefined"
               :class="{
-                'script-line--selected': props.selectedLineId === line.id,
+                'script-line--selected': multi ? selectedIds.includes(line.id) : props.selectedLineId === line.id,
                 'script-line--playing': props.playingLineId === line.id,
                 'script-line--flagged': line.confidence !== undefined,
               }"
-              @click="emits('selectLine', line.id)"
+              @click="handlePick(line.id, $event)"
             >
-              <span
-                class="script-line__bar"
-                :style="{ backgroundColor: getChar(line.speakerId)?.color ?? 'var(--color-role-fallback)' }"
-                aria-hidden="true"
-              />
-
+              <div class="script-line__number u-tabular">
+                <input
+                  v-if="multi"
+                  type="checkbox"
+                  :aria-label="'选择第 ' + line.order + ' 句'"
+                  :checked="selectedIds.includes(line.id)"
+                  @click.stop="handlePick(line.id, $event)"
+                />
+                <span v-else-if="props.playingLineId === line.id" class="script-line__meter" aria-label="播放中"
+                  ><i /><i /><i /><i
+                /></span>
+                <span v-else>{{ String(line.order).padStart(2, '0') }}</span>
+              </div>
               <div class="script-line__body">
                 <div class="script-line__meta">
-                  <span class="script-line__order u-tabular">{{ String(line.order).padStart(2, '0') }}</span>
-
                   <span class="script-line__speaker">
                     <span
                       class="script-stage__dot"
@@ -192,8 +248,19 @@
                   </span>
 
                   <span v-if="line.audioState !== 'ready'" class="script-line__audio-tag">
-                    {{ line.audioState === 'stale' ? '待重算' : '待合成' }}
+                    {{ line.audioState === 'failed' ? '合成失败' : line.audioState === 'stale' ? '待重算' : '待合成' }}
                   </span>
+                  <button
+                    v-else
+                    type="button"
+                    class="script-line__review"
+                    :data-status="line.review"
+                    title="打开审听与备注"
+                    @click.stop="emits('inspect', line.id)"
+                  >
+                    {{ line.review === 'approved' ? '已通过' : line.review === 'rework' ? '待返工' : '待审听' }}
+                  </button>
+                  <base-icon v-if="line.note" :title="line.note" icon="MessageSquare" :size="13" />
 
                   <span v-if="line.confidence !== undefined" class="script-line__flag u-tabular">
                     <base-icon icon="AlertTriangle" :size="13" aria-hidden="true" />
@@ -207,6 +274,7 @@
                 </div>
 
                 <p class="script-line__text">{{ line.text }}</p>
+                <p v-if="line.note" class="script-line__note">{{ line.note }}</p>
 
                 <!-- 挂载音效图钉 -->
                 <div v-if="line.sfxPins.length > 0" class="script-line__sfx-row">
@@ -267,8 +335,8 @@
                 <base-button
                   variant="icon"
                   size="sm"
-                  title="单句重抽（保留历史 Take）"
-                  aria-label="单句重抽"
+                  title="重新合成（保留历史 Take）"
+                  aria-label="重新合成本句"
                   @click="emits('rerollLine', line.id)"
                 >
                   <base-icon icon="RefreshCw" :size="14" aria-hidden="true" />
@@ -298,12 +366,18 @@
 </template>
 
 <script setup lang="ts">
-import type { DramaCharacter, ScriptLine, SegmentedOption } from '@/types';
+import BatchEdit from '../batch-edit/index.vue';
+import { matchesLine } from '@/engine/episode-production';
+import type { DramaCharacter, LineFilter, LinePatch, ScriptLine, SegmentedOption } from '@/types';
 
 /**
  * 父组件传入的展示与交互参数
  */
 interface Props {
+  /** 本集音效与环境声数量。 */
+  sfxCount: number;
+  /** 当前预计合成费用。 */
+  estimatedCost: string;
   /**
    * 正文是否已拆解为画本
    */
@@ -345,9 +419,9 @@ interface Props {
    */
   playingLineId: string;
   /**
-   * 显示全部台词或仅显示存疑台词
+   * 按合成状态、审听结果或归属存疑筛选
    */
-  filterMode: 'all' | 'flagged';
+  filterMode: LineFilter;
   /**
    * 当前筛选的角色，空字符串表示全部
    */
@@ -372,6 +446,12 @@ const props = defineProps<Props>();
  * 对外通知的事件及参数顺序
  */
 interface Emits {
+  /** 打开精修侧栏。 */
+  inspect: [id: string];
+  /** 批量操作只影响可见且选中的台词。 */
+  batchUpdate: [ids: string[], patch: LinePatch];
+  deleteLines: [ids: string[]];
+  synthesize: [ids: string[]];
   /**
    * 按正文拆解画本
    */
@@ -379,7 +459,7 @@ interface Emits {
   /**
    * 向上同步显示全部台词或仅显示存疑台词
    */
-  'update:filterMode': [value: 'all' | 'flagged'];
+  'update:filterMode': [value: LineFilter];
   /**
    * 向上同步当前筛选的角色，空字符串表示全部
    */
@@ -458,10 +538,27 @@ const characterMap = computed(() => {
   return map;
 });
 
-const filterOptions = computed<SegmentedOption<'all' | 'flagged'>[]>(() => [
-  { value: 'all', label: `全部台词 (${props.lines.length})` },
-  { value: 'flagged', label: `只看存疑 (${props.flaggedLines.length})` },
-]);
+const speakerCounts = computed(() => {
+  const counts = new Map<string, number>();
+  for (const line of props.lines) counts.set(line.speakerId, (counts.get(line.speakerId) ?? 0) + 1);
+  return counts;
+});
+
+const filterOptions = computed<SegmentedOption<LineFilter>[]>(() => {
+  const options: SegmentedOption<LineFilter>[] = [
+    { value: 'all', label: '全部台词' },
+    { value: 'pending', label: '待合成' },
+    { value: 'review', label: '待审听' },
+    { value: 'rework', label: '返工' },
+    { value: 'approved', label: '已通过' },
+    { value: 'flagged', label: '存疑' },
+  ];
+  if (props.lines.some((l) => l.audioState === 'failed')) options.push({ value: 'failed', label: '失败' });
+  return options.map((option) => ({
+    ...option,
+    label: option.label + ' ' + props.lines.filter((l) => matchesLine(l, option.value)).length,
+  }));
+});
 
 const currentTriageLine = computed(() => {
   if (!props.isTriageMode || props.flaggedLines.length === 0) return undefined;
@@ -471,9 +568,7 @@ const currentTriageLine = computed(() => {
 const visibleLines = computed(() => {
   let list = props.isTriageMode
     ? [...props.flaggedLines]
-    : props.filterMode === 'flagged'
-      ? [...props.flaggedLines]
-      : [...props.lines];
+    : props.lines.filter((line) => matchesLine(line, props.filterMode));
 
   if (props.speakerFilter && !props.isTriageMode) {
     list = list.filter((line) => line.speakerId === props.speakerFilter);
@@ -485,6 +580,7 @@ const visibleLines = computed(() => {
       const charName = getChar(line.speakerId)?.name.toLowerCase() ?? '';
       return (
         line.text.toLowerCase().includes(query) ||
+        line.note?.toLowerCase().includes(query) ||
         line.emotion.toLowerCase().includes(query) ||
         charName.includes(query)
       );
@@ -494,6 +590,59 @@ const visibleLines = computed(() => {
   return list;
 });
 
+const multi = ref(false);
+const editOpen = ref(false);
+const selectedIds = ref<string[]>([]);
+let anchor = '';
+const clearSelection = () => {
+  multi.value = false;
+  anchor = '';
+  selectedIds.value = [];
+};
+const handleMulti = () => {
+  if (multi.value) clearSelection();
+  else multi.value = true;
+};
+const handlePick = (id: string, event: MouseEvent | KeyboardEvent) => {
+  if (!multi.value && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    anchor = id;
+    emits('selectLine', id);
+    return;
+  }
+  const ids = visibleLines.value.map((l) => l.id);
+  const from = ids.indexOf(anchor || props.selectedLineId);
+  const to = ids.indexOf(id);
+  const next = new Set(selectedIds.value);
+  if (event.shiftKey && from >= 0) {
+    if (!event.ctrlKey && !event.metaKey) next.clear();
+    ids.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((key) => next.add(key));
+  } else {
+    if (!multi.value && anchor && ids.includes(anchor)) next.add(anchor);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    anchor = id;
+  }
+  multi.value = true;
+  selectedIds.value = [...next];
+};
+const handleApply = (patch: LinePatch) => {
+  emits('batchUpdate', selectedIds.value, patch);
+  clearSelection();
+};
+watch(
+  () => [props.filterMode, props.speakerFilter, props.searchQuery, props.isTriageMode],
+  () => {
+    clearSelection();
+    const first = visibleLines.value[0];
+    if (first && !isLineVisible(props.selectedLineId)) emits('selectLine', first.id);
+  }
+);
+watch(visibleLines, (lines) => {
+  if (props.filterMode === 'failed' && !props.lines.some((line) => line.audioState === 'failed'))
+    emits('update:filterMode', 'all');
+  const visible = new Set(lines.map((l) => l.id));
+  selectedIds.value = selectedIds.value.filter((id) => visible.has(id));
+});
 const getChar = (id: string): DramaCharacter | undefined => characterMap.value.get(id);
 
 const handleToggleSpeakerFilter = (characterId: string): void => {
@@ -503,7 +652,7 @@ const handleToggleSpeakerFilter = (characterId: string): void => {
 const scrollToLine = (lineId: string): void => {
   void nextTick(() => {
     const el = document.getElementById(`wb-line-${lineId}`);
-    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
 };
 
@@ -514,7 +663,18 @@ watch(
   }
 );
 
-defineExpose({ scrollToLine });
+// 初次进入样例或切换单集时，让画本和时间轴显示同一条选中内容。
+watch(
+  () => (props.isParsed ? props.lines[0]?.id : undefined),
+  () => {
+    if (props.selectedLineId) scrollToLine(props.selectedLineId);
+  },
+  { immediate: true, flush: 'post' }
+);
+
+const isLineVisible = (id: string): boolean => visibleLines.value.some((line) => line.id === id);
+
+defineExpose({ scrollToLine, isLineVisible, clearSelection, visibleLines });
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

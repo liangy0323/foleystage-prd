@@ -1,9 +1,18 @@
 import type { LucideIconName } from './ui';
 
 /**
- * 同一句台词的一次配音结果，切换版本时同步时长
+ * 单句审听结论，未标记时为待审听
  */
+export type ReviewStatus = 'approved' | 'rework';
+export type LineFilter = 'all' | 'pending' | 'review' | 'approved' | 'rework' | 'flagged' | 'failed' | 'unapproved';
+export type AuditionMode = 'single' | 'context' | 'continuous' | 'review';
+export type LinePatch = Partial<
+  Pick<ScriptLine, 'speakerId' | 'emotion' | 'text' | 'speed' | 'gapSec' | 'volume' | 'review' | 'note'>
+>;
+
 export interface ScriptLineTake {
+  /** 合成时绑定的台词和声线，用于识别过期版本。 */
+  signature?: string;
   /**
    * 同一句台词内的版本号
    */
@@ -55,12 +64,16 @@ export interface ScriptSfxPin {
 /**
  * 配音状态，ready 可播放，stale 需重算，pending 等待合成
  */
-export type ScriptLineAudioState = 'ready' | 'stale' | 'pending';
+export type ScriptLineAudioState = 'ready' | 'stale' | 'pending' | 'failed';
 
 /**
  * 画本与时间轴共享的单句台词及演绎参数
  */
 export interface ScriptLine {
+  /** 仅对当前有效的音频版本生效。 */
+  review?: ReviewStatus;
+  /** 随台词保留的审听备注。 */
+  note?: string;
   /**
    * 用于查找与关联的稳定标识
    */
@@ -85,6 +98,8 @@ export interface ScriptLine {
    * 当前播放速度倍率（0.75 ~ 1.35）
    */
   speed: number;
+  /** 单句监听增益，缺省为原音量。 */
+  volume?: number;
   /**
    * 基础语速下的估算或实测时长（秒）
    */
@@ -334,6 +349,8 @@ export interface EpisodeVersionSnapshot {
  * 单集工作区缓存，切换章节时按单集标识隔离
  */
 export interface EpisodeWorkbenchState {
+  /** 本集模拟合成成功的累计字符数，撤销不返还消耗。 */
+  billedChars?: number;
   /**
    * 正文是否已拆解为画本
    */

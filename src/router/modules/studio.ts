@@ -50,7 +50,7 @@ export const studioRoutes: RouteRecordRaw[] = [
     name: 'drama-detail',
     component: () => import('@/views/drama-detail/index.vue'),
     meta: {
-      title: '剧目管理',
+      title: '有声剧详情',
       sidebar: 'dramas',
     },
   },

@@ -7,6 +7,7 @@
     <base-scrollbar v-else class="base-page__scroll" view-class="base-page__content">
       <slot />
     </base-scrollbar>
+    <slot name="footer" />
   </div>
 </template>
 

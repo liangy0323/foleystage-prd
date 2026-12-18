@@ -1,0 +1,17 @@
+@use '../../../assets/styles/modules/drama' as drama;
+
+.drama-actions {
+  position: relative;
+
+  &__more {
+    transform: rotate(90deg);
+  }
+
+  &__menu {
+    @include drama.menu;
+  }
+
+  &__delete {
+    color: var(--color-danger);
+  }
+}

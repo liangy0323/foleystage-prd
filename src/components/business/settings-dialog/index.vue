@@ -52,7 +52,7 @@
               </div>
               <div class="skeleton-block">
                 <strong>配音语音引擎（TTS Provider）</strong>
-                <p>V1 阿里云百炼单云适配器（Qwen 3.1-plus + MiniMax 2.8-hd + 音色设计）+ 本地 OpenAI 兼容端点。</p>
+                <p>有声剧配音统一使用 MiniMax。</p>
               </div>
               <div class="skeleton-block">
                 <strong>网络代理配置</strong>

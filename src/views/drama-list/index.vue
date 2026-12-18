@@ -40,7 +40,7 @@
       </section>
 
       <section v-if="recent.length && !isPreviewEmpty" class="home-section" aria-label="最近创作">
-        <h2>最近创作</h2>
+        <h2 class="home-section__title">最近创作</h2>
         <div class="recent-grid">
           <article v-for="item in recent" :key="item.id" class="recent-card">
             <router-link :to="item.route" class="recent-card__main">
@@ -69,20 +69,25 @@
       </section>
 
       <section class="home-section" aria-label="工作室概况">
-        <h2>工作室概况</h2>
-        <div class="studio">
-          <div class="studio__stats">
-            <router-link v-for="item in totals" :key="item.name" class="studio__stat" :to="{ name: item.name }">
-              <img class="studio__icon" :src="item.art" alt="" draggable="false" />
-              <span class="studio__label">{{ item.label }}</span>
-              <span class="studio__count u-tabular">
+        <h2 class="home-section__title">工作室概况</h2>
+        <div class="studio-overview">
+          <div class="studio-overview__stats">
+            <router-link
+              v-for="item in totals"
+              :key="item.name"
+              class="studio-overview__stat"
+              :to="{ name: item.name }"
+            >
+              <img class="studio-overview__icon" :src="item.art" alt="" draggable="false" />
+              <span class="studio-overview__label">{{ item.label }}</span>
+              <span class="studio-overview__count u-tabular">
                 <strong>{{ isPreviewEmpty ? 0 : item.value }}</strong
                 >{{ item.unit }}
               </span>
-              <base-icon icon="ArrowUpRight" :size="15" class="studio__arrow" aria-hidden="true" />
+              <base-icon icon="ArrowUpRight" :size="15" class="studio-overview__arrow" aria-hidden="true" />
             </router-link>
           </div>
-          <div class="studio__activity">
+          <div class="studio-overview__activity">
             <creation-heatmap :demo="hasProjects && !isPreviewEmpty" :preview-empty="isPreviewEmpty" />
           </div>
         </div>

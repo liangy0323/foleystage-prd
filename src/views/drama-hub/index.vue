@@ -16,7 +16,7 @@
 
     <base-empty
       v-if="isEmpty"
-      class="dramas-empty"
+      class="drama-hub__empty"
       title="还没有本地有声剧"
       description="新建一部有声剧开始创作，工程与音频资产均保存在本地"
     >
@@ -25,8 +25,8 @@
       </base-button>
     </base-empty>
 
-    <section v-else class="dramas" aria-label="本地有声剧">
-      <div class="dramas__tools">
+    <section v-else class="drama-hub" aria-label="本地有声剧">
+      <div class="drama-hub__tools">
         <base-input
           v-model="keyword"
           type="search"
@@ -36,9 +36,9 @@
         >
           <template #prefix><base-icon icon="Search" :size="15" aria-hidden="true" /></template>
         </base-input>
-        <base-select v-model="source" class="dramas__filter" :options="sources" :dropdown-min-width="136">
+        <base-select v-model="source" class="drama-hub__filter" :options="sources" :dropdown-min-width="136">
           <template #selected="{ option }">
-            <span class="dramas__source">
+            <span class="drama-hub__source">
               <base-icon icon="ListFilter" :size="16" aria-hidden="true" />
               {{ option.label }}
             </span>
@@ -46,10 +46,10 @@
         </base-select>
       </div>
 
-      <base-empty v-if="!rows.length" class="dramas-empty" size="sm" title="没有找到匹配的有声剧">
+      <base-empty v-if="!rows.length" class="drama-hub__empty" size="sm" title="没有找到匹配的有声剧">
         <base-button variant="secondary" size="sm" @click="handleResetFilters">查看全部有声剧</base-button>
       </base-empty>
-      <ul v-else class="dramas__list">
+      <ul v-else class="drama-hub__list">
         <li v-for="{ drama, episode, track, detail } in rows" :key="drama.id" class="drama-row">
           <base-poster class="drama-row__cover" :src="drama.coverUrl" :fallback="projectAvatar(drama.id)">
             <button
@@ -93,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import DramaActions from './components/drama-actions.vue';
+import DramaActions from '@/components/business/drama-actions/index.vue';
 import { useDramaHub } from './composables/use-drama-hub';
 import { projectAvatar } from '@/utils';
 

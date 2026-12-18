@@ -9,6 +9,34 @@
         </div>
       </div>
 
+      <div class="export-dialog__checks">
+        <div class="export-dialog__label">
+          导出前检查 · {{ blocked ? '请先修复以下问题' : props.issues.length ? '有待确认项' : '全部通过' }}
+        </div>
+        <div
+          v-for="issue in props.issues"
+          :key="issue.label"
+          class="export-dialog__check"
+          :class="{ 'export-dialog__check--block': issue.blocking }"
+        >
+          <base-icon icon="AlertTriangle" :size="13" />
+          <span>{{ issue.label }}{{ issue.id ? ' · ' + issue.count + ' 句' : '' }}</span>
+          <base-button v-if="issue.id" variant="ghost" size="xs" :disabled="isExporting" @click="handleLocate(issue)"
+            >前往处理 <base-icon icon="ArrowRight" :size="12"
+          /></base-button>
+        </div>
+        <div v-if="!props.issues.length" class="export-dialog__check export-dialog__check--pass">
+          <base-icon icon="CheckCircle2" :size="14" />配音、角色归属、审听、音效和配乐均已就绪
+        </div>
+        <label v-if="!blocked && props.issues.length" class="export-dialog__ack"
+          ><base-switch
+            v-model="acknowledged"
+            aria-label="确认带提示导出"
+            :disabled="isExporting"
+          />已知晓以上提示，仍要导出</label
+        >
+      </div>
+
       <div class="export-dialog__field">
         <span class="export-dialog__label">封装格式与音质</span>
         <div
@@ -47,7 +75,7 @@
 
       <div v-if="isExporting" class="export-dialog__progress">
         <div class="export-dialog__progress-head">
-          <span>正在调用本地 FFmpeg 混音与响度均衡…</span>
+          <span>正在模拟混音与响度均衡…</span>
           <span class="u-tabular">{{ progress }}%</span>
         </div>
         <div class="export-dialog__progress-track">
@@ -61,7 +89,13 @@
         <base-button variant="secondary" size="sm" @click="isVisible = false">{{
           isExporting ? '取消导出' : '取消'
         }}</base-button>
-        <base-button variant="primary" size="sm" :loading="isExporting" @click="handleStartExport">
+        <base-button
+          variant="primary"
+          size="sm"
+          :disabled="!canExport"
+          :loading="isExporting"
+          @click="handleStartExport"
+        >
           <base-icon icon="Download" :size="14" aria-hidden="true" />
           {{ isExporting ? '本地混音中…' : '开始本地导出' }}
         </base-button>
@@ -71,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import type { checkEpisode } from '@/engine/episode-production';
 import { toast } from '@/composables';
 import { handleOptionNavigation } from '@/utils';
 import type { ExportFormat, LoudnessTarget, SegmentedOption } from '@/types';
@@ -81,6 +116,8 @@ const isVisible = defineModel<boolean>({ required: true });
  * 父组件传入的展示与交互参数
  */
 interface Props {
+  /** 当前画本的阻断项和可确认提示。 */
+  issues: ReturnType<typeof checkEpisode>;
   /**
    * 所属剧目名称
    */
@@ -112,6 +149,21 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+interface Emits {
+  /** 定位到首条相关台词。 */
+  locate: [issue: Props['issues'][number]];
+}
+const emits = defineEmits<Emits>();
+const acknowledged = ref(false);
+const blocked = computed(() => props.lineCount === 0 || props.issues.some((issue) => issue.blocking));
+const canExport = computed(() => !blocked.value && (!props.issues.length || acknowledged.value));
+const handleLocate = (issue: Props['issues'][number]) => {
+  isVisible.value = false;
+  emits('locate', issue);
+};
+watch([isVisible, () => props.issues], () => {
+  acknowledged.value = false;
+});
 
 const format = ref<ExportFormat>('wav');
 const loudness = ref<LoudnessTarget>('-16');
@@ -163,7 +215,7 @@ const clearTimer = (): void => {
 };
 
 const handleStartExport = (): void => {
-  if (isExporting.value) return;
+  if (isExporting.value || !canExport.value) return;
   isExporting.value = true;
   progress.value = 12;
   clearTimer();
@@ -171,7 +223,7 @@ const handleStartExport = (): void => {
     progress.value = Math.min(100, progress.value + 22);
     if (progress.value >= 100) {
       try {
-        toast.success(`导出完成：${outputFilePath.value}`);
+        toast.success(`模拟导出完成：${outputFilePath.value}`);
         isVisible.value = false;
       } catch {
         toast.error('导出失败，请检查保存路径后重试');

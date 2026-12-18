@@ -4,32 +4,51 @@
       <base-page-header :title="$route.meta.title" back-label="返回有声剧列表" @back="handleCancel" />
     </template>
 
-    <div class="drama-create">
+    <div ref="wizard" class="drama-create" :class="{ 'drama-create--with-player': currentTrack }">
       <header class="create-head">
         <ol class="create-stepper" aria-label="创建步骤">
-          <li
-            class="create-stepper__item"
-            :class="{
-              'create-stepper__item--active': step === 1,
-              'create-stepper__item--done': step === 2,
-              'create-stepper__item--clickable': step === 2 && !isResearching,
-            }"
-            :tabindex="step === 2 && !isResearching ? 0 : undefined"
-            :role="step === 2 && !isResearching ? 'button' : undefined"
-            @click="handlePreviousStep"
-            @keydown.enter.prevent="handlePreviousStep"
-            @keydown.space.prevent="handlePreviousStep"
-          >
-            <span class="create-stepper__num u-tabular">
-              <base-icon v-if="step === 2" icon="Check" :size="13" :stroke-width="2.4" aria-hidden="true" />
-              <template v-else>1</template>
-            </span>
-            <span class="create-stepper__label">作品信息</span>
+          <li class="create-stepper__item" :aria-current="step === 1 ? 'step' : undefined">
+            <button
+              type="button"
+              class="create-stepper__step"
+              :class="{ 'create-stepper__step--done': step === 2 }"
+              :disabled="step === 1 || isResearching"
+              :title="step === 2 ? '返回上一步' : undefined"
+              @click="handlePreviousStep"
+            >
+              <span class="create-stepper__number u-tabular">
+                <base-icon v-if="step === 2" icon="Check" :size="16" :stroke-width="2.5" aria-hidden="true" />
+                <template v-else>1</template>
+              </span>
+              作品信息
+            </button>
           </li>
-          <li class="create-stepper__line" :class="{ 'create-stepper__line--done': step === 2 }" aria-hidden="true" />
-          <li class="create-stepper__item" :class="{ 'create-stepper__item--active': step === 2 }">
-            <span class="create-stepper__num u-tabular">2</span>
-            <span class="create-stepper__label">角色与配音</span>
+          <li
+            class="create-stepper__connector"
+            :class="{ 'create-stepper__connector--done': step === 2 }"
+            aria-hidden="true"
+          >
+            <svg
+              class="create-stepper__wave"
+              width="80"
+              height="24"
+              viewBox="0 0 80 24"
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path stroke="currentColor" d="M2 11v2 M7 10v4 M12 8v8 M17 10v4 M22 7v10 M27 4v16 M32 8v8 M37 2v20" />
+              <path
+                class="create-stepper__tail"
+                d="M43 6v12 M48 9v6 M53 5v14 M58 8v8 M63 10v4 M68 8v8 M73 10v4 M78 11v2"
+              />
+            </svg>
+          </li>
+          <li class="create-stepper__item" :aria-current="step === 2 ? 'step' : undefined">
+            <span class="create-stepper__step">
+              <span class="create-stepper__number u-tabular">2</span>
+              角色与配音
+            </span>
           </li>
         </ol>
       </header>
@@ -46,138 +65,107 @@
           <base-button variant="ghost" size="sm" @click="handleSkipResearch">跳过联网检索，直接手动配置</base-button>
         </section>
 
-        <!-- Step 1：基础信息 -> 封面 -> 本地工程位置 -->
+        <!-- 第一步编辑资料与封面，同一份草稿贯穿两个步骤。 -->
         <div v-else-if="step === 1" class="create-card__body" aria-label="第一步：填写作品信息">
-          <section class="form-section">
-            <div class="form-section__head">
-              <h2>基础信息</h2>
-              <p>填写剧目基础资料；若关联本地小说，将自动继承其设定与人物卡。</p>
-            </div>
-
-            <div class="field-grid">
-              <div class="field-item">
-                <label class="field-label" for="create-drama-title">
-                  作品名称 <span class="field-required">*</span>
+          <div class="create-card__columns">
+            <section class="drama-info" aria-labelledby="info-heading">
+              <h2 id="info-heading" class="drama-info__heading">基础信息</h2>
+              <div class="drama-info__field">
+                <label for="create-drama-title" class="drama-info__label">
+                  作品名称 <span class="drama-info__required">*</span>
                 </label>
                 <base-input
                   id="create-drama-title"
                   v-model="title"
                   clearable
+                  required
                   :invalid="hasTitleError"
-                  placeholder="例如：雨夜刀声、聊斋·画皮"
+                  :aria-describedby="hasTitleError ? 'title-error' : undefined"
+                  placeholder="输入剧名，例如《雨夜刀声》"
                   @input="hasTitleError = false"
                 />
-                <p v-if="hasTitleError" class="field-error">请填写作品名称</p>
+                <p v-if="hasTitleError" id="title-error" class="drama-info__error" role="alert">请填写作品名称</p>
               </div>
-
-              <div class="field-item">
-                <label class="field-label" for="create-drama-author">作者（选填）</label>
-                <base-input
-                  id="create-drama-author"
-                  v-model="author"
+              <div class="drama-info__field">
+                <label class="drama-info__label" for="create-drama-author"
+                  >作者 <span class="drama-info__optional">选填</span></label
+                >
+                <base-input id="create-drama-author" v-model="author" clearable placeholder="输入原作者姓名" />
+              </div>
+              <div class="drama-info__field">
+                <span class="drama-info__label">关联本地小说 <span class="drama-info__optional">选填</span></span>
+                <base-select
+                  v-model="linkedNovelId"
+                  :options="novelOptions"
                   clearable
-                  placeholder="填写原作者可提升 Agent 联网检索准确度"
+                  aria-label="关联本地小说"
+                  placeholder="从小说创作中选择作品"
+                  empty-text="本地小说库暂无作品"
+                  @change="handleNovelChange"
                 />
+                <p v-if="!selectedNovel" class="drama-info__hint">关联后可直接导入章节，沿用小说的世界观和人物卡。</p>
               </div>
-            </div>
 
-            <div class="field-item">
-              <label class="field-label">关联本地小说（选填）</label>
-              <base-select
-                v-model="linkedNovelId"
-                :options="novelOptions"
-                clearable
-                placeholder="不关联（使用外部自带文案或联网检索）"
-                empty-text="本地小说库暂无作品"
-                @change="handleNovelChange"
-              />
-              <p class="field-hint">
-                {{
-                  selectedNovel
-                    ? `已关联《${selectedNovel.title}》：将单向继承其世界观与 ${selectedNovel.characters.length} 个人物卡，后续按章选用且互不干扰。`
-                    : '可留空；如果已在「小说创作」中写好作品，可在此关联并在新建单集时直接按章导入。'
-                }}
-              </p>
-            </div>
-
-            <div v-if="!selectedNovel" class="research-toggle">
-              <div class="research-toggle__copy">
-                <div class="research-toggle__title">
-                  <base-icon icon="Globe" :size="16" class="research-toggle__icon" aria-hidden="true" />
-                  <strong>启用 Agent 联网检索作品立意与人物</strong>
+              <div class="research-toggle">
+                <base-icon
+                  :icon="selectedNovel ? 'BookOpenText' : 'Globe'"
+                  :size="17"
+                  class="research-toggle__icon"
+                  aria-hidden="true"
+                />
+                <div class="research-toggle__copy">
+                  <strong>{{ selectedNovel ? '使用小说设定' : '联网检索作品资料' }}</strong>
+                  <p v-if="selectedNovel">
+                    将从《{{ selectedNovel.title }}》导入世界观与
+                    {{ selectedNovel.characters.length }} 张人物卡，无需联网检索。
+                  </p>
+                  <p v-else>
+                    {{
+                      isWebResearchEnabled
+                        ? '自动整理作品背景和主要角色，生成作品档案。'
+                        : '下一步手动填写作品档案，添加角色与配音。'
+                    }}
+                  </p>
                 </div>
-                <p class="research-toggle__desc">
-                  开启后，下一步将自动联网查询该作品的立意、背景与核心人物，并落盘为本地作品档案（.md）供后续逐集拆本参考。
-                </p>
+                <base-switch v-if="!selectedNovel" v-model="isWebResearchEnabled" aria-label="联网检索作品资料" />
               </div>
-              <base-switch v-model="isWebResearchEnabled" aria-label="启用 Agent 联网检索作品立意与人物" />
-            </div>
-          </section>
+            </section>
 
-          <section class="form-section">
-            <div class="form-section__head">
-              <h2>剧目封面（选填）</h2>
-              <p>封面仅压缩保存在本地工程目录，不上传云端；未上传时使用默认封面。</p>
-            </div>
+            <cover-picker
+              :src="coverPreviewUrl"
+              :title="title"
+              :author="author"
+              :linked="Boolean(selectedNovel)"
+              :loading="isCoverLoading"
+              :can-reset="canResetCover"
+              @upload="handleCoverSelected"
+              @select="handleSelectPreset"
+              @reset="handleClearCover"
+            />
+          </div>
 
-            <div class="cover-box">
-              <base-poster :src="coverPreviewUrl || undefined" alt="剧目封面预览" class="cover-box__poster">
-                <span class="cover-box__tag">
-                  <base-icon icon="Headphones" :size="13" aria-hidden="true" />
-                  {{ selectedNovel ? '关联小说' : '自带文案' }}
-                </span>
-              </base-poster>
-
-              <div class="cover-box__side">
-                <p class="cover-box__hint">
-                  推荐 16:9 横图（JPG / PNG / WebP），创建时自动压缩为本地 cover.webp 保存。
-                </p>
-                <div class="cover-box__actions">
-                  <input
-                    ref="coverInputRef"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    class="sr-only"
-                    @change="handleCoverSelected"
-                  />
-                  <base-button variant="secondary" size="sm" @click="handleTriggerCoverPicker">
-                    <base-icon icon="Upload" :size="14" aria-hidden="true" />
-                    <span>{{ coverPreviewUrl ? '更换本地图片' : '选择本地图片' }}</span>
-                  </base-button>
-                  <base-button v-if="coverPreviewUrl" variant="ghost" size="sm" @click="handleClearCover"
-                    >恢复默认</base-button
-                  >
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="form-section">
-            <div class="form-section__head">
-              <h2>本地工程位置</h2>
-              <p>Windows 默认优先存放在 D 盘工作目录下，可在「设置」中修改全局根目录。</p>
-            </div>
-
-            <dl class="storage-grid">
-              <div class="storage-grid__item">
-                <dt>
-                  <base-icon icon="FolderOpen" :size="14" class="storage-grid__icon" aria-hidden="true" />
-                  <span>工程目录</span>
-                </dt>
+          <details class="project-location">
+            <summary class="project-location__summary">
+              <base-icon icon="FolderOpen" :size="16" aria-hidden="true" />
+              <strong>本地工程位置</strong>
+              <span class="project-location__path" :title="previewPaths.workspaceDir">{{
+                previewPaths.workspaceDir
+              }}</span>
+              <base-icon icon="ChevronDown" class="project-location__arrow" :size="16" aria-hidden="true" />
+            </summary>
+            <div class="project-location__detail">
+              <p>工程目录和作品档案随剧名更新，可在设置中修改工作根目录。</p>
+              <dl>
+                <dt>工程目录</dt>
                 <dd>{{ previewPaths.workspaceDir }}</dd>
-              </div>
-              <div class="storage-grid__item">
-                <dt>
-                  <base-icon icon="FileText" :size="14" class="storage-grid__icon" aria-hidden="true" />
-                  <span>作品档案</span>
-                </dt>
+                <dt>作品档案</dt>
                 <dd>{{ previewPaths.bibleMdPath }}</dd>
-              </div>
-            </dl>
-          </section>
+              </dl>
+            </div>
+          </details>
         </div>
 
-        <!-- Step 2：作品档案确认 + 核心角色与配音演员 -->
+        <!-- 第二步作品档案确认 + 核心角色与配音演员 -->
         <div v-else class="create-card__body" aria-label="第二步：配置角色与配音演员">
           <section class="form-section">
             <header class="bible-head">
@@ -187,26 +175,19 @@
                 <span class="bible-head__tag">{{ bibleSourceTag }}</span>
                 <span class="bible-head__path">{{ previewPaths.bibleMdPath }}</span>
               </div>
-              <base-button variant="ghost" size="sm" @click="isBibleExpanded = !isBibleExpanded">
-                {{ isBibleExpanded ? '收起档案' : '预览 / 编辑' }}
+              <base-button variant="secondary" size="sm" @click="isBibleOpen = true">
+                <base-icon icon="BookOpen" :size="14" aria-hidden="true" />
+                预览 / 编辑
               </base-button>
             </header>
-
-            <p v-if="!isBibleExpanded" class="bible-preview">{{ bibleSummaryLine }}</p>
-            <textarea
-              v-else
-              v-model="worldBible"
-              rows="6"
-              class="bible-editor"
-              placeholder="记录作品立意、时代背景、文风基调与核心人物关系（将保存为工程目录下的 .md 文件）……"
-            />
+            <p class="bible-preview">{{ bibleSummaryLine }}</p>
           </section>
 
           <section class="form-section">
             <header class="cast-head">
               <div>
                 <h2>核心角色与配音演员</h2>
-                <p>建议先配齐旁白、主角与女一等重要角色及对应音色，创建完成后仍可在剧目页随时增删改。</p>
+                <p>先为旁白与主要角色选好音色，创建后仍可在剧目详情中调整。</p>
               </div>
               <base-button variant="secondary" size="sm" @click="handleAddCharacterRow">
                 <base-icon icon="UserPlus" :size="14" aria-hidden="true" />
@@ -256,20 +237,7 @@
                 </div>
 
                 <div class="cast-row__voice">
-                  <button type="button" class="voice-trigger" @click="handleOpenVoicePicker(char)">
-                    <span class="voice-trigger__info">
-                      <span
-                        class="voice-trigger__label"
-                        :class="{ 'voice-trigger__label--empty': !getBoundVoice(char.voiceId) }"
-                      >
-                        {{ getBoundVoice(char.voiceId)?.label ?? '选择配音演员' }}
-                      </span>
-                      <span v-if="getBoundVoice(char.voiceId)" class="voice-trigger__provider">
-                        {{ getBoundVoice(char.voiceId)?.provider }}
-                      </span>
-                    </span>
-                    <span class="voice-trigger__action">{{ getBoundVoice(char.voiceId) ? '更换' : '去选择' }}</span>
-                  </button>
+                  <voice-trigger :label="getBoundVoice(char.voiceId)?.label" @click="handleOpenVoicePicker(char)" />
 
                   <base-button
                     variant="secondary"
@@ -305,27 +273,14 @@
             </p>
           </section>
         </div>
-
-        <footer v-if="!isResearching" class="create-card__foot">
-          <div class="create-card__foot-left">
-            <base-button v-if="step === 2" variant="secondary" @click="step = 1">
-              <base-icon icon="ArrowLeft" :size="14" aria-hidden="true" />
-              <span>上一步：修改作品信息</span>
-            </base-button>
-          </div>
-
-          <div class="create-card__foot-right">
-            <base-button variant="secondary" @click="handleCancel">取消</base-button>
-            <base-button v-if="step === 1" variant="primary" :loading="isCoverLoading" @click="handleNextStep">
-              <span>{{ !selectedNovel && isWebResearchEnabled ? '检索并进入下一步' : '下一步：配置角色' }}</span>
-              <base-icon icon="ArrowRight" :size="14" aria-hidden="true" />
-            </base-button>
-            <base-button v-else variant="primary" :loading="isSubmitting" @click="handleSubmit"
-              >完成创建并进入剧目</base-button
-            >
-          </div>
-        </footer>
       </div>
+
+      <markdown-drawer
+        v-model="isBibleOpen"
+        v-model:content="worldBible"
+        :title="bibleFileName"
+        :start-editing="bibleSourceTag === '手动编写'"
+      />
 
       <voice-picker-dialog
         v-model="isVoicePickerOpen"
@@ -334,11 +289,41 @@
         @select="handleVoiceSelected"
       />
     </div>
+
+    <template #footer>
+      <footer class="create-footer">
+        <div class="create-footer__actions">
+          <base-button variant="secondary" :disabled="isSubmitting" @click="handleCancel">取消</base-button>
+          <base-button
+            v-if="step === 1"
+            class="create-footer__primary"
+            variant="primary"
+            :loading="isCoverLoading || isResearching"
+            @click="handleNextStep"
+          >
+            下一步
+            <base-icon v-if="!isCoverLoading && !isResearching" icon="ArrowRight" :size="14" aria-hidden="true" />
+          </base-button>
+          <base-button
+            v-else
+            class="create-footer__primary"
+            variant="primary"
+            :loading="isSubmitting"
+            @click="handleSubmit"
+          >
+            立即创建
+          </base-button>
+        </div>
+      </footer>
+    </template>
   </base-page>
 </template>
 
 <script setup lang="ts">
+import MarkdownDrawer from '@/components/business/markdown-drawer/index.vue';
 import VoicePickerDialog from '@/components/business/voice-picker-dialog/index.vue';
+import VoiceTrigger from '@/components/business/voice-trigger/index.vue';
+import CoverPicker from './components/cover-picker/index.vue';
 import { useDramaCreate } from './composables/use-drama-create';
 
 const {
@@ -346,6 +331,7 @@ const {
   genderOptions,
   ageGroupOptions,
   step,
+  currentTrack,
   title,
   author,
   linkedNovelId,
@@ -355,7 +341,7 @@ const {
   isResearching,
   bibleSourceTag,
   worldBible,
-  isBibleExpanded,
+  isBibleOpen,
   characters,
   isVoicePickerOpen,
   selectedNovel,
@@ -369,7 +355,8 @@ const {
   isCharacterVoicePlaying,
   getNamePlaceholder,
   handleNovelChange,
-  handleTriggerCoverPicker,
+  canResetCover,
+  handleSelectPreset,
   isCoverLoading,
   handleCoverSelected,
   handleClearCover,
@@ -385,6 +372,17 @@ const {
   isSubmitting,
   handleSubmit,
 } = useDramaCreate();
+
+const wizard = useTemplateRef<HTMLElement>('wizard');
+
+// 窄窗口的操作栏可能在首屏以下，切换步骤或校验失败后回到当前步骤顶部。
+watch(
+  [step, isResearching, hasTitleError],
+  ([current, loading, invalid], [previous, wasLoading]) => {
+    if (current !== previous || loading !== wasLoading || invalid) wizard.value?.scrollIntoView({ block: 'start' });
+  },
+  { flush: 'post' }
+);
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

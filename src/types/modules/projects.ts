@@ -244,6 +244,10 @@ export interface DramaCharacterDraft {
  */
 export interface DramaEpisode {
   /**
+   * 上次在制作页选中的台词，重新进入时恢复定位。
+   */
+  lastLineId?: string;
+  /**
    * 用于查找与关联的稳定标识
    */
   id: string;
@@ -371,7 +375,7 @@ export interface CreateDramaInput extends Pick<
    */
   enableWebResearch: boolean;
   /**
-   * 可选的剧目简介，留空时从档案生成
+   * 可选的剧目简介，独立于导演档案维护
    */
   description?: string;
   /**

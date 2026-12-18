@@ -1,5 +1,5 @@
 <template>
-  <div class="base-poster">
+  <div class="base-poster" :style="{ aspectRatio }">
     <img :src="imageSrc" :alt="props.alt" loading="lazy" draggable="false" @error="hasFailed = true" />
     <slot />
   </div>
@@ -24,10 +24,15 @@ interface Props {
    * 原图缺失或加载失败时显示的封面
    */
   fallback?: string;
+  /**
+   * 封面宽高比，默认正方形。支持数值、16 / 9 或 16:9。
+   */
+  aspectRatio?: string | number;
 }
-const props = withDefaults(defineProps<Props>(), { alt: '', fallback: defaultCover });
+const props = withDefaults(defineProps<Props>(), { alt: '', fallback: defaultCover, aspectRatio: '1 / 1' });
 
 const hasFailed = ref(false);
+const aspectRatio = computed(() => String(props.aspectRatio).replace(':', '/'));
 const imageSrc = computed(() => (props.src && !hasFailed.value ? props.src : props.fallback));
 watch(
   () => props.src,
@@ -41,10 +46,11 @@ watch(
 .base-poster {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radius-md);
+  border-radius: var(--poster-radius, var(--radius-md));
 
   img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;

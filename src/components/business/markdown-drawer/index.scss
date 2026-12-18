@@ -1,0 +1,61 @@
+.markdown-drawer {
+  flex: 1;
+  min-height: 0;
+  outline: none;
+  background-color: var(--bg-workspace);
+
+  &__header,
+  &__title,
+  &__toolbar,
+  &__status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__header {
+    justify-content: space-between;
+    padding-right: var(--space-3);
+  }
+
+  &__title {
+    min-width: 0;
+    font-size: var(--font-size-base);
+    font-weight: 600;
+    color: var(--color-primary);
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-primary);
+    }
+  }
+
+  &__empty {
+    display: grid;
+    gap: var(--space-3);
+    place-items: center;
+    align-content: center;
+    height: 100%;
+    color: var(--text-secondary);
+  }
+
+  &__status {
+    margin-right: auto;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    flex-wrap: wrap;
+  }
+
+  &__dirty {
+    color: var(--color-primary);
+  }
+
+  @media (max-width: 520px) {
+    &__header {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+}

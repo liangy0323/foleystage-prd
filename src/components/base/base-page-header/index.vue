@@ -8,7 +8,7 @@
       :aria-label="props.backLabel"
       @click="emits('back')"
     >
-      <base-icon icon="ArrowLeft" :size="16" aria-hidden="true" />
+      <base-icon icon="ChevronLeft" :size="16" aria-hidden="true" />
     </base-button>
     <slot>
       <span class="base-page-header__title" :title="props.title">{{ props.title }}</span>
@@ -57,8 +57,9 @@ const emits = defineEmits<Emits>();
   align-items: center;
   flex: none;
   gap: 10px;
-  min-height: 46px;
-  padding: 6px var(--page-header-padding, 24px);
+  min-height: var(--layout-page-header-min-height);
+  padding-block: var(--space-4);
+  padding-inline: var(--page-header-padding, var(--space-6));
   background-color: var(--page-header-background, transparent);
   border-bottom: 1px solid var(--page-header-border, transparent);
 

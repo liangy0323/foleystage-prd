@@ -1,4 +1,39 @@
 .export-dialog {
+  &__checks {
+    display: grid;
+    gap: 6px;
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-field);
+    font-size: var(--font-size-sm);
+  }
+
+  &__check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-warning);
+
+    span {
+      flex: 1;
+    }
+
+    &--block {
+      color: var(--color-danger);
+    }
+
+    &--pass {
+      color: var(--color-primary);
+    }
+  }
+
+  &__ack {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--text-secondary);
+  }
+
   display: flex;
   flex-direction: column;
   gap: 16px;

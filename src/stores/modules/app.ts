@@ -1,3 +1,4 @@
+import { useDramaDrafts } from './drama-drafts';
 import type {
   DramaCharacterDraft,
   DramaEpisode,
@@ -10,6 +11,7 @@ import type {
 } from '@/types';
 import { localDateKey } from '@/utils';
 
+const TTS_PROVIDER = 'MiniMax';
 const DEFAULT_WORKSPACE_ROOT = 'D:\\FoleyStage';
 
 const sanitizeDirSegment = (raw: string): string => {
@@ -24,7 +26,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-narrator-deep',
     label: '演播男声 · 低沉稳重',
-    provider: 'MiniMax 2.8-hd',
+    provider: TTS_PROVIDER,
     gender: 'male',
     ageGroup: 'middle',
     style: '长篇叙事、沉稳克制、停顿考究',
@@ -33,7 +35,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-narrator-warm',
     label: '温润叙事女声 · 书卷气',
-    provider: 'MiniMax 2.8-hd',
+    provider: TTS_PROVIDER,
     gender: 'female',
     ageGroup: 'young',
     style: '娓娓道来、细腻克制、适合志怪与情感线',
@@ -42,7 +44,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-male-lead-cold',
     label: '清冷青年音 · 微哑（克隆）',
-    provider: 'CosyVoice 本地',
+    provider: TTS_PROVIDER,
     gender: 'male',
     ageGroup: 'young',
     style: '冷峻少言、带三分讽意与气息感',
@@ -51,7 +53,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-male-lead-firm',
     label: '干练捕快男声 · 爽朗果断',
-    provider: 'Qwen 3.1-plus',
+    provider: TTS_PROVIDER,
     gender: 'male',
     ageGroup: 'middle',
     style: '语速利落、警觉坚定',
@@ -60,7 +62,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-female-lead-clear',
     label: '清越飒爽女声 · 侠气',
-    provider: 'Qwen 3.1-plus',
+    provider: TTS_PROVIDER,
     gender: 'female',
     ageGroup: 'young',
     style: '清亮干脆、情绪张力强，适合女一重场戏',
@@ -69,7 +71,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-female-soft',
     label: '慵懒温润女声 · 掌柜',
-    provider: 'Qwen 音色设计',
+    provider: TTS_PROVIDER,
     gender: 'female',
     ageGroup: 'middle',
     style: '带笑意与试探尾音、层次细腻',
@@ -78,7 +80,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-youth-bright',
     label: '清朗少年音 · 机敏',
-    provider: 'Qwen 音色设计',
+    provider: TTS_PROVIDER,
     gender: 'male',
     ageGroup: 'youth',
     style: '轻快灵动、适合少年配角或灵宠',
@@ -87,7 +89,7 @@ const initialVoiceActors: VoiceActorOption[] = [
   {
     id: 'voice-elder-gravel',
     label: '沧桑老者音 · 沙哑厚重',
-    provider: 'MiniMax 2.8-hd',
+    provider: TTS_PROVIDER,
     gender: 'male',
     ageGroup: 'elder',
     style: '历经世事、适合幕后老江湖与高人',
@@ -155,7 +157,7 @@ const initialDramas: DramaProject[] = [
     id: 'drama-rainy-blade',
     title: '雨夜刀声',
     author: '本地原创',
-    description: '关联本地原创小说《雨夜刀声》，单集精修多人悬疑有声剧。',
+    description: '一场夜雨，几位故人在荒庙重逢。门外的脚步声，牵出三年前洛阳雪夜里的一桩旧案。',
     sourceType: 'novel',
     linkedNovelId: 'novel-rainy-blade',
     enableWebResearch: false,
@@ -173,7 +175,7 @@ const initialDramas: DramaProject[] = [
         persona: '克制沉稳、镜头感强',
         relations: '全知视角',
         voiceId: 'voice-narrator-deep',
-        ttsEngine: 'MiniMax 2.8-hd',
+        ttsEngine: TTS_PROVIDER,
         voiceLabel: '演播男声 · 低沉稳重',
       },
       {
@@ -186,7 +188,7 @@ const initialDramas: DramaProject[] = [
         persona: '冷峻少言、带三分讽意',
         relations: '旧案幸存者，与陆昭亦敌亦友',
         voiceId: 'voice-male-lead-cold',
-        ttsEngine: 'CosyVoice 本地',
+        ttsEngine: TTS_PROVIDER,
         voiceLabel: '清冷青年音 · 微哑（克隆）',
       },
       {
@@ -199,7 +201,7 @@ const initialDramas: DramaProject[] = [
         persona: '警觉干练、说话干脆',
         relations: '追查旧刀下落的捕头',
         voiceId: 'voice-male-lead-firm',
-        ttsEngine: 'Qwen 3.1-plus',
+        ttsEngine: TTS_PROVIDER,
         voiceLabel: '干练捕快男声 · 爽朗果断',
       },
       {
@@ -212,7 +214,7 @@ const initialDramas: DramaProject[] = [
         persona: '圆滑试探、话里有话',
         relations: '荒庙客栈掌柜',
         voiceId: 'voice-female-soft',
-        ttsEngine: 'Qwen 音色设计',
+        ttsEngine: TTS_PROVIDER,
         voiceLabel: '慵懒温润女声 · 掌柜',
       },
     ],
@@ -240,7 +242,7 @@ const initialDramas: DramaProject[] = [
     id: 'drama-manual-sample',
     title: '深空回响',
     author: '',
-    description: '外部自带文案创建的独立有声剧项目（当前 0 集，等待粘贴第 1 集文案）。',
+    description: '一艘失联多年的飞船突然发来回信，收信人却听见了自己的声音。',
     sourceType: 'manual',
     enableWebResearch: true,
     workspaceDir: 'D:\\FoleyStage\\projects\\深空回响_sk02',
@@ -269,15 +271,8 @@ export const useAppStore = defineStore('app', () => {
   const workspaceRoot = ref(DEFAULT_WORKSPACE_ROOT);
   const voiceActors = ref<VoiceActorOption[]>(structuredClone(initialVoiceActors));
   const novels = ref<NovelProject[]>(structuredClone(initialNovels));
-  const dramas = ref<DramaProject[]>(structuredClone(initialDramas));
-  const workbenchCache = reactive<Record<string, EpisodeWorkbenchState>>({});
-
+  const { dramas, workbenchCache, createdDramas, lastEdit, lastEditedUnit, saveStatus } = useDramaDrafts(initialDramas);
   const createdNovels = ref(initialNovels.length);
-  const createdDramas = ref(initialDramas.length);
-
-  // 演示工程按其初始活跃顺序排列，之后按会话中的实际编辑时间排序。
-  const lastEdit = reactive<Record<string, number>>({});
-  const lastEditedUnit = reactive<Record<string, string>>({});
   const activity = reactive<Record<string, Record<'chapters' | 'episodes', Set<string>>>>({});
   const markEdit = (projectId: string, kind?: 'chapters' | 'episodes', itemId?: string) => {
     const now = new Date();
@@ -417,20 +412,13 @@ export const useAppStore = defineStore('app', () => {
       title: cleanTitle,
       author: input.author.trim(),
       coverUrl: input.coverUrl || linkedNovel?.coverUrl,
-      description:
-        input.description?.trim() ||
-        (linkedNovel
-          ? `关联本地小说《${linkedNovel.title}》（${linkedNovel.genre}）· 按需挑选章节逐集制作。`
-          : input.worldBible
-              .trim()
-              .split('\n')[0]
-              ?.replace(/^#+\s*/, '') || '本地有声剧工程。'),
+      description: input.description?.trim() ?? '',
       sourceType: linkedNovel ? 'novel' : 'manual',
       linkedNovelId: linkedNovel?.id,
       enableWebResearch: linkedNovel ? false : input.enableWebResearch,
       workspaceDir: paths.workspaceDir,
       bibleMdPath: paths.bibleMdPath,
-      worldBible: input.worldBible.trim(),
+      worldBible: input.worldBible,
       characters: input.characters
         .filter((item) => item.name.trim().length > 0)
         .map((item, index) => {
@@ -607,7 +595,10 @@ export const useAppStore = defineStore('app', () => {
     URL.revokeObjectURL(url);
   };
 
-  const updateDramaInfo = (id: string, patch: Partial<Pick<DramaProject, 'title' | 'coverUrl'>>): void => {
+  const updateDramaInfo = (
+    id: string,
+    patch: Partial<Pick<DramaProject, 'title' | 'author' | 'description' | 'coverUrl'>>
+  ): void => {
     const drama = getDramaById(id);
     if (!drama) return;
     const previous = drama.coverUrl;
@@ -646,6 +637,7 @@ export const useAppStore = defineStore('app', () => {
     voiceActors,
     novels,
     dramas,
+    saveStatus,
     recentEpisodes,
     createdNovels,
     createdDramas,

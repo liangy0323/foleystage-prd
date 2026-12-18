@@ -10,17 +10,60 @@
           </span>
         </div>
 
+        <div class="line-inspector__sec-head">
+          <base-select v-model="mode" :options="modes" size="sm" aria-label="试听模式" />
+          <label class="line-inspector__toggle">循环 <base-switch v-model="loop" aria-label="循环试听" /></label>
+        </div>
         <div class="line-inspector__quick-btns">
-          <base-button variant="secondary" size="sm" @click="emits('auditionLine', props.line.id)">
+          <base-button
+            variant="secondary"
+            size="sm"
+            :aria-label="props.isPlayingThisLine ? '暂停' : '试听'"
+            :title="props.hasLocalVoice ? '本机中文朗读，仅用于试听节奏' : '未检测到本机中文语音，仅模拟播放位置'"
+            @click="emits('auditionLine', props.line.id)"
+          >
             <base-icon :icon="props.isPlayingThisLine ? 'Pause' : 'Play'" :size="13" aria-hidden="true" />
-            {{ props.isPlayingThisLine ? '暂停' : '试听' }}
+            {{ props.isPlayingThisLine ? '暂停' : props.hasLocalVoice ? '本机试听' : '模拟试听' }}
           </base-button>
           <base-button variant="primary" size="sm" @click="emits('rerollLine', props.line.id)">
             <base-icon icon="RefreshCw" :size="13" aria-hidden="true" />
-            重抽新 Take
+            重新合成
           </base-button>
         </div>
       </div>
+
+      <section class="line-inspector__section">
+        <div class="line-inspector__sec-head">
+          <span class="line-inspector__sec-title"
+            >审听{{ props.line.audioState !== 'ready' ? ' · 请先合成' : '' }}</span
+          >
+          <label class="line-inspector__toggle"
+            >标记后连播 <base-switch v-model="autoNext" aria-label="标记后连播"
+          /></label>
+        </div>
+        <div class="line-inspector__quick-btns">
+          <base-button
+            v-for="item in reviews"
+            :key="item.value"
+            size="sm"
+            variant="secondary"
+            class="line-inspector__review"
+            :disabled="props.line.audioState !== 'ready'"
+            :aria-pressed="props.line.review === item.value"
+            @click="emits('review', item.value)"
+          >
+            <base-icon :icon="item.value === 'approved' ? 'Check' : 'RotateCcw'" :size="13" />
+            {{ props.line.review === item.value ? item.active : item.label }}
+          </base-button>
+        </div>
+        <base-input
+          size="sm"
+          aria-label="审听备注"
+          placeholder="添加审听备注…"
+          :model-value="props.line.note ?? ''"
+          @update:model-value="emits('updateLine', props.line.id, { note: String($event) })"
+        />
+      </section>
 
       <!-- 角色与音色 -->
       <section class="line-inspector__section">
@@ -34,16 +77,12 @@
           @update:model-value="handleSpeakerChange"
         />
 
-        <div v-if="activeCharacter" class="line-inspector__voice-card">
-          <div class="line-inspector__voice-info">
-            <span class="line-inspector__voice-name">{{ activeCharacter.voiceLabel || '暂未绑定音色' }}</span>
-            <span class="line-inspector__voice-engine">{{ activeCharacter.ttsEngine || '请在选角库中指定' }}</span>
-          </div>
-          <base-button variant="ghost" size="xs" @click="emits('pickCharacterVoice', activeCharacter.id)">
-            <base-icon icon="Mic" :size="13" aria-hidden="true" />
-            换配音
-          </base-button>
-        </div>
+        <voice-trigger
+          v-if="activeCharacter"
+          class="line-inspector__voice"
+          :label="activeCharacter.voiceLabel"
+          @click="emits('pickCharacterVoice', activeCharacter.id)"
+        />
       </section>
 
       <!-- 台词与表演 -->
@@ -51,6 +90,7 @@
         <div class="line-inspector__sec-title">台词正文</div>
         <textarea
           :value="props.line.text"
+          aria-label="台词正文"
           class="line-inspector__textarea"
           rows="3"
           placeholder="输入本句台词…"
@@ -62,13 +102,21 @@
       <section class="line-inspector__section">
         <div class="line-inspector__sec-head">
           <span class="line-inspector__sec-title">表演情绪</span>
-          <span class="line-inspector__sec-value">{{ props.line.emotion }}</span>
+          <button
+            type="button"
+            class="line-inspector__sec-value"
+            :aria-expanded="showAllEmotions"
+            @click="showAllEmotions = !showAllEmotions"
+          >
+            {{ showAllEmotions ? '收起' : '更多情绪' }}
+          </button>
         </div>
 
         <div class="line-inspector__emotions">
           <button
             v-for="emo in quickEmotions"
             :key="emo"
+            :aria-pressed="props.line.emotion === emo"
             type="button"
             class="line-inspector__emo-chip"
             :class="{ 'line-inspector__emo-chip--active': props.line.emotion === emo }"
@@ -80,6 +128,7 @@
 
         <base-input
           :model-value="props.line.emotion"
+          aria-label="自定义表演语气"
           size="sm"
           placeholder="自定义表演语气，如：压低声音冷笑"
           @update:model-value="emits('updateLine', props.line.id, { emotion: String($event) })"
@@ -88,7 +137,7 @@
 
       <!-- 语速与气口 -->
       <section class="line-inspector__section">
-        <div class="line-inspector__sec-title">节奏与气口</div>
+        <div class="line-inspector__sec-title">节奏与音量</div>
 
         <base-slider
           :model-value="props.line.speed"
@@ -102,6 +151,16 @@
         />
 
         <base-slider
+          :model-value="Math.round((props.line.volume ?? 1) * 100)"
+          :min="0"
+          :max="150"
+          :step="1"
+          label="单句音量"
+          :readout="Math.round((props.line.volume ?? 1) * 100) + '%'"
+          :reset-value="100"
+          @update:model-value="emits('updateLine', props.line.id, { volume: $event / 100 })"
+        />
+        <base-slider
           :model-value="props.line.gapSec"
           :min="0.1"
           :max="2.0"
@@ -114,11 +173,11 @@
       </section>
 
       <!-- 挂载音效锚点 -->
-      <section class="line-inspector__section">
-        <div class="line-inspector__sec-head">
+      <details class="line-inspector__fold" open>
+        <summary class="line-inspector__sec-head">
           <span class="line-inspector__sec-title">音效锚点（{{ props.line.sfxPins.length }}）</span>
           <span class="line-inspector__sec-sub">相对本句起点偏移</span>
-        </div>
+        </summary>
 
         <div v-if="props.line.sfxPins.length > 0" class="line-inspector__sfx-list">
           <div v-for="pin in props.line.sfxPins" :key="pin.id" class="line-inspector__sfx-item">
@@ -170,14 +229,14 @@
             <span>+ {{ preset.name }}</span>
           </button>
         </div>
-      </section>
+      </details>
 
       <!-- Take 版本与删除 -->
-      <section class="line-inspector__section">
-        <div class="line-inspector__sec-head">
-          <span class="line-inspector__sec-title">Take 版本（{{ props.line.takes.length }}）</span>
-          <span class="line-inspector__sec-sub">重抽约 ¥0.004/句</span>
-        </div>
+      <details class="line-inspector__fold">
+        <summary class="line-inspector__sec-head">
+          <span class="line-inspector__sec-title">历史 Take（{{ props.line.takes.length }}）</span>
+          <span class="line-inspector__sec-sub">重抽预估 {{ costLabel(countChars(props.line)) }}</span>
+        </summary>
 
         <div class="line-inspector__takes">
           <button
@@ -193,14 +252,13 @@
             <span class="line-inspector__take-dur u-tabular">{{ take.durationSec.toFixed(1) }}s</span>
           </button>
         </div>
-
-        <div class="line-inspector__danger-row">
-          <base-button variant="ghost" size="xs" @click="emits('deleteLine', props.line.id)">
-            <base-icon icon="Trash2" :size="13" aria-hidden="true" />
-            删除此句台词
-          </base-button>
-        </div>
-      </section>
+      </details>
+      <div class="line-inspector__danger-row">
+        <base-button variant="ghost" size="xs" @click="emits('deleteLine', props.line.id)">
+          <base-icon icon="Trash2" :size="13" aria-hidden="true" />
+          删除此句台词
+        </base-button>
+      </div>
     </base-scrollbar>
 
     <div v-else class="line-inspector__empty">
@@ -214,13 +272,28 @@
 </template>
 
 <script setup lang="ts">
+import VoiceTrigger from '@/components/business/voice-trigger/index.vue';
 import { EMOTION_PRESETS, formatClockPrecise, SFX_LIBRARY_PRESETS } from '../../mock-episode-script';
-import type { DramaCharacter, ScriptLine, SelectOption, SelectValue } from '@/types';
+import { costLabel, countChars } from '@/engine/episode-production';
+import type {
+  AuditionMode,
+  ReviewStatus,
+  LinePatch,
+  DramaCharacter,
+  ScriptLine,
+  SelectOption,
+  SelectValue,
+} from '@/types';
+const mode = defineModel<AuditionMode>('mode', { required: true });
+const loop = defineModel<boolean>('loop', { required: true });
+const autoNext = defineModel<boolean>('autoNext', { required: true });
 
 /**
  * 父组件传入的展示与交互参数
  */
 interface Props {
+  /** 当前浏览器能否使用本机中文朗读。 */
+  hasLocalVoice: boolean;
   /**
    * 当前选中的台词
    */
@@ -244,7 +317,9 @@ interface Emits {
   /**
    * 更新台词参数
    */
-  updateLine: [lineId: string, patch: Partial<Pick<ScriptLine, 'speakerId' | 'emotion' | 'text' | 'speed' | 'gapSec'>>];
+  updateLine: [lineId: string, patch: LinePatch];
+  /** 记录或取消本次审听结论。 */
+  review: [status: ReviewStatus];
   /**
    * 试听所选台词
    */
@@ -285,7 +360,24 @@ interface Emits {
 
 const emits = defineEmits<Emits>();
 
-const quickEmotions = EMOTION_PRESETS.slice(0, 12);
+const modes = [
+  { label: '单句试听', value: 'single' },
+  { label: '上下文试听', value: 'context' },
+  { label: '从此处播放', value: 'continuous' },
+  { label: '只听未通过', value: 'review' },
+];
+const reviews = [
+  { value: 'approved', label: '通过', active: '已通过' },
+  { value: 'rework', label: '返工', active: '待返工' },
+] as const;
+const showAllEmotions = ref(false);
+const quickEmotions = computed(() => {
+  if (showAllEmotions.value) return EMOTION_PRESETS;
+  const first = EMOTION_PRESETS.slice(0, 8);
+  const current = props.line?.emotion;
+  if (current && EMOTION_PRESETS.includes(current) && !first.includes(current)) first[7] = current;
+  return first;
+});
 
 const speakerOptions = computed<SelectOption[]>(() =>
   props.characters.map((char) => ({

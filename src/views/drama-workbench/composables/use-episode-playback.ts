@@ -1,11 +1,55 @@
 import type { Ref } from 'vue';
 import { audioPlayer } from '@/composables';
-import type { EpisodeWorkbenchState } from '@/types';
+import { auditionRanges } from '@/engine/episode-production';
+import type { AuditionMode, EpisodeWorkbenchState } from '@/types';
 
 /**
  * 根据单集画本推进播放头，区分整集播放与定点试听的停止位置。
  */
 export const useEpisodePlayback = (wbState: Ref<EpisodeWorkbenchState | null>) => {
+  const voiceLevel = ref(1);
+  const speech = typeof window === 'undefined' ? undefined : window.speechSynthesis;
+  const localVoice = shallowRef<SpeechSynthesisVoice>();
+  const updateVoices = () => {
+    localVoice.value = speech?.getVoices().find((voice) => voice.localService && /^zh[-_](CN|Hans)/i.test(voice.lang));
+  };
+  let reading: SpeechSynthesisUtterance | undefined;
+  let deadline = 0;
+  const cancelReading = () => {
+    if (!reading) return;
+    reading = undefined;
+    speech?.cancel();
+  };
+  // 只使用系统本机中文语音，禁止回落到联网朗读。
+  const readRange = (id: string) => {
+    cancelReading();
+    const line = wbState.value?.lines.find((item) => item.id === id);
+    if (!speech || !localVoice.value || !line?.text.trim() || !voiceLevel.value) return;
+    const utterance = new SpeechSynthesisUtterance(line.text);
+    utterance.lang = localVoice.value.lang;
+    utterance.voice = localVoice.value;
+    utterance.rate = Math.min(4, playbackRate.value * line.speed);
+    utterance.volume = Math.min(1, voiceLevel.value * (line.volume ?? 1));
+    utterance.onend = utterance.onerror = () => {
+      if (reading === utterance) reading = undefined;
+    };
+    reading = utterance;
+    deadline = performance.now() + Math.max(4000, (line.durationSec * 2100) / playbackRate.value);
+    speech.speak(utterance);
+  };
+  onMounted(() => {
+    updateVoices();
+    speech?.addEventListener('voiceschanged', updateVoices);
+  });
+  onBeforeUnmount(() => speech?.removeEventListener('voiceschanged', updateVoices));
+  watch(voiceLevel, (level) => {
+    if (!level) cancelReading();
+  });
+  const auditionId = ref('');
+  const auditionMode = ref<AuditionMode>('single');
+  const loopAudition = ref(false);
+  let ranges: ReturnType<typeof auditionRanges> = [];
+  let cursor = 0;
   const playheadSec = ref(0);
   const isPlaying = ref(false);
   const playbackRate = ref(1);
@@ -30,6 +74,9 @@ export const useEpisodePlayback = (wbState: Ref<EpisodeWorkbenchState | null>) =
   });
 
   const stopPlayback = (): void => {
+    cancelReading();
+    auditionId.value = '';
+    ranges = [];
     isPlaying.value = false;
     playStopAtSec.value = null;
     clearInterval(playbackTimer);
@@ -46,6 +93,18 @@ export const useEpisodePlayback = (wbState: Ref<EpisodeWorkbenchState | null>) =
     const nextSec = playheadSec.value + deltaSec * playbackRate.value;
 
     if (nextSec >= limit) {
+      if (ranges.length) {
+        if (reading && now < deadline) return;
+        cursor++;
+        if (cursor === ranges.length && loopAudition.value) cursor = 0;
+        const next = ranges[cursor];
+        if (next) {
+          playheadSec.value = next.start;
+          playStopAtSec.value = next.end;
+          readRange(next.id);
+          return;
+        }
+      }
       playheadSec.value = playStopAtSec.value !== null ? limit : 0;
       stopPlayback();
       return;
@@ -56,6 +115,7 @@ export const useEpisodePlayback = (wbState: Ref<EpisodeWorkbenchState | null>) =
 
   const startPlayback = (fromSec?: number, stopAt?: number | null): void => {
     if (!wbState.value?.isParsed || totalDurationSec.value <= 0) return;
+    stopPlayback();
     audioPlayer.pause();
     if (fromSec !== undefined) {
       playheadSec.value = Math.min(totalDurationSec.value, Math.max(0, fromSec));
@@ -69,6 +129,17 @@ export const useEpisodePlayback = (wbState: Ref<EpisodeWorkbenchState | null>) =
     playbackTimer = setInterval(() => tickPlayback(performance.now()), 80);
   };
 
+  const audition = (id: string, mode: AuditionMode): boolean => {
+    const sequence = auditionRanges(wbState.value?.lines ?? [], id, mode);
+    if (!sequence.length) return false;
+    startPlayback(sequence[0].start, sequence[0].end);
+    auditionId.value = id;
+    ranges = sequence;
+    readRange(sequence[0].id);
+    cursor = 0;
+    return true;
+  };
+
   const handleTogglePlay = (): void => {
     if (isPlaying.value) {
       stopPlayback();
@@ -78,6 +149,9 @@ export const useEpisodePlayback = (wbState: Ref<EpisodeWorkbenchState | null>) =
   };
 
   const handleSeek = (seconds: number): void => {
+    cancelReading();
+    ranges = [];
+    auditionId.value = '';
     playheadSec.value = Math.min(totalDurationSec.value, Math.max(0, seconds));
     playStopAtSec.value = null;
   };
@@ -88,8 +162,28 @@ export const useEpisodePlayback = (wbState: Ref<EpisodeWorkbenchState | null>) =
     playbackRate.value = steps[(idx + 1) % steps.length] ?? 1;
   };
 
+  // 调速、切换 Take 或删除末句后，不能继续指向已经不存在的时间。
+  watch(totalDurationSec, (duration) => {
+    if (playheadSec.value > duration) {
+      stopPlayback();
+      playheadSec.value = duration;
+    } else if (playStopAtSec.value !== null) {
+      playStopAtSec.value = Math.min(playStopAtSec.value, duration);
+    }
+  });
+
+  watch([auditionMode, totalDurationSec], () => {
+    if (auditionId.value) stopPlayback();
+  });
+
   onBeforeUnmount(stopPlayback);
   return {
+    localVoice,
+    voiceLevel,
+    auditionId,
+    auditionMode,
+    loopAudition,
+    audition,
     playheadSec,
     isPlaying,
     playbackRate,

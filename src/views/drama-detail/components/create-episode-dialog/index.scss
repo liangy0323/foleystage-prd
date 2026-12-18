@@ -79,11 +79,11 @@
     border-color var(--duration-fast) ease,
     background-color var(--duration-fast) ease;
 
-  &:hover {
+  &:hover:not(&--selected) {
     border-color: var(--border-strong);
   }
 
-  &.chapter-item--selected {
+  &--selected {
     border-color: var(--color-primary);
     background-color: var(--color-primary-soft);
   }
@@ -193,13 +193,13 @@
     color: var(--text-muted);
   }
 
-  &:focus {
+  &:where(:focus) {
     border-color: var(--color-primary);
     box-shadow: var(--shadow-focus);
     background-color: var(--bg-field-focus);
   }
 
-  &.big-textarea--invalid {
+  &--invalid {
     border-color: var(--color-danger);
   }
 }

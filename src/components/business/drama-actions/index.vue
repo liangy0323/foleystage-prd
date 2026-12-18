@@ -4,7 +4,9 @@
       <base-icon class="drama-actions__more" icon="Ellipsis" :size="18" aria-hidden="true" />
     </base-button>
     <div :id="menuId" ref="menu" class="drama-actions__menu" popover="auto">
-      <button type="button" @click="handleOpenRename"><base-icon icon="Pencil" :size="14" />重命名</button>
+      <button v-if="!props.detail" type="button" @click="handleOpenRename">
+        <base-icon icon="Pencil" :size="14" />重命名
+      </button>
       <button type="button" @click="handleChooseCover"><base-icon icon="Upload" :size="14" />更换封面</button>
       <button v-if="props.drama.coverUrl" type="button" @click="handleSetCover(undefined)">
         <base-icon icon="RotateCcw" :size="14" />恢复默认封面
@@ -50,9 +52,18 @@ interface Props {
    * 本次操作所属的剧目
    */
   drama: DramaProject;
+  /** 详情页提供独立的编辑入口。 */
+  detail?: boolean;
 }
 
 const props = defineProps<Props>();
+
+/** 剧目移除后由调用页处理导航。 */
+interface Emits {
+  /** 已确认并移除当前剧目。 */
+  removed: [];
+}
+const emits = defineEmits<Emits>();
 
 const appStore = useAppStore();
 const { updateDramaInfo, getDramaById, deleteDrama } = appStore;
@@ -111,46 +122,9 @@ const handleRemove = async () => {
   if (!confirmed || props.drama !== targetDrama || getDramaById(targetDrama.id) !== targetDrama) return;
   if (props.drama.episodes.some((ep) => player.isTrackActive('drama-preview-' + ep.id))) player.closePlayer();
   deleteDrama(props.drama.id);
+  emits('removed');
   toast.success(`已删除《${props.drama.title}》`);
 };
 </script>
 
-<style lang="scss" scoped>
-.drama-actions {
-  position: relative;
-  &__more {
-    transform: rotate(90deg);
-  }
-  &__menu {
-    position: fixed;
-    position-area: bottom span-left;
-    position-try-fallbacks: flip-block;
-    justify-self: end;
-    inset: auto;
-    margin: 4px 0;
-    padding: 4px;
-    width: 150px;
-    background: var(--bg-panel);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-popover);
-    color: var(--text-primary);
-    button {
-      display: flex;
-      gap: 9px;
-      align-items: center;
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: var(--radius-sm);
-      font-size: var(--font-size-md);
-      &:hover,
-      &:focus-visible {
-        background: var(--bg-hover);
-      }
-    }
-  }
-  &__delete {
-    color: var(--color-danger);
-  }
-}
-</style>
+<style lang="scss" src="./index.scss" scoped></style>

@@ -39,13 +39,13 @@
 
       <div class="episode-novel__editor">
         <div class="field-item">
-          <label class="field-label" for="ep-novel-title">章节标题</label>
+          <label class="field-label" for="ep-novel-title">剧集标题</label>
           <base-input id="ep-novel-title" v-model="episodeTitle" clearable placeholder="例如：第 1 集 · 破庙夜雨" />
         </div>
 
         <div class="field-item field-item--grow">
           <div class="field-label-row">
-            <label class="field-label" for="ep-novel-text">本章正文快照（支持微调）</label>
+            <label class="field-label" for="ep-novel-text">本集正文快照（支持微调）</label>
             <span class="field-counter u-tabular">{{ sourceText.trim().length }} 字</span>
           </div>
           <textarea
@@ -56,7 +56,7 @@
             placeholder="选择左侧章节自动带入正文；修改此处仅影响本集有声剧，不会改动原小说内容……"
           />
           <p class="field-hint">
-            单向快照机制：后续原小说修改不会覆盖本集；如需同步最新章节，可在章节列表点击「重选章节」。
+            单向快照机制：后续原小说修改不会覆盖本集；如需同步最新章节，可在剧集列表的更多操作中选择「重拉章节」。
           </p>
         </div>
       </div>
@@ -65,13 +65,13 @@
     <!-- 模式 B：未关联本地小说 -> 大输入框直接粘贴或导入本地文本 -->
     <div v-else class="episode-manual">
       <div class="field-item">
-        <label class="field-label" for="ep-manual-title">章节标题</label>
+        <label class="field-label" for="ep-manual-title">剧集标题</label>
         <base-input id="ep-manual-title" v-model="episodeTitle" clearable :placeholder="defaultTitlePlaceholder" />
       </div>
 
       <div class="field-item">
         <div class="field-label-row">
-          <label class="field-label" for="ep-manual-text"> 粘贴本章正文 <span class="field-required">*</span> </label>
+          <label class="field-label" for="ep-manual-text"> 粘贴本集正文 <span class="field-required">*</span> </label>
           <div class="field-tools">
             <span class="field-counter u-tabular">{{ sourceText.trim().length }} 字</span>
             <input
@@ -97,7 +97,7 @@
           placeholder="在此粘贴本集小说或剧本正文；创建后将直接进入单集导演台，由 AI 结合作品档案拆解台词、分配角色并规划拟音……"
           @input="hasTextError = false"
         />
-        <p v-if="hasTextError" class="field-error">请先粘贴或导入本章正文内容</p>
+        <p v-if="hasTextError" class="field-error">请先粘贴或导入本集正文内容</p>
       </div>
     </div>
 
@@ -119,6 +119,7 @@
 <script setup lang="ts">
 import { toast } from '@/composables';
 import { useAppStore } from '@/stores';
+import { episodeDisplayTitle } from '@/utils';
 import type { DramaProject } from '@/types';
 
 const isOpen = defineModel<boolean>({ default: false });
@@ -164,10 +165,10 @@ const isLinkedNovel = computed(() => props.drama.sourceType === 'novel' && Boole
 
 const nextIndex = computed(() => props.drama.episodes.length + 1);
 
-const defaultTitlePlaceholder = computed(() => `例如：第 ${nextIndex.value} 章 · 开篇`);
+const defaultTitlePlaceholder = computed(() => `例如：第 ${nextIndex.value} 集 · 开篇`);
 
 const dialogTitle = computed(() =>
-  isLinkedNovel.value ? `新建章节 · 从《${linkedNovel.value?.title}》选用` : '新建章节 · 粘贴正文'
+  isLinkedNovel.value ? `新建剧集 · 从《${linkedNovel.value?.title}》选用` : '新建剧集 · 粘贴正文'
 );
 
 const usedChapterIds = computed(
@@ -180,7 +181,9 @@ const handleSelectChapter = (chapterId: string): void => {
   const chapter = linkedNovel.value?.chapters.find((item) => item.id === chapterId);
   if (!chapter) return;
   selectedChapterId.value = chapter.id;
-  episodeTitle.value = chapter.title;
+  const subtitle = episodeDisplayTitle(chapter.title);
+  const prefix = '第 ' + nextIndex.value + ' 集';
+  episodeTitle.value = /^第\s*\d+\s*章$/u.test(subtitle) ? prefix : prefix + ' · ' + subtitle;
   sourceText.value = chapter.content;
   hasTextError.value = false;
 };
@@ -216,12 +219,12 @@ const handleSubmit = (): void => {
   if (!isOpen.value) return;
   if (!sourceText.value.trim()) {
     hasTextError.value = true;
-    toast.warning('请先填写或选择本章正文内容');
+    toast.warning('请先填写或选择本集正文内容');
     return;
   }
 
   const created = createEpisode(props.drama.id, {
-    title: episodeTitle.value.trim() || `第 ${nextIndex.value} 章`,
+    title: episodeTitle.value.trim() || `第 ${nextIndex.value} 集`,
     sourceText: sourceText.value.trim(),
     sourceChapterId: selectedChapter.value?.id,
     sourceChapterTitle: selectedChapter.value?.title,
@@ -260,7 +263,7 @@ watch(isOpen, (isNowOpen) => {
       handleSelectChapter(firstUnused.id);
     }
   } else {
-    episodeTitle.value = `第 ${nextIndex.value} 章`;
+    episodeTitle.value = `第 ${nextIndex.value} 集`;
     sourceText.value = '';
     selectedChapterId.value = '';
   }

@@ -1,4 +1,4 @@
-import { projectAvatar } from '@/utils';
+import { getEpisodeTrack } from '@/utils';
 import { useAudioPlayer } from '@/composables';
 import { useAppStore } from '@/stores';
 
@@ -34,19 +34,7 @@ export const useDramaHub = () => {
       )
       .map((drama) => {
         const episode = drama.episodes.find((ep) => ep.id === lastEditedUnit.value[drama.id]) ?? drama.episodes.at(-1);
-        const duration =
-          episode?.durationText.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0) ?? 0;
-        const track =
-          episode && episode.status !== 'draft' && duration > 0
-            ? {
-                id: 'drama-preview-' + episode.id,
-                title: drama.title,
-                subtitle: episode.title,
-                badge: '模拟试听',
-                coverUrl: drama.coverUrl || projectAvatar(drama.id),
-                duration,
-              }
-            : undefined;
+        const track = episode && getEpisodeTrack(drama, episode);
         return { drama, episode, track, detail: { name: 'drama-detail', params: { dramaId: drama.id } } };
       })
       .sort((a, b) => (lastEdit.value[b.drama.id] ?? 0) - (lastEdit.value[a.drama.id] ?? 0));

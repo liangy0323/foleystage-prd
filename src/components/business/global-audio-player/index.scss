@@ -4,7 +4,7 @@
   bottom: 24px;
   z-index: calc(var(--z-toast) - 20);
   width: min(392px, calc(100vw - 32px));
-  height: 84px;
+  height: var(--layout-player-height);
   padding: 0 14px;
   border-radius: var(--radius-card);
   background-color: var(--bg-player);
@@ -16,7 +16,7 @@
   overflow: hidden;
   transition: border-color var(--duration-normal) ease;
 
-  &.global-audio-player--playing {
+  &--playing {
     border-color: var(--border-player);
   }
 
@@ -85,7 +85,7 @@
     }
   }
 
-  &.audio-disc--playing {
+  &--playing {
     border-color: var(--border-disc-active);
 
     .audio-disc__img,

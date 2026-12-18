@@ -113,18 +113,6 @@
 
     <!-- 快捷导戏与输入区 -->
     <div class="ai-director__composer-wrap">
-      <div v-if="props.isParsed" class="ai-director__quick-prompts">
-        <button
-          v-for="prompt in DIRECTOR_QUICK_PROMPTS"
-          :key="prompt"
-          type="button"
-          class="ai-director__quick-chip"
-          @click="handleSendQuickPrompt(prompt)"
-        >
-          {{ prompt }}
-        </button>
-      </div>
-
       <div class="ai-director__composer">
         <textarea
           v-model="draftPrompt"
@@ -137,7 +125,21 @@
           @keydown.enter.exact.prevent="handleSubmit"
         />
         <div class="ai-director__composer-foot">
-          <span class="ai-director__composer-hint">所有修改先以草稿 Diff 呈现</span>
+          <base-button v-if="props.isParsed" variant="ghost" size="xs" :popovertarget="promptsId">
+            <base-icon icon="Sparkles" :size="13" />快捷指令<base-icon icon="ChevronDown" :size="12" />
+          </base-button>
+          <div :id="promptsId" ref="prompts" class="ai-director__quick-prompts" popover="auto">
+            <button
+              v-for="prompt in DIRECTOR_QUICK_PROMPTS"
+              :key="prompt"
+              type="button"
+              class="ai-director__quick-chip"
+              @click="handleSendQuickPrompt(prompt)"
+            >
+              {{ prompt }}
+            </button>
+          </div>
+          <span class="ai-director__composer-hint">先生成草稿</span>
           <base-button
             variant="primary"
             size="sm"
@@ -210,6 +212,8 @@ interface Emits {
 
 const emits = defineEmits<Emits>();
 
+const promptsId = useId();
+const prompts = useTemplateRef<HTMLElement>('prompts');
 const draftPrompt = ref('');
 const chatScrollRef = useTemplateRef<InstanceType<typeof BaseScrollbar>>('chatScrollRef');
 
@@ -231,6 +235,7 @@ const handleSubmit = (): void => {
 
 const handleSendQuickPrompt = (prompt: string): void => {
   if (!props.isParsed) return;
+  prompts.value?.hidePopover();
   emits('sendPrompt', prompt);
 };
 

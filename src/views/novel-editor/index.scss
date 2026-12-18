@@ -7,7 +7,7 @@
   gap: 8px;
 }
 
-.panel {
+.novel-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -57,12 +57,12 @@
   gap: 2px;
   color: var(--text-secondary);
 
-  &:hover {
+  &:hover:not(&--active) {
     background-color: var(--bg-nav-hover);
     color: var(--text-primary);
   }
 
-  &.chapter-item--active {
+  &--active {
     background-color: var(--bg-nav-active);
     color: var(--text-primary);
     font-weight: 600;

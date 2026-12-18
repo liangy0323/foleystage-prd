@@ -1,6 +1,7 @@
 import { ROLE_COLORS } from '@/constants';
 import { toast, useAudioPlayer, useCoverImage } from '@/composables';
 import { useAppStore } from '@/stores';
+import { COVER_PRESETS, getMarkdownSummary, projectAvatar } from '@/utils';
 import type {
   CharacterAgeGroup,
   CharacterGender,
@@ -19,7 +20,7 @@ export const useDramaCreate = () => {
   const appStore = useAppStore();
   const { novels } = storeToRefs(appStore);
   const { getNovelById, buildDramaPaths, getVoiceActorById, createDramaWithCast } = appStore;
-  const { playTrack, isTrackPlaying } = useAudioPlayer();
+  const { currentTrack, playTrack, isTrackPlaying } = useAudioPlayer();
 
   const roleTypeOptions: readonly SelectOption[] = [
     { value: 'narrator', label: '旁白' },
@@ -45,19 +46,19 @@ export const useDramaCreate = () => {
   const author = ref('');
   const linkedNovelId = ref<SelectValue>(null);
   const isWebResearchEnabled = ref(true);
-  const coverPreviewUrl = ref('');
+  const chosenCover = ref('');
+  const { loadCover, cancelCover, isCoverLoading } = useCoverImage();
   const hasTitleError = ref(false);
 
   const isResearching = ref(false);
   const bibleSourceTag = ref('待补充');
   const worldBible = ref('');
-  const isBibleExpanded = ref(false);
+  const isBibleOpen = ref(false);
   const characters = ref<DramaCharacterDraft[]>([]);
 
   const isVoicePickerOpen = ref(false);
   const editingCharacterId = ref('');
 
-  const coverInputRef = useTemplateRef<HTMLInputElement>('coverInputRef');
   let researchTimer: ReturnType<typeof setTimeout> | undefined;
   let autoFilledTitleFromNovel = '';
   let castSeedSignature = '';
@@ -65,6 +66,14 @@ export const useDramaCreate = () => {
   const selectedNovel = computed(() =>
     typeof linkedNovelId.value === 'string' ? getNovelById(linkedNovelId.value) : undefined
   );
+
+  // 关联小说时只继承默认封面，手动选择的本地图片或预设始终优先。
+  const defaultCover = computed(() => {
+    const novel = selectedNovel.value;
+    return novel ? novel.coverUrl || projectAvatar(novel.id) : COVER_PRESETS[0].src;
+  });
+  const coverPreviewUrl = computed(() => chosenCover.value || defaultCover.value);
+  const canResetCover = computed(() => Boolean(chosenCover.value));
 
   const editingCharacter = computed(() => characters.value.find((item) => item.id === editingCharacterId.value));
 
@@ -83,13 +92,9 @@ export const useDramaCreate = () => {
     return parts[parts.length - 1] || '作品档案.md';
   });
 
-  const bibleSummaryLine = computed(() => {
-    const firstLine = worldBible.value
-      .split('\n')
-      .map((line) => line.replace(/^#+\s*/, '').trim())
-      .find((line) => line.length > 0 && !line.startsWith('《'));
-    return firstLine || '暂未填写立意与风格说明，可点击右侧「预览 / 编辑」随时补充。';
-  });
+  const bibleSummaryLine = computed(
+    () => getMarkdownSummary(worldBible.value) || '暂未填写立意与风格说明，可点击右侧「预览 / 编辑」随时补充。'
+  );
 
   const unboundCoreCount = computed(
     () =>
@@ -105,7 +110,7 @@ export const useDramaCreate = () => {
 
   const getNamePlaceholder = (roleType: DramaRole, index: number): string => {
     if (roleType === 'narrator') return '旁白';
-    if (roleType === 'lead') return index <= 1 ? '主角姓名（如：男主）' : '女一 / 重要主角姓名';
+    if (roleType === 'lead') return index <= 1 ? '主角姓名' : '其他主角姓名';
     return '配角姓名';
   };
 
@@ -192,7 +197,7 @@ export const useDramaCreate = () => {
       `# 《${book}》作品立意与导演档案`,
       '',
       `- ${authorLine}`,
-      '- 检索方式：Agent 联网立意调研（已落盘至工程目录）',
+      '- 检索方式：Agent 联网立意调研（创建时写入工程目录）',
       '',
       '## 作品立意与核心基调',
       `围绕《${book}》核心冲突展开，注重人物情绪反差、环境氛围留白与对话张力，旁白克制不抢戏，重场对白突出声线辨识度。`,
@@ -224,30 +229,27 @@ export const useDramaCreate = () => {
     autoFilledTitleFromNovel = '';
   };
 
-  const handleTriggerCoverPicker = (): void => {
-    coverInputRef.value?.click();
-  };
-
-  const { loadCover, cancelCover, isCoverLoading } = useCoverImage();
-  const handleCoverSelected = async (event: Event): Promise<void> => {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    input.value = '';
-    const url = await loadCover(file);
-    if (!url) return;
-    if (coverPreviewUrl.value.startsWith('blob:')) {
-      URL.revokeObjectURL(coverPreviewUrl.value);
-    }
-    coverPreviewUrl.value = url;
-  };
-
   const handleClearCover = (): void => {
     cancelCover();
-    if (coverPreviewUrl.value.startsWith('blob:')) {
-      URL.revokeObjectURL(coverPreviewUrl.value);
+    // 只回收当前草稿自己创建的临时地址，关联小说仍持有它的封面。
+    if (chosenCover.value.startsWith('blob:')) URL.revokeObjectURL(chosenCover.value);
+    chosenCover.value = '';
+  };
+
+  const handleSelectPreset = (src: string): void => {
+    if (src === coverPreviewUrl.value) {
+      cancelCover();
+      return;
     }
-    coverPreviewUrl.value = '';
+    handleClearCover();
+    chosenCover.value = src;
+  };
+
+  const handleCoverSelected = async (file: File): Promise<void> => {
+    const url = await loadCover(file);
+    if (!url) return;
+    handleClearCover();
+    chosenCover.value = url;
   };
 
   const enterStepTwo = (mode: 'novel' | 'research' | 'manual'): void => {
@@ -381,15 +383,15 @@ export const useDramaCreate = () => {
         title: title.value,
         author: author.value,
         linkedNovelId: selectedNovel.value?.id,
-        coverUrl: coverPreviewUrl.value || undefined,
+        coverUrl: coverPreviewUrl.value,
         enableWebResearch: selectedNovel.value ? false : isWebResearchEnabled.value,
         worldBible: worldBible.value,
         characters: validCharacters,
       });
 
       // 创建成功后由剧目持有封面地址，离开向导时不再释放。
-      coverPreviewUrl.value = '';
-      toast.success(`已创建《${created.title}》，作品档案已落盘为 ${bibleFileName.value}`);
+      chosenCover.value = '';
+      toast.success(`已创建《${created.title}》，作品档案为 ${bibleFileName.value}`);
       await router.push({ name: 'drama-detail', params: { dramaId: created.id } });
     } catch {
       toast.error('未能进入剧目，请检查剧目列表');
@@ -408,6 +410,7 @@ export const useDramaCreate = () => {
     genderOptions,
     ageGroupOptions,
     step,
+    currentTrack,
     title,
     author,
     linkedNovelId,
@@ -417,7 +420,7 @@ export const useDramaCreate = () => {
     isResearching,
     bibleSourceTag,
     worldBible,
-    isBibleExpanded,
+    isBibleOpen,
     characters,
     isVoicePickerOpen,
     selectedNovel,
@@ -431,7 +434,8 @@ export const useDramaCreate = () => {
     isCharacterVoicePlaying,
     getNamePlaceholder,
     handleNovelChange,
-    handleTriggerCoverPicker,
+    canResetCover,
+    handleSelectPreset,
     isCoverLoading,
     handleCoverSelected,
     handleClearCover,
