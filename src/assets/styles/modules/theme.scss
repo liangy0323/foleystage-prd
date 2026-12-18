@@ -1,6 +1,5 @@
-/* FoleyStage 桌面端 · 暗色主题 */
-:root,
-html[data-theme='dark'] {
+/* 幕声工作台以深色为默认外观，显式指定浅色时只替换色板。 */
+:root {
   color-scheme: dark;
 
   /* 字体体系 */
@@ -8,13 +7,15 @@ html[data-theme='dark'] {
     'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei UI',
     'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  /* 桌面字阶（全站字号硬下限 12px，严禁出现小于 12px 的字体） */
-  --font-size-xs: 12px;
+  /* 预留最小字阶给辅助标记，中文正文与控件不小于 12px。 */
+  --font-size-xs: 11px;
   --font-size-sm: 12px;
   --font-size-md: 13px;
   --font-size-base: 14px;
   --font-size-lg: 16px;
   --font-size-xl: 20px;
+  --font-size-display: 18px;
+  --font-size-reading: 15px;
   --line-height-body: 1.55;
   --line-height-compact: 1.4;
 
@@ -33,6 +34,12 @@ html[data-theme='dark'] {
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-xl: 12px;
+  --radius-card: 16px;
+  --radius-circle: 50%;
+  --radius-tag: 5px;
+  --radius-avatar: 7px;
+  --radius-cell: 2px;
+  --radius-marker: 3px;
   --radius-pill: 999px;
 
   /* 主壳结构尺寸 */
@@ -54,12 +61,17 @@ html[data-theme='dark'] {
   --z-toast: 2200;
 
   /* 窗口外壳、路由工作区和编辑器 */
+  --bg-canvas: var(--bg-workspace);
   --bg-shell: #242424;
   --bg-workspace: #181818;
   --bg-editor: #121212;
   --bg-editor-header: #141414;
 
   /* 卡片、面板和控件独立于外壳配色 */
+  --body-bg-color: var(--bg-shell);
+  --page-bg-color: var(--bg-workspace);
+  --header-bg-color: var(--bg-shell);
+  --text-color: var(--text-primary);
   --bg-surface: #242424;
   --bg-panel: #262626;
   --bg-surface-elevated: #2c2c2c;
@@ -88,7 +100,9 @@ html[data-theme='dark'] {
   --border-strong: rgb(255 255 255 / 18%);
   --bevel-top: inset 0 1px 0 rgb(255 255 255 / 6%);
 
-  /* 差异化唯一品牌主色：#2DD4BF（幕声青翠），按钮字体统一纯白 */
+  /* 幕声青用于选中、焦点与播放进度，白字主操作使用较深的同色系填充 */
+  --action-fill: #08796c;
+  --action-hover: #098477;
   --color-primary: #2dd4bf;
   --color-primary-hover: #22c4b0;
   --color-primary-active: #14b8a6;
@@ -99,6 +113,16 @@ html[data-theme='dark'] {
   --color-primary-border: rgb(45 212 191 / 38%);
   --color-primary-focus: rgb(45 212 191 / 20%);
   --color-primary-glow: rgb(45 212 191 / 34%);
+
+  /* 控件的焦点与内描边 */
+  --shadow-focus: 0 0 0 3px var(--color-primary-focus);
+  --shadow-invalid: 0 0 0 3px var(--color-danger-soft);
+  --shadow-playhead: 0 0 0 2px var(--color-primary);
+  --shadow-today: inset 0 0 0 1.5px var(--color-primary);
+  --shadow-selection: inset 0 0 0 1px var(--color-primary-border);
+  --shadow-track: inset 0 0 0 1px var(--border-subtle);
+  --shadow-thumb: inset 0 1px 0 var(--segmented-edge);
+  --shadow-poster: inset 0 0 0 1px var(--border-default);
 
   /* 阴影 */
   --shadow-card: 0 2px 8px -4px rgb(0 0 0 / 48%);
@@ -128,4 +152,140 @@ html[data-theme='dark'] {
   --color-info-border: rgb(96 165 250 / 32%);
   --status-danger-solid: #c93228;
   --focus-ring-color: var(--color-primary);
+
+  /* 创作入口与最近作品使用各自的底色，类型色不替代品牌强调色。 */
+  --bg-entry: #5b5e6d1a;
+  --text-entry: #cacace;
+  --border-entry: rgb(255 255 255 / 56%);
+  --color-drama: #65dfce;
+  --bg-drama: rgb(45 212 191 / 10%);
+  --color-novel: #b3c3ff;
+  --bg-novel: rgb(138 162 255 / 14%);
+
+  /* 热力图强度由数据映射至五级颜色。 */
+  --text-heatmap: #98989d;
+  --heatmap-0: #2f3032;
+  --heatmap-1: #16443f;
+  --heatmap-2: #187266;
+  --heatmap-3: #1fa893;
+  --heatmap-4: var(--color-primary);
+
+  /* 音轨和审听状态独立于角色数据中的配色。 */
+  --bg-track: #191919;
+  --bg-clip: #1c3330;
+  --bg-ambient: rgb(96 165 250 / 8%);
+  --bg-review: rgb(251 191 36 / 5%);
+  --bg-current-line: rgb(45 212 191 / 6%);
+  --bg-review-hover: rgb(251 191 36 / 24%);
+  --bg-ducking: rgb(251 191 36 / 14%);
+  --bg-inset: rgb(255 255 255 / 1.5%);
+
+  /* 播放器的唱片和封面遮罩在两套主题下均保持暗底。 */
+  --bg-player: rgb(26 26 26 / 92%);
+  --bg-disc: #141414;
+  --bg-disc-center: #232323;
+  --border-disc: rgb(45 212 191 / 18%);
+  --border-disc-active: rgb(45 212 191 / 48%);
+  --border-player: rgb(45 212 191 / 28%);
+  --bg-player-scrim: rgb(0 0 0 / 44%);
+  --bg-player-scrim-hover: rgb(0 0 0 / 28%);
+  --bg-player-progress: rgb(255 255 255 / 12%);
+  --bg-cover-tag: rgb(8 13 23 / 55%);
+  --bg-cover-hover: rgb(0 0 0 / 35%);
+  --border-disc-center: rgb(45 212 191 / 45%);
+  --disc-ring: rgb(255 255 255 / 7%);
+  --disc-line: rgb(255 255 255 / 6%);
+  --disc-groove: rgb(255 255 255 / 5%);
+  --disc-shine: rgb(255 255 255 / 18%);
+  --disc-edge: rgb(255 255 255 / 14%);
+
+  /* 局部内描边与浮层投影。 */
+  --shadow-cover: inset 0 0 0 1px rgb(255 255 255 / 12%);
+  --shadow-cell: inset 0 0 0 1px rgb(255 255 255 / 3%);
+  --shadow-disc: 0 4px 14px rgb(0 0 0 / 45%);
+  --shadow-button-text: 0 1px 1px rgb(0 0 0 / 16%);
+  --shadow-player: 0 18px 48px rgb(0 0 0 / 56%), inset 0 1px 0 rgb(255 255 255 / 7%);
+
+  /* 固定白色只用于暗底媒体和遮罩。 */
+  --color-white: #ffffff;
+  --mask-opaque: #000;
+  --nav-fade: rgb(45 212 191 / 8%);
+  --nav-indicator: linear-gradient(
+    105deg,
+    var(--color-primary-soft-hover),
+    var(--color-primary-soft) 70%,
+    var(--nav-fade)
+  );
+  --shadow-nav: inset 0 0 0 1px var(--color-primary-soft);
+  --color-role-fallback: #64748b;
+}
+
+/* 浅色预览由根节点显式启用，组件不按主题编写分支。 */
+html[data-theme='light'] {
+  color-scheme: light;
+  --bg-shell: #f3f4f5;
+  --bg-workspace: #fafafa;
+  --bg-editor: #eceef0;
+  --bg-editor-header: #f4f5f7;
+  --bg-surface: #fff;
+  --bg-panel: #f6f7f8;
+  --bg-surface-elevated: #fff;
+  --bg-field: #f2f4f5;
+  --bg-field-focus: #fff;
+  --bg-backdrop: rgb(0 0 0 / 28%);
+  --bg-subtle: rgb(0 0 0 / 3%);
+  --bg-hover: rgb(0 0 0 / 6%);
+  --bg-active: #e4e5e7;
+  --bg-nav-hover: var(--bg-hover);
+  --bg-nav-active: #e0e5e8;
+  --slider-thumb-bg: #fff;
+  --segmented-track: #e9ebed;
+  --segmented-active: #fff;
+  --segmented-edge: rgb(0 0 0 / 12%);
+  --text-primary: #17191b;
+  --text-secondary: #474b51;
+  --text-muted: #656970;
+  --text-disabled: #93989c;
+  --btn-text: var(--text-primary);
+  --border-subtle: rgb(0 0 0 / 7%);
+  --border-default: rgb(0 0 0 / 12%);
+  --border-strong: rgb(0 0 0 / 22%);
+  --color-primary: #0d8a7e;
+  --color-primary-hover: #08776d;
+  --color-primary-active: #075f56;
+  --color-success: #087651;
+  --color-warning: #915700;
+  --color-danger: #ba302f;
+  --color-danger-hover: #a62727;
+  --color-info: #215fb1;
+  --shadow-card: 0 2px 8px rgb(0 0 0 / 7%);
+  --shadow-card-hover: 0 8px 18px rgb(0 0 0 / 12%);
+  --shadow-popover: 0 12px 36px rgb(0 0 0 / 18%);
+  --transport-bg: linear-gradient(#fff, #e5e6e7);
+  --transport-border: var(--border-strong);
+  --transport-fg: var(--text-primary);
+  --transport-shadow: var(--shadow-card);
+
+  --bg-entry: #edf1f5;
+  --text-entry: #444955;
+  --border-entry: rgb(0 0 0 / 44%);
+  --color-drama: #09665c;
+  --bg-drama: #dcf6f1;
+  --color-novel: #354894;
+  --bg-novel: #e8ecff;
+  --text-heatmap: #5d6067;
+  --heatmap-0: #e7e9eb;
+  --heatmap-1: #c2eae3;
+  --heatmap-2: #76cdbf;
+  --heatmap-3: #32aa99;
+  --bg-track: #fafafa;
+  --bg-clip: #daf4ee;
+  --bg-ambient: #ecf3ff;
+  --bg-review: #fff9ee;
+  --bg-current-line: #e6faf6;
+  --bg-review-hover: #ffedbc;
+  --bg-inset: rgb(0 0 0 / 2%);
+  --bg-player: rgb(255 255 255 / 96%);
+  --bg-player-progress: rgb(0 0 0 / 16%);
+  --shadow-player: 0 12px 42px rgb(0 0 0 / 15%);
 }

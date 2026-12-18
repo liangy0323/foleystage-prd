@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { buildCalendar, localDateKey, sampleActivity } from '../../src/utils/studio-activity';
+import { buildCalendar, localDateKey, sampleActivity } from '../../src/utils';
 
 const emptyDay = () => ({ chapters: 0, episodes: 0 });
 

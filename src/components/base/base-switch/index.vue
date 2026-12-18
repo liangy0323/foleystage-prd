@@ -1,6 +1,6 @@
 <template>
   <input
-    :checked="checked"
+    :checked="isChecked"
     class="base-switch"
     type="checkbox"
     role="switch"
@@ -11,10 +11,19 @@
 </template>
 
 <script setup lang="ts">
-const checked = defineModel<boolean>({ required: true });
+const isChecked = defineModel<boolean>({ required: true });
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 是否禁止交互
+   */
   disabled?: boolean;
+  /**
+   * 读屏使用的控件名称
+   */
   ariaLabel?: string;
 }
 
@@ -25,8 +34,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const handleChange = (event: Event): void => {
   const input = event.currentTarget as HTMLInputElement;
-  checked.value = input.checked;
-  input.checked = checked.value;
+  isChecked.value = input.checked;
+  input.checked = isChecked.value;
 };
 </script>
 
@@ -52,7 +61,7 @@ const handleChange = (event: Event): void => {
     content: '';
     width: 14px;
     height: 14px;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     background-color: var(--text-secondary);
     transition:
       transform var(--duration-fast) var(--ease-out),

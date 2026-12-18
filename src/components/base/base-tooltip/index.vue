@@ -28,11 +28,19 @@
 
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
-
 import { useEscapeStack, useZIndex } from '@/composables';
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 界面显示的文本
+   */
   text: string;
+  /**
+   * 相对触发元素的浮层位置
+   */
   placement?: 'top' | 'bottom';
 }
 
@@ -45,46 +53,46 @@ const { nextZIndex } = useZIndex();
 const tooltipId = `base-tooltip-${useId()}`;
 const trigger = useTemplateRef<HTMLSpanElement>('trigger');
 const content = useTemplateRef<HTMLSpanElement>('content');
-const hovered = ref(false);
-const focused = ref(false);
-const dismissed = ref(false);
+const isHovered = ref(false);
+const isFocused = ref(false);
+const isDismissed = ref(false);
 const position = shallowRef<CSSProperties | null>(null);
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
-const isOpen = computed(() => !dismissed.value && (hovered.value || focused.value));
-
-useEscapeStack(isOpen, () => {
-  dismissed.value = true;
-});
+const isOpen = computed(() => !isDismissed.value && (isHovered.value || isFocused.value));
 
 const handleContentEnter = (): void => {
   clearTimeout(closeTimer);
-  hovered.value = true;
+  isHovered.value = true;
 };
 
 const handleTriggerEnter = (): void => {
-  dismissed.value = false;
+  isDismissed.value = false;
   handleContentEnter();
 };
 
 const handlePointerLeave = (): void => {
   clearTimeout(closeTimer);
   closeTimer = setTimeout(() => {
-    hovered.value = false;
+    isHovered.value = false;
   }, 100);
 };
 
 const handleFocusIn = (): void => {
-  dismissed.value = false;
-  focused.value = true;
+  isDismissed.value = false;
+  isFocused.value = true;
 };
 
 const handleFocusOut = (event: FocusEvent): void => {
   if (event.relatedTarget instanceof Node && trigger.value?.contains(event.relatedTarget)) {
     return;
   }
-  focused.value = false;
+  isFocused.value = false;
 };
+
+useEscapeStack(isOpen, () => {
+  isDismissed.value = true;
+});
 
 watch(
   isOpen,

@@ -6,3 +6,4 @@ export * from './modules/use-same-target';
 export * from './modules/use-scroll-lock';
 export * from './modules/use-toast';
 export * from './modules/use-z-index';
+export * from './modules/use-cover-image';

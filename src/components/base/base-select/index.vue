@@ -30,18 +30,8 @@
       </span>
 
       <span class="base-select__suffix">
-        <span
-          v-if="showClearButton"
-          class="base-select__clear"
-          role="button"
-          tabindex="-1"
-          aria-label="清空已选项"
-          @click.stop="handleClear"
-        >
-          <base-icon icon="X" :size="13" aria-hidden="true" />
-        </span>
         <base-icon
-          v-else
+          v-if="!shouldShowClearButton"
           icon="ChevronDown"
           :size="14"
           class="base-select__arrow"
@@ -50,6 +40,16 @@
         />
       </span>
     </div>
+
+    <button
+      v-if="shouldShowClearButton"
+      type="button"
+      class="base-select__clear"
+      aria-label="清空已选项"
+      @click="handleClear"
+    >
+      <base-icon icon="X" :size="13" aria-hidden="true" />
+    </button>
 
     <teleport to="body">
       <transition name="base-select-fade">
@@ -126,25 +126,63 @@
 
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
-
 import type BaseScrollbar from '@/components/base/base-scrollbar/index.vue';
 import { useClickOutside, useEscapeStack, useZIndex } from '@/composables';
 import type { SelectOption, SelectValue } from '@/types';
 
 const modelValue = defineModel<SelectValue>({ default: null });
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 按显示顺序排列的选项
+   */
   options: readonly SelectOption[];
+  /**
+   * 未选择时的提示
+   */
   placeholder?: string;
+  /**
+   * 控件的尺寸规格
+   */
   size?: 'sm' | 'md';
+  /**
+   * 按钮或选框的外观变体
+   */
   variant?: 'default' | 'ghost';
+  /**
+   * 是否禁止交互
+   */
   disabled?: boolean;
+  /**
+   * 是否允许一键清空
+   */
   clearable?: boolean;
+  /**
+   * 是否允许输入文字筛选
+   */
   filterable?: boolean;
+  /**
+   * 筛选输入框的占位文案
+   */
   filterPlaceholder?: string;
+  /**
+   * 筛选无匹配项时的提示
+   */
   emptyText?: string;
+  /**
+   * 内容视口允许的最大高度
+   */
   maxHeight?: number;
+  /**
+   * 下拉层最小宽度
+   */
   dropdownMinWidth?: number;
+  /**
+   * 相对触发元素的浮层位置
+   */
   placement?: 'auto' | 'top' | 'bottom';
 }
 
@@ -162,9 +200,21 @@ const props = withDefaults(defineProps<Props>(), {
   placement: 'auto',
 });
 
+/**
+ * 对外通知的事件及参数顺序
+ */
 interface Emits {
+  /**
+   * 选项值改变
+   */
   change: [value: SelectValue, option: SelectOption | null];
+  /**
+   * 清空当前选择
+   */
   clear: [];
+  /**
+   * 下拉层显示状态改变
+   */
   visibleChange: [visible: boolean];
 }
 
@@ -204,7 +254,7 @@ const filteredOptions = computed<SelectOption[]>(() => {
   );
 });
 
-const showClearButton = computed<boolean>(() => {
+const shouldShowClearButton = computed<boolean>(() => {
   return Boolean(props.clearable && !props.disabled && selectedOption.value);
 });
 
@@ -296,6 +346,7 @@ const handleClear = (): void => {
   emits('change', null, null);
   emits('clear');
   closeDropdown();
+  triggerRef.value?.focus();
 };
 
 const moveActiveIndex = (step: 1 | -1): void => {
@@ -317,6 +368,12 @@ const moveActiveIndex = (step: 1 | -1): void => {
 
 const handleTriggerKeydown = (event: KeyboardEvent): void => {
   if (props.disabled) {
+    return;
+  }
+
+  if (!isOpen.value && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    openDropdown();
     return;
   }
 

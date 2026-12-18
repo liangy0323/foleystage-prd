@@ -20,8 +20,17 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 控件的尺寸规格
+   */
   size?: number;
+  /**
+   * 图标或加载指示器的绘制颜色
+   */
   color?: string;
 }
 

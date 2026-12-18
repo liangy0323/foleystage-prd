@@ -46,7 +46,7 @@
       appearance: none;
       width: 14px;
       height: 14px;
-      border-radius: 50%;
+      border-radius: var(--radius-circle);
       background-color: var(--slider-thumb-bg);
       border: 2px solid var(--color-primary);
       cursor: pointer;

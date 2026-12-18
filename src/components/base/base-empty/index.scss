@@ -47,7 +47,7 @@
   }
 
   &__title {
-    font-size: 15px;
+    font-size: var(--font-size-reading);
     font-weight: 600;
     color: var(--text-primary);
   }

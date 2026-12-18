@@ -27,7 +27,7 @@
   }
 
   &__highlight {
-    stop-color: color-mix(in srgb, currentColor 77%, white);
+    stop-color: color-mix(in srgb, currentColor 77%, var(--color-white));
   }
 }
 

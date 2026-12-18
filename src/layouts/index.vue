@@ -1,30 +1,35 @@
 <template>
   <div class="app-shell">
-    <app-titlebar :is-collapsed="appStore.isSidebarCollapsed" @toggle-collapse="appStore.toggleSidebar" />
+    <app-titlebar :is-collapsed="isSidebarCollapsed" @toggle-collapse="handleToggleSidebar" />
     <div class="app-shell__body">
       <app-sidebar
         id="app-sidebar"
-        :recent-episodes="appStore.recentEpisodes"
-        :is-collapsed="appStore.isSidebarCollapsed"
-        :is-settings-open="appStore.isSettingsOpen"
-        @open-settings="appStore.openSettings"
+        :recent-episodes="recentEpisodes"
+        :is-collapsed="isSidebarCollapsed"
+        :is-settings-open="isSettingsOpen"
+        @open-settings="handleOpenSettings"
       />
       <main class="app-shell__workspace" aria-label="主工作区">
         <router-view />
       </main>
     </div>
-    <settings-dialog v-if="appStore.isSettingsOpen" @close="appStore.closeSettings" />
+    <settings-dialog v-if="isSettingsOpen" @close="handleCloseSettings" />
   </div>
 </template>
 
 <script setup lang="ts">
 import SettingsDialog from '@/components/business/settings-dialog/index.vue';
-import { useAppStore } from '@/stores/app';
-
 import AppSidebar from './components/app-sidebar/index.vue';
 import AppTitlebar from './components/app-titlebar/index.vue';
+import { useAppStore } from '@/stores';
 
 const appStore = useAppStore();
+const { isSidebarCollapsed, recentEpisodes, isSettingsOpen } = storeToRefs(appStore);
+const {
+  toggleSidebar: handleToggleSidebar,
+  openSettings: handleOpenSettings,
+  closeSettings: handleCloseSettings,
+} = appStore;
 </script>
 
 <style lang="scss" scoped>

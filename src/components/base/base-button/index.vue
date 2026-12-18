@@ -12,11 +12,29 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 操作或内容的语义类型
+   */
   type?: 'button' | 'submit' | 'reset';
+  /**
+   * 按钮或选框的外观变体
+   */
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon';
+  /**
+   * 控件的尺寸规格
+   */
   size?: 'xs' | 'sm' | 'md';
+  /**
+   * 是否禁止交互
+   */
   disabled?: boolean;
+  /**
+   * 是否显示处理中状态并防止重复提交
+   */
   loading?: boolean;
 }
 

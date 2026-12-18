@@ -25,7 +25,7 @@
   text-align: center;
 
   &__title {
-    font-size: 18px;
+    font-size: var(--font-size-display);
     font-weight: 600;
     color: var(--text-primary);
   }

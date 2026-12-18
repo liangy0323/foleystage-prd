@@ -1,0 +1,197 @@
+<template>
+  <base-dialog v-model="isVisible" title="导出本集音频成片" :width="520">
+    <div class="export-dialog">
+      <div class="export-dialog__summary">
+        <div class="export-dialog__summary-title">{{ props.dramaTitle }} · {{ props.episodeTitle }}</div>
+        <div class="export-dialog__summary-meta u-tabular">
+          {{ props.lineCount }} 句人声 · {{ props.sfxCount }} 处音效 · {{ props.bgmCount }} 段配乐 · 总长
+          {{ props.durationLabel }}
+        </div>
+      </div>
+
+      <div class="export-dialog__field">
+        <span class="export-dialog__label">封装格式与音质</span>
+        <div
+          class="export-dialog__grid"
+          role="radiogroup"
+          aria-label="封装格式与音质"
+          @keydown="handleOptionNavigation"
+        >
+          <button
+            v-for="item in formatOptions"
+            :key="item.value"
+            type="button"
+            class="export-dialog__option"
+            :disabled="isExporting"
+            role="radio"
+            :tabindex="format === item.value ? 0 : -1"
+            :aria-checked="format === item.value"
+            :class="{ 'export-dialog__option--active': format === item.value }"
+            @click="format = item.value"
+          >
+            <span class="export-dialog__option-title">{{ item.label }}</span>
+            <span class="export-dialog__option-desc">{{ item.desc }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="export-dialog__field">
+        <span class="export-dialog__label">响度标准化（LUFS）</span>
+        <base-segmented v-model="loudness" :disabled="isExporting" :options="loudnessOptions" size="sm" />
+      </div>
+
+      <div class="export-dialog__path">
+        <span class="export-dialog__path-label">本地导出目录</span>
+        <span class="export-dialog__path-value">{{ outputFilePath }}</span>
+      </div>
+
+      <div v-if="isExporting" class="export-dialog__progress">
+        <div class="export-dialog__progress-head">
+          <span>正在调用本地 FFmpeg 混音与响度均衡…</span>
+          <span class="u-tabular">{{ progress }}%</span>
+        </div>
+        <div class="export-dialog__progress-track">
+          <div class="export-dialog__progress-fill" :style="{ width: `${progress}%` }" />
+        </div>
+      </div>
+    </div>
+
+    <template #footer>
+      <div class="export-dialog__footer">
+        <base-button variant="secondary" size="sm" @click="isVisible = false">{{
+          isExporting ? '取消导出' : '取消'
+        }}</base-button>
+        <base-button variant="primary" size="sm" :loading="isExporting" @click="handleStartExport">
+          <base-icon icon="Download" :size="14" aria-hidden="true" />
+          {{ isExporting ? '本地混音中…' : '开始本地导出' }}
+        </base-button>
+      </div>
+    </template>
+  </base-dialog>
+</template>
+
+<script setup lang="ts">
+import { toast } from '@/composables';
+import { handleOptionNavigation } from '@/utils';
+import type { ExportFormat, LoudnessTarget, SegmentedOption } from '@/types';
+
+const isVisible = defineModel<boolean>({ required: true });
+
+/**
+ * 父组件传入的展示与交互参数
+ */
+interface Props {
+  /**
+   * 所属剧目名称
+   */
+  dramaTitle: string;
+  /**
+   * 当前单集标题
+   */
+  episodeTitle: string;
+  /**
+   * 当前工程使用的本地工作目录
+   */
+  workspaceDir: string;
+  /**
+   * 当前画本台词总数
+   */
+  lineCount: number;
+  /**
+   * 当前音效锚点总数
+   */
+  sfxCount: number;
+  /**
+   * 当前配乐分段总数
+   */
+  bgmCount: number;
+  /**
+   * 已格式化的成片时长
+   */
+  durationLabel: string;
+}
+
+const props = defineProps<Props>();
+
+const format = ref<ExportFormat>('wav');
+const loudness = ref<LoudnessTarget>('-16');
+const isExporting = ref(false);
+const progress = ref(0);
+let timer: ReturnType<typeof setInterval> | undefined;
+
+const formatOptions: readonly {
+  /**
+   * 选中后写入模型的值
+   */
+  value: ExportFormat;
+  /**
+   * 界面显示的短标签
+   */
+  label: string;
+  /**
+   * 格式适用的场景与音质提示
+   */
+  desc: string;
+  /**
+   * 导出文件扩展名或分轨目录后缀
+   */
+  ext: string;
+}[] = [
+  { value: 'wav', label: 'WAV 无损母带', desc: '48kHz / 24bit · 推荐归档', ext: '.wav' },
+  { value: 'mp3', label: 'MP3 平台发行', desc: '320kbps · 喜马拉雅 / 播客', ext: '.mp3' },
+  { value: 'flac', label: 'FLAC 无损压缩', desc: '体积减半 · 音质零损', ext: '.flac' },
+  { value: 'stems', label: '分轨打包目录', desc: '人声 / 音效 / BGM 独立轨', ext: '_stems\\' },
+];
+
+const loudnessOptions: readonly SegmentedOption<LoudnessTarget>[] = [
+  { value: '-16', label: '-16 LUFS（播客推荐）' },
+  { value: '-14', label: '-14 LUFS（视频平台）' },
+  { value: 'raw', label: '保持原始电平' },
+];
+
+const outputFilePath = computed(() => {
+  const safeName = props.episodeTitle.replace(/[<>:"/\\|?*\s]+/g, '_');
+  const ext = formatOptions.find((item) => item.value === format.value)?.ext ?? '.wav';
+  return `${props.workspaceDir}\\exports\\${safeName}${ext}`;
+});
+
+const clearTimer = (): void => {
+  if (timer !== undefined) {
+    clearInterval(timer);
+    timer = undefined;
+  }
+};
+
+const handleStartExport = (): void => {
+  if (isExporting.value) return;
+  isExporting.value = true;
+  progress.value = 12;
+  clearTimer();
+  timer = setInterval(() => {
+    progress.value = Math.min(100, progress.value + 22);
+    if (progress.value >= 100) {
+      try {
+        toast.success(`导出完成：${outputFilePath.value}`);
+        isVisible.value = false;
+      } catch {
+        toast.error('导出失败，请检查保存路径后重试');
+      } finally {
+        clearTimer();
+        isExporting.value = false;
+      }
+    }
+  }, 240);
+};
+
+watch(isVisible, (open) => {
+  if (!open) {
+    clearTimer();
+    isExporting.value = false;
+    progress.value = 0;
+  }
+});
+
+onBeforeUnmount(clearTimer);
+</script>
+
+<style lang="scss" src="./index.scss" scoped></style>

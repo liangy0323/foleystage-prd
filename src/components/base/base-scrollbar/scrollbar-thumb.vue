@@ -16,11 +16,29 @@
 <script setup lang="ts">
 import { BAR_MAP, renderThumbStyle, SCROLLBAR_CONTEXT_KEY } from './scrollbar-context';
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 是否沿纵向滚动
+   */
   vertical?: boolean;
+  /**
+   * 滑块沿滚动方向的长度
+   */
   size: string;
+  /**
+   * 滑块相对自身的位移百分比
+   */
   move: number;
+  /**
+   * 实际滚动与滑块位移的换算系数
+   */
   ratio: number;
+  /**
+   * 是否在未悬停时仍显示滑块
+   */
   always?: boolean;
 }
 

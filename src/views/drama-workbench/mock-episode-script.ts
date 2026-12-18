@@ -1,15 +1,19 @@
 import type {
+  SfxPresetItem,
+  RawSeedLine,
   DirectorDraftDiff,
   DirectorTraceStep,
   DramaCharacter,
   DramaEpisode,
   EpisodeBgmSegment,
   EpisodeWorkbenchState,
-  LucideIconName,
   ScriptLine,
   ScriptSfxPin,
 } from '@/types';
 
+/**
+ * 精修面板可选的表演情绪，保持显示顺序稳定
+ */
 export const EMOTION_PRESETS: readonly string[] = [
   '平静',
   '低沉',
@@ -29,13 +33,9 @@ export const EMOTION_PRESETS: readonly string[] = [
   '哽咽',
 ];
 
-export interface SfxPresetItem {
-  name: string;
-  icon: LucideIconName;
-  durationSec: number;
-  category: string;
-}
-
+/**
+ * 用于生成音效锚点的预设参数，添加到台词时另行分配标识
+ */
 export const SFX_LIBRARY_PRESETS: readonly SfxPresetItem[] = [
   { name: '推门', icon: 'DoorOpen', durationSec: 1.4, category: '动作' },
   { name: '雷声', icon: 'CloudLightning', durationSec: 2.8, category: '天气' },
@@ -47,6 +47,9 @@ export const SFX_LIBRARY_PRESETS: readonly SfxPresetItem[] = [
   { name: '雨声骤大', icon: 'CloudRain', durationSec: 2.4, category: '天气' },
 ];
 
+/**
+ * 供原型验证导演草稿流程的本地示例指令
+ */
 export const DIRECTOR_QUICK_PROMPTS: readonly string[] = [
   '把当前选中句改成冷笑，句尾加一声雷',
   '把第 15 句语气调得更爽利，气口收紧',
@@ -54,6 +57,9 @@ export const DIRECTOR_QUICK_PROMPTS: readonly string[] = [
   '高潮句末尾补一声刀剑出鞘',
 ];
 
+/**
+ * 按画本顺序就地更新句序、起点与时长，返回含停顿的总秒数。
+ */
 export const recalculateTimeline = (lines: ScriptLine[]): number => {
   let cursor = 0;
   lines.forEach((line, index) => {
@@ -66,6 +72,9 @@ export const recalculateTimeline = (lines: ScriptLine[]): number => {
   return Number(cursor.toFixed(2));
 };
 
+/**
+ * 将播放秒数格式化为分秒读数，用于时间轴标尺。
+ */
 export const formatClock = (seconds: number): string => {
   const safe = Math.max(0, Math.floor(seconds));
   const min = Math.floor(safe / 60);
@@ -73,6 +82,9 @@ export const formatClock = (seconds: number): string => {
   return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 };
 
+/**
+ * 将播放秒数显示到十分之一秒，便于核对剪辑起点。
+ */
 export const formatClockPrecise = (seconds: number): string => {
   const safe = Math.max(0, seconds);
   const min = Math.floor(safe / 60);
@@ -80,18 +92,6 @@ export const formatClockPrecise = (seconds: number): string => {
   const tenth = Math.floor((safe % 1) * 10);
   return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${tenth}`;
 };
-
-interface RawSeedLine {
-  speakerKey: 'narrator' | 'shen' | 'lu' | 'boss';
-  emotion: string;
-  text: string;
-  dur: number;
-  gap: number;
-  confidence?: number;
-  takes?: { label: string; durationSec: number }[];
-  activeTake?: number;
-  sfx?: { name: string; icon: LucideIconName; offsetSec: number; durationSec: number }[];
-}
 
 const RAINY_BLADE_EP1_SEED: readonly RawSeedLine[] = [
   { speakerKey: 'narrator', emotion: '低沉', text: '雨下到第三更，破庙的瓦缝里漏下细线似的水。', dur: 6.4, gap: 0.5 },
@@ -186,6 +186,9 @@ const resolveCharacterMap = (characters: readonly DramaCharacter[]) => {
   };
 };
 
+/**
+ * 根据示例单集及其角色创建独立画本，供首次进入导演台时使用。
+ */
 export const createPresetWorkbenchState = (
   episode: DramaEpisode,
   characters: readonly DramaCharacter[]
@@ -529,6 +532,9 @@ export const parseSourceTextToWorkbenchState = (
   };
 };
 
+/**
+ * 为尚未拆解的章节创建空画本，各单集不共享数组。
+ */
 export const createUnparsedWorkbenchState = (): EpisodeWorkbenchState => ({
   isParsed: false,
   lines: [],
@@ -553,7 +559,20 @@ export const buildDirectorDraftFromPrompt = (
   lines: readonly ScriptLine[],
   characters: readonly DramaCharacter[],
   selectedLineId: string
-): { reply: string; traces: DirectorTraceStep[]; diff: DirectorDraftDiff } => {
+): {
+  /**
+   * 展示在导演聊天区的回复正文
+   */
+  reply: string;
+  /**
+   * 向用户说明修改依据的步骤
+   */
+  traces: DirectorTraceStep[];
+  /**
+   * 供用户逐项确认的画本变更草案
+   */
+  diff: DirectorDraftDiff;
+} => {
   const numMatch = prompt.match(/第\s*(\d+)\s*句/);
   const targetByNum = numMatch ? lines.find((item) => item.order === Number(numMatch[1])) : undefined;
   const targetLine = targetByNum ?? lines.find((item) => item.id === selectedLineId) ?? lines[0];

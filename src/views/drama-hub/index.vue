@@ -1,12 +1,12 @@
 <template>
   <base-page>
     <template #header>
-      <base-page-header :title="$route.meta.title" :meta="`本地共 ${empty ? 0 : appStore.dramas.length} 部`">
+      <base-page-header :title="$route.meta.title" :meta="`本地共 ${isEmpty ? 0 : dramas.length} 部`">
         <template #actions>
-          <base-button v-if="empty" variant="ghost" size="xs" @click="restoreDramas">恢复示例列表</base-button>
+          <base-button v-if="isEmpty" variant="ghost" size="xs" @click="handleRestoreDramas">恢复示例列表</base-button>
           <template v-else>
-            <base-button variant="ghost" size="xs" @click="previewEmpty = true">预览空态</base-button>
-            <base-button variant="primary" size="sm" @click="createDrama">
+            <base-button variant="ghost" size="xs" @click="isPreviewEmpty = true">预览空态</base-button>
+            <base-button variant="primary" size="sm" @click="handleCreateDrama">
               <base-icon icon="Plus" :size="15" aria-hidden="true" />新建有声剧
             </base-button>
           </template>
@@ -15,12 +15,12 @@
     </template>
 
     <base-empty
-      v-if="empty"
+      v-if="isEmpty"
       class="dramas-empty"
       title="还没有本地有声剧"
       description="新建一部有声剧开始创作，工程与音频资产均保存在本地"
     >
-      <base-button variant="primary" @click="createDrama">
+      <base-button variant="primary" @click="handleCreateDrama">
         <base-icon icon="Plus" :size="15" aria-hidden="true" />新建有声剧
       </base-button>
     </base-empty>
@@ -47,7 +47,7 @@
       </div>
 
       <base-empty v-if="!rows.length" class="dramas-empty" size="sm" title="没有找到匹配的有声剧">
-        <base-button variant="secondary" size="sm" @click="resetFilters">查看全部有声剧</base-button>
+        <base-button variant="secondary" size="sm" @click="handleResetFilters">查看全部有声剧</base-button>
       </base-empty>
       <ul v-else class="dramas__list">
         <li v-for="{ drama, episode, track, detail } in rows" :key="drama.id" class="drama-row">
@@ -93,67 +93,23 @@
 </template>
 
 <script setup lang="ts">
-import { useAudioPlayer } from '@/composables';
-import { useAppStore } from '@/stores/app';
-import { projectAvatar } from '@/utils/builtin-avatars';
-
 import DramaActions from './components/drama-actions.vue';
+import { useDramaHub } from './composables/use-drama-hub';
+import { projectAvatar } from '@/utils';
 
-const appStore = useAppStore();
-const router = useRouter();
-const player = useAudioPlayer();
-const previewEmpty = ref(false);
-const empty = computed(() => previewEmpty.value || !appStore.dramas.length);
-const sources = [
-  { value: 'all', label: '全部来源' },
-  { value: 'novel', label: '关联小说' },
-  { value: 'manual', label: '自带文案' },
-];
-const source = ref('all');
-const keyword = ref('');
-
-const rows = computed(() => {
-  const query = keyword.value.trim().toLowerCase();
-  return appStore.dramas
-    .filter((drama) => source.value === 'all' || drama.sourceType === source.value)
-    .filter(
-      (drama) =>
-        !query ||
-        [drama.title, drama.description, ...drama.episodes.map((ep) => ep.title)].some((text) =>
-          text.toLowerCase().includes(query)
-        )
-    )
-    .map((drama) => {
-      const episode = drama.episodes.find((ep) => ep.id === appStore.lastEditedUnit[drama.id]) ?? drama.episodes.at(-1);
-      const duration = episode?.durationText.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0) ?? 0;
-      const track =
-        episode && episode.status !== 'draft' && duration > 0
-          ? {
-              id: 'drama-preview-' + episode.id,
-              title: drama.title,
-              subtitle: episode.title,
-              badge: '模拟试听',
-              coverUrl: drama.coverUrl || projectAvatar(drama.id),
-              duration,
-            }
-          : undefined;
-      return { drama, episode, track, detail: { name: 'drama-detail', params: { dramaId: drama.id } } };
-    })
-    .sort((a, b) => (appStore.lastEdit[b.drama.id] ?? 0) - (appStore.lastEdit[a.drama.id] ?? 0));
-});
-
-const resetFilters = () => {
-  keyword.value = '';
-  source.value = 'all';
-};
-
-const restoreDramas = () => {
-  if (!appStore.dramas.length) appStore.restoreSampleProjects();
-  resetFilters();
-  previewEmpty.value = false;
-};
-
-const createDrama = () => router.push({ name: 'drama-create' });
+const {
+  dramas,
+  player,
+  isPreviewEmpty,
+  isEmpty,
+  sources,
+  source,
+  keyword,
+  rows,
+  handleResetFilters,
+  handleRestoreDramas,
+  handleCreateDrama,
+} = useDramaHub();
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

@@ -23,7 +23,7 @@
     cursor: not-allowed;
   }
 
-  /* ==================== 尺寸 ==================== */
+  /* 尺寸 */
   &--xs {
     height: 26px;
     padding: 0 8px;
@@ -43,15 +43,15 @@
     font-size: var(--font-size-md);
   }
 
-  /* ==================== 语义变体 ==================== */
+  /* 语义变体 */
   &--primary {
-    background-color: var(--color-primary);
+    background-color: var(--action-fill);
     color: var(--color-primary-contrast);
     font-weight: 600;
-    text-shadow: 0 1px 1px rgb(0 0 0 / 16%);
+    text-shadow: var(--shadow-button-text);
 
     &:hover:not(:disabled) {
-      background-color: var(--color-primary-hover);
+      background-color: var(--action-hover);
     }
   }
 

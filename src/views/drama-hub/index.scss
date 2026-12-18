@@ -60,7 +60,7 @@
     display: grid;
     place-items: center;
     opacity: 0;
-    background: rgb(0 0 0 / 35%);
+    background: var(--bg-cover-hover);
     backdrop-filter: blur(4px);
     color: var(--btn-text);
     transition: opacity var(--duration-fast);
@@ -117,7 +117,7 @@
       width: 3px;
       height: 3px;
       margin: 0 9px;
-      border-radius: 50%;
+      border-radius: var(--radius-circle);
       background: var(--text-muted);
     }
   }

@@ -4,13 +4,13 @@
       <base-button
         variant="icon"
         size="sm"
-        :title="isCollapsed ? '展开侧栏' : '收起侧栏'"
-        :aria-label="isCollapsed ? '展开侧栏' : '收起侧栏'"
-        :aria-expanded="!isCollapsed"
+        :title="props.isCollapsed ? '展开侧栏' : '收起侧栏'"
+        :aria-label="props.isCollapsed ? '展开侧栏' : '收起侧栏'"
+        :aria-expanded="!props.isCollapsed"
         aria-controls="app-sidebar"
-        @click="emit('toggle-collapse')"
+        @click="emits('toggle-collapse')"
       >
-        <base-icon :icon="isCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'" :size="17" :stroke-width="1.75" />
+        <base-icon :icon="props.isCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'" :size="17" :stroke-width="1.75" />
       </base-button>
       <base-button variant="icon" size="sm" title="后退" aria-label="后退" :disabled="!canBack" @click="router.back()">
         <base-icon icon="ChevronLeft" :size="18" />
@@ -84,18 +84,37 @@
 <script setup lang="ts">
 import { toast } from '@/composables';
 
-defineProps<{ isCollapsed: boolean }>();
-const emit = defineEmits<{ 'toggle-collapse': [] }>();
+/**
+ * 父组件传入的展示与交互参数
+ */
+interface Props {
+  /**
+   * 侧栏是否已收起
+   */
+  isCollapsed: boolean;
+}
+
+const props = defineProps<Props>();
+
+/**
+ * 对外通知的事件及参数顺序
+ */
+interface Emits {
+  /**
+   * 切换侧栏折叠状态
+   */
+  'toggle-collapse': [];
+}
+
+const emits = defineEmits<Emits>();
+
 const router = useRouter();
 
 // 只使用 Vue Router 写入的相邻记录，避免从直接打开的页面退到站外。
 const historyState = shallowRef(router.options.history.state);
-const canBack = computed(() => typeof historyState.value.back === 'string');
-const canForward = computed(() => typeof historyState.value.forward === 'string');
 const removeHistoryHook = router.afterEach(() => {
   historyState.value = router.options.history.state;
 });
-onUnmounted(removeHistoryHook);
 
 const isAlwaysOnTop = ref(false);
 const isWindowMaximized = ref(false);
@@ -120,6 +139,11 @@ const handleWindowAction = (
 
   toast.info(operation === 'minimize' ? '浏览器预览模式：桌面端将最小化窗口' : '浏览器预览模式：桌面端将关闭窗口');
 };
+
+const canBack = computed(() => typeof historyState.value.back === 'string');
+const canForward = computed(() => typeof historyState.value.forward === 'string');
+
+onUnmounted(removeHistoryHook);
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

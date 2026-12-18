@@ -25,7 +25,7 @@
 
   &:focus-within {
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--color-primary-focus);
+    box-shadow: var(--shadow-focus);
     background-color: var(--bg-field-focus);
   }
 
@@ -35,7 +35,7 @@
 
   &[data-invalid]:focus-within {
     border-color: var(--color-danger);
-    box-shadow: 0 0 0 3px var(--color-danger-soft);
+    box-shadow: var(--shadow-invalid);
   }
 
   &:has(:disabled) {

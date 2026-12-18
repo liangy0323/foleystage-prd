@@ -1,0 +1,42 @@
+/* 只覆盖指定业务区中由子组件实际渲染的节点，避免修改基础组件的全局行为。 */
+.drama-workbench .drama-workbench__side-tabs .base-segmented__item {
+  flex: 1;
+  justify-content: center;
+}
+.base-page .base-page__content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 4px 20px 24px;
+}
+.app-sidebar .app-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.ai-director .ai-director__feed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+.line-inspector .line-inspector__content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px;
+}
+.script-stage .script-stage__toolbar .base-segmented {
+  background-color: var(--bg-field);
+}
+.script-stage .script-stage__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 20px;
+}
+@container (max-width:900px) {
+  .wb-topbar .base-button {
+    padding-inline: 8px;
+  }
+}

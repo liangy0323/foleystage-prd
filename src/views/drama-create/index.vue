@@ -9,8 +9,16 @@
         <ol class="create-stepper" aria-label="创建步骤">
           <li
             class="create-stepper__item"
-            :class="{ 'is-active': step === 1, 'is-done': step === 2, 'is-clickable': step === 2 && !isResearching }"
-            @click="step === 2 && !isResearching && (step = 1)"
+            :class="{
+              'create-stepper__item--active': step === 1,
+              'create-stepper__item--done': step === 2,
+              'create-stepper__item--clickable': step === 2 && !isResearching,
+            }"
+            :tabindex="step === 2 && !isResearching ? 0 : undefined"
+            :role="step === 2 && !isResearching ? 'button' : undefined"
+            @click="handlePreviousStep"
+            @keydown.enter.prevent="handlePreviousStep"
+            @keydown.space.prevent="handlePreviousStep"
           >
             <span class="create-stepper__num u-tabular">
               <base-icon v-if="step === 2" icon="Check" :size="13" :stroke-width="2.4" aria-hidden="true" />
@@ -18,8 +26,8 @@
             </span>
             <span class="create-stepper__label">作品信息</span>
           </li>
-          <li class="create-stepper__line" :class="{ 'is-done': step === 2 }" aria-hidden="true" />
-          <li class="create-stepper__item" :class="{ 'is-active': step === 2 }">
+          <li class="create-stepper__line" :class="{ 'create-stepper__line--done': step === 2 }" aria-hidden="true" />
+          <li class="create-stepper__item" :class="{ 'create-stepper__item--active': step === 2 }">
             <span class="create-stepper__num u-tabular">2</span>
             <span class="create-stepper__label">角色与配音</span>
           </li>
@@ -35,7 +43,7 @@
             正在整理作品立意、时代背景、文风基调与核心人物关系，并将自动生成本地作品档案文件。
           </p>
           <p class="research-stage__path">目标档案：{{ previewPaths.bibleMdPath }}</p>
-          <base-button variant="ghost" size="sm" @click="skipResearch">跳过联网检索，直接手动配置</base-button>
+          <base-button variant="ghost" size="sm" @click="handleSkipResearch">跳过联网检索，直接手动配置</base-button>
         </section>
 
         <!-- Step 1：基础信息 -> 封面 -> 本地工程位置 -->
@@ -55,11 +63,11 @@
                   id="create-drama-title"
                   v-model="title"
                   clearable
-                  :invalid="showTitleError"
+                  :invalid="hasTitleError"
                   placeholder="例如：雨夜刀声、聊斋·画皮"
-                  @input="showTitleError = false"
+                  @input="hasTitleError = false"
                 />
-                <p v-if="showTitleError" class="field-error">请填写作品名称</p>
+                <p v-if="hasTitleError" class="field-error">请填写作品名称</p>
               </div>
 
               <div class="field-item">
@@ -102,7 +110,7 @@
                   开启后，下一步将自动联网查询该作品的立意、背景与核心人物，并落盘为本地作品档案（.md）供后续逐集拆本参考。
                 </p>
               </div>
-              <base-switch v-model="enableWebResearch" aria-label="启用 Agent 联网检索作品立意与人物" />
+              <base-switch v-model="isWebResearchEnabled" aria-label="启用 Agent 联网检索作品立意与人物" />
             </div>
           </section>
 
@@ -128,15 +136,15 @@
                   <input
                     ref="coverInputRef"
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     class="sr-only"
                     @change="handleCoverSelected"
                   />
-                  <base-button variant="secondary" size="sm" @click="triggerCoverPicker">
+                  <base-button variant="secondary" size="sm" @click="handleTriggerCoverPicker">
                     <base-icon icon="Upload" :size="14" aria-hidden="true" />
                     <span>{{ coverPreviewUrl ? '更换本地图片' : '选择本地图片' }}</span>
                   </base-button>
-                  <base-button v-if="coverPreviewUrl" variant="ghost" size="sm" @click="clearCover"
+                  <base-button v-if="coverPreviewUrl" variant="ghost" size="sm" @click="handleClearCover"
                     >恢复默认</base-button
                   >
                 </div>
@@ -200,7 +208,7 @@
                 <h2>核心角色与配音演员</h2>
                 <p>建议先配齐旁白、主角与女一等重要角色及对应音色，创建完成后仍可在剧目页随时增删改。</p>
               </div>
-              <base-button variant="secondary" size="sm" @click="addCharacterRow">
+              <base-button variant="secondary" size="sm" @click="handleAddCharacterRow">
                 <base-icon icon="UserPlus" :size="14" aria-hidden="true" />
                 <span>添加角色</span>
               </base-button>
@@ -248,9 +256,12 @@
                 </div>
 
                 <div class="cast-row__voice">
-                  <button type="button" class="voice-trigger" @click="openVoicePicker(char)">
+                  <button type="button" class="voice-trigger" @click="handleOpenVoicePicker(char)">
                     <span class="voice-trigger__info">
-                      <span class="voice-trigger__label" :class="{ 'is-empty': !getBoundVoice(char.voiceId) }">
+                      <span
+                        class="voice-trigger__label"
+                        :class="{ 'voice-trigger__label--empty': !getBoundVoice(char.voiceId) }"
+                      >
                         {{ getBoundVoice(char.voiceId)?.label ?? '选择配音演员' }}
                       </span>
                       <span v-if="getBoundVoice(char.voiceId)" class="voice-trigger__provider">
@@ -278,7 +289,7 @@
                     :disabled="characters.length <= 1"
                     aria-label="移除角色"
                     title="移除角色"
-                    @click="removeCharacterRow(char.id)"
+                    @click="handleRemoveCharacterRow(char.id)"
                   >
                     <base-icon icon="Trash2" :size="14" aria-hidden="true" />
                   </base-button>
@@ -305,11 +316,13 @@
 
           <div class="create-card__foot-right">
             <base-button variant="secondary" @click="handleCancel">取消</base-button>
-            <base-button v-if="step === 1" variant="primary" @click="handleNextStep">
-              <span>{{ !selectedNovel && enableWebResearch ? '检索并进入下一步' : '下一步：配置角色' }}</span>
+            <base-button v-if="step === 1" variant="primary" :loading="isCoverLoading" @click="handleNextStep">
+              <span>{{ !selectedNovel && isWebResearchEnabled ? '检索并进入下一步' : '下一步：配置角色' }}</span>
               <base-icon icon="ArrowRight" :size="14" aria-hidden="true" />
             </base-button>
-            <base-button v-else variant="primary" @click="handleSubmit">完成创建并进入剧目</base-button>
+            <base-button v-else variant="primary" :loading="isSubmitting" @click="handleSubmit"
+              >完成创建并进入剧目</base-button
+            >
           </div>
         </footer>
       </div>
@@ -326,374 +339,52 @@
 
 <script setup lang="ts">
 import VoicePickerDialog from '@/components/business/voice-picker-dialog/index.vue';
-import { toast, useAudioPlayer } from '@/composables';
-import { useAppStore } from '@/stores/app';
-import type {
-  CharacterAgeGroup,
-  CharacterGender,
-  DramaCharacterDraft,
-  DramaRoleType,
-  SelectOption,
-  SelectValue,
-  VoiceActorOption,
-} from '@/types';
+import { useDramaCreate } from './composables/use-drama-create';
 
-const router = useRouter();
-const appStore = useAppStore();
-const { playTrack, isTrackPlaying } = useAudioPlayer();
-
-const ROLE_COLORS = ['#64748b', '#2dd4bf', '#f472b6', '#60a5fa', '#fbbf24', '#a78bfa', '#34d399'] as const;
-
-const roleTypeOptions: readonly SelectOption[] = [
-  { value: 'narrator', label: '旁白' },
-  { value: 'lead', label: '主角' },
-  { value: 'supporting', label: '配角' },
-];
-
-const genderOptions: readonly SelectOption[] = [
-  { value: 'male', label: '男' },
-  { value: 'female', label: '女' },
-  { value: 'neutral', label: '中性' },
-];
-
-const ageGroupOptions: readonly SelectOption[] = [
-  { value: 'youth', label: '少年' },
-  { value: 'young', label: '青年' },
-  { value: 'middle', label: '中年' },
-  { value: 'elder', label: '老年' },
-];
-
-const step = ref<1 | 2>(1);
-const title = ref('');
-const author = ref('');
-const linkedNovelId = ref<SelectValue>(null);
-const enableWebResearch = ref(true);
-const coverPreviewUrl = ref('');
-const showTitleError = ref(false);
-
-const isResearching = ref(false);
-const bibleSourceTag = ref('待补充');
-const worldBible = ref('');
-const isBibleExpanded = ref(false);
-const characters = ref<DramaCharacterDraft[]>([]);
-
-const isVoicePickerOpen = ref(false);
-const editingCharacterId = ref('');
-
-const coverInputRef = useTemplateRef<HTMLInputElement>('coverInputRef');
-let researchTimer: ReturnType<typeof setTimeout> | undefined;
-let autoFilledTitleFromNovel = '';
-let castSeedSignature = '';
-
-const selectedNovel = computed(() =>
-  typeof linkedNovelId.value === 'string' ? appStore.getNovelById(linkedNovelId.value) : undefined
-);
-
-const editingCharacter = computed(() => characters.value.find((item) => item.id === editingCharacterId.value));
-
-const novelOptions = computed<SelectOption[]>(() =>
-  appStore.novels.map((novel) => ({
-    value: novel.id,
-    label: novel.title,
-    description: `${novel.mode === 'remix' ? '同人改编' : '原创'} · ${novel.chapters.length} 章 · ${novel.characters.length} 人物卡`,
-  }))
-);
-
-const previewPaths = computed(() => appStore.buildDramaPaths(title.value || '未命名有声剧', 'draft'));
-
-const bibleFileName = computed(() => {
-  const parts = previewPaths.value.bibleMdPath.split('\\');
-  return parts[parts.length - 1] || '作品档案.md';
-});
-
-const bibleSummaryLine = computed(() => {
-  const firstLine = worldBible.value
-    .split('\n')
-    .map((line) => line.replace(/^#+\s*/, '').trim())
-    .find((line) => line.length > 0 && !line.startsWith('《'));
-  return firstLine || '暂未填写立意与风格说明，可点击右侧「预览 / 编辑」随时补充。';
-});
-
-const unboundCoreCount = computed(
-  () =>
-    characters.value.filter((item) => (item.roleType === 'narrator' || item.roleType === 'lead') && !item.voiceId)
-      .length
-);
-
-const getBoundVoice = (voiceId: string): VoiceActorOption | undefined =>
-  voiceId ? appStore.getVoiceActorById(voiceId) : undefined;
-
-const isCharacterVoicePlaying = (char: DramaCharacterDraft): boolean =>
-  Boolean(char.voiceId && isTrackPlaying(char.voiceId));
-
-const getNamePlaceholder = (roleType: DramaRoleType, index: number): string => {
-  if (roleType === 'narrator') return '旁白';
-  if (roleType === 'lead') return index <= 1 ? '主角姓名（如：男主）' : '女一 / 重要主角姓名';
-  return '配角姓名';
-};
-
-const buildDefaultCast = (): DramaCharacterDraft[] => [
-  {
-    id: `draft-narrator-${Date.now()}`,
-    name: '旁白',
-    roleType: 'narrator',
-    gender: 'male',
-    ageGroup: 'middle',
-    color: ROLE_COLORS[0],
-    persona: '沉稳克制、具镜头感与叙事节奏',
-    voiceId: 'voice-narrator-deep',
-  },
-  {
-    id: `draft-lead-1-${Date.now()}`,
-    name: '',
-    roleType: 'lead',
-    gender: 'male',
-    ageGroup: 'young',
-    color: ROLE_COLORS[1],
-    persona: '第一主角性格与语气特征',
-    voiceId: 'voice-male-lead-cold',
-  },
-  {
-    id: `draft-lead-2-${Date.now()}`,
-    name: '',
-    roleType: 'lead',
-    gender: 'female',
-    ageGroup: 'young',
-    color: ROLE_COLORS[2],
-    persona: '女一性格与语气特征',
-    voiceId: 'voice-female-lead-clear',
-  },
-];
-
-const buildNovelCast = (): DramaCharacterDraft[] => {
-  const novel = selectedNovel.value;
-  if (!novel || novel.characters.length === 0) {
-    return buildDefaultCast();
-  }
-  return novel.characters.map((ch, idx) => {
-    const isNarrator = ch.name.includes('旁白') || idx === 0;
-    const isFemale = /女|娘|姐|妹|公主|夫人|姑娘/.test(`${ch.name}${ch.persona}${ch.relations}`);
-    const roleType: DramaRoleType = isNarrator ? 'narrator' : idx <= 2 ? 'lead' : 'supporting';
-    const gender: CharacterGender = isFemale ? 'female' : 'male';
-    const ageGroup: CharacterAgeGroup = isNarrator ? 'middle' : 'young';
-    const defaultVoiceId = isNarrator
-      ? 'voice-narrator-deep'
-      : isFemale
-        ? idx <= 2
-          ? 'voice-female-lead-clear'
-          : 'voice-female-soft'
-        : idx === 1
-          ? 'voice-male-lead-cold'
-          : 'voice-male-lead-firm';
-    return {
-      id: `draft-novel-${ch.id}-${idx}`,
-      name: ch.name,
-      roleType,
-      gender,
-      ageGroup,
-      color: ch.color || ROLE_COLORS[idx % ROLE_COLORS.length],
-      persona: ch.persona,
-      voiceId: defaultVoiceId,
-    };
-  });
-};
-
-const buildResearchResult = (): { markdown: string; cast: DramaCharacterDraft[] } => {
-  const book = title.value.trim();
-  const writer = author.value.trim();
-  const authorLine = writer ? `原作者：${writer}` : '原作者：待补充';
-  const markdown = [
-    `# 《${book}》作品立意与导演档案`,
-    '',
-    `- ${authorLine}`,
-    '- 检索方式：Agent 联网立意调研（已落盘至工程目录）',
-    '',
-    '## 作品立意与核心基调',
-    `围绕《${book}》核心冲突展开，注重人物情绪反差、环境氛围留白与对话张力，旁白克制不抢戏，重场对白突出声线辨识度。`,
-    '',
-    '## 核心人物关系提示',
-    '- 旁白：串联场景与心理描写，稳住全剧叙事节奏。',
-    '- 主角与女一：声线形成明显频段与质感区分，避免群像对戏撞声。',
-  ].join('\n');
-
-  return {
-    markdown,
-    cast: buildDefaultCast(),
-  };
-};
-
-const handleNovelChange = (nextVal: SelectValue): void => {
-  const novel = typeof nextVal === 'string' ? appStore.getNovelById(nextVal) : undefined;
-  if (novel) {
-    if (!title.value.trim() || title.value.trim() === autoFilledTitleFromNovel) {
-      title.value = novel.title;
-      autoFilledTitleFromNovel = novel.title;
-      showTitleError.value = false;
-    }
-    return;
-  }
-  if (autoFilledTitleFromNovel && title.value.trim() === autoFilledTitleFromNovel) {
-    title.value = '';
-  }
-  autoFilledTitleFromNovel = '';
-};
-
-const triggerCoverPicker = (): void => {
-  coverInputRef.value?.click();
-};
-
-const handleCoverSelected = (event: Event): void => {
-  const input = event.currentTarget as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  if (coverPreviewUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(coverPreviewUrl.value);
-  }
-  coverPreviewUrl.value = URL.createObjectURL(file);
-  input.value = '';
-};
-
-const clearCover = (): void => {
-  if (coverPreviewUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(coverPreviewUrl.value);
-  }
-  coverPreviewUrl.value = '';
-};
-
-const enterStepTwo = (mode: 'novel' | 'research' | 'manual'): void => {
-  const signature = `${mode}:${title.value.trim()}:${author.value.trim()}:${String(linkedNovelId.value ?? '')}`;
-  if (castSeedSignature !== signature || characters.value.length === 0) {
-    if (mode === 'novel' && selectedNovel.value) {
-      bibleSourceTag.value = '继承本地小说';
-      worldBible.value = [
-        `# 《${title.value.trim()}》作品档案`,
-        '',
-        selectedNovel.value.worldBible || '继承自本地小说设定。',
-      ].join('\n');
-      characters.value = buildNovelCast();
-    } else if (mode === 'research') {
-      const researched = buildResearchResult();
-      bibleSourceTag.value = 'Agent 联网生成';
-      worldBible.value = researched.markdown;
-      characters.value = researched.cast;
-    } else {
-      bibleSourceTag.value = '手动编写';
-      worldBible.value = `# 《${title.value.trim()}》作品档案\n\n`;
-      characters.value = buildDefaultCast();
-    }
-    castSeedSignature = signature;
-  }
-  step.value = 2;
-};
-
-const handleNextStep = (): void => {
-  if (!title.value.trim()) {
-    showTitleError.value = true;
-    return;
-  }
-
-  if (selectedNovel.value) {
-    enterStepTwo('novel');
-    return;
-  }
-
-  if (enableWebResearch.value) {
-    const signature = `research:${title.value.trim()}:${author.value.trim()}:`;
-    if (castSeedSignature === signature && characters.value.length > 0) {
-      step.value = 2;
-      return;
-    }
-    isResearching.value = true;
-    clearTimeout(researchTimer);
-    researchTimer = setTimeout(() => {
-      isResearching.value = false;
-      enterStepTwo('research');
-    }, 650);
-    return;
-  }
-
-  enterStepTwo('manual');
-};
-
-const skipResearch = (): void => {
-  clearTimeout(researchTimer);
-  isResearching.value = false;
-  enterStepTwo('manual');
-};
-
-const addCharacterRow = (): void => {
-  const nextIndex = characters.value.length;
-  characters.value.push({
-    id: `draft-extra-${Date.now()}-${nextIndex}`,
-    name: '',
-    roleType: 'supporting',
-    gender: 'male',
-    ageGroup: 'young',
-    color: ROLE_COLORS[nextIndex % ROLE_COLORS.length],
-    persona: '',
-    voiceId: '',
-  });
-};
-
-const removeCharacterRow = (id: string): void => {
-  if (characters.value.length <= 1) return;
-  characters.value = characters.value.filter((item) => item.id !== id);
-};
-
-const openVoicePicker = (char: DramaCharacterDraft): void => {
-  editingCharacterId.value = char.id;
-  isVoicePickerOpen.value = true;
-};
-
-const handleVoiceSelected = (voice: VoiceActorOption): void => {
-  const target = characters.value.find((item) => item.id === editingCharacterId.value);
-  if (!target) return;
-  target.voiceId = voice.id;
-};
-
-const handlePreviewCharacterVoice = (char: DramaCharacterDraft): void => {
-  const voice = getBoundVoice(char.voiceId);
-  if (!voice) return;
-  playTrack({
-    id: voice.id,
-    title: voice.label,
-    subtitle: `${voice.provider} · ${voice.style}`,
-    badge: voice.source === 'clone' ? '本地克隆' : '预置声库',
-    duration: 12,
-  });
-};
-
-const handleCancel = (): void => {
-  void router.push({ name: 'dramas' });
-};
-
-const handleSubmit = (): void => {
-  const validCharacters = characters.value.filter((item) => item.name.trim().length > 0);
-  if (validCharacters.length === 0) {
-    toast.warning('请至少填写一个核心角色名称（如旁白或主角）');
-    return;
-  }
-
-  const created = appStore.createDramaWithCast({
-    title: title.value,
-    author: author.value,
-    linkedNovelId: selectedNovel.value?.id,
-    coverUrl: coverPreviewUrl.value || undefined,
-    enableWebResearch: selectedNovel.value ? false : enableWebResearch.value,
-    worldBible: worldBible.value,
-    characters: validCharacters,
-  });
-
-  // 创建成功后由剧目持有封面地址，离开向导时不再释放。
-  coverPreviewUrl.value = '';
-  toast.success(`已创建《${created.title}》，作品档案已落盘为 ${bibleFileName.value}`);
-  void router.push({ name: 'drama-detail', params: { dramaId: created.id } });
-};
-
-onBeforeUnmount(() => {
-  clearTimeout(researchTimer);
-  clearCover();
-});
+const {
+  roleTypeOptions,
+  genderOptions,
+  ageGroupOptions,
+  step,
+  title,
+  author,
+  linkedNovelId,
+  isWebResearchEnabled,
+  coverPreviewUrl,
+  hasTitleError,
+  isResearching,
+  bibleSourceTag,
+  worldBible,
+  isBibleExpanded,
+  characters,
+  isVoicePickerOpen,
+  selectedNovel,
+  editingCharacter,
+  novelOptions,
+  previewPaths,
+  bibleFileName,
+  bibleSummaryLine,
+  unboundCoreCount,
+  getBoundVoice,
+  isCharacterVoicePlaying,
+  getNamePlaceholder,
+  handleNovelChange,
+  handleTriggerCoverPicker,
+  isCoverLoading,
+  handleCoverSelected,
+  handleClearCover,
+  handlePreviousStep,
+  handleNextStep,
+  handleSkipResearch,
+  handleAddCharacterRow,
+  handleRemoveCharacterRow,
+  handleOpenVoicePicker,
+  handleVoiceSelected,
+  handlePreviewCharacterVoice,
+  handleCancel,
+  isSubmitting,
+  handleSubmit,
+} = useDramaCreate();
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

@@ -1,18 +1,18 @@
 <template>
   <header class="base-page-header">
     <base-button
-      v-if="backLabel"
+      v-if="props.backLabel"
       variant="icon"
       size="sm"
-      :title="backLabel"
-      :aria-label="backLabel"
-      @click="emit('back')"
+      :title="props.backLabel"
+      :aria-label="props.backLabel"
+      @click="emits('back')"
     >
       <base-icon icon="ArrowLeft" :size="16" aria-hidden="true" />
     </base-button>
     <slot>
-      <span class="base-page-header__title" :title="title">{{ title }}</span>
-      <span v-if="meta" class="base-page-header__meta u-tabular">{{ meta }}</span>
+      <span class="base-page-header__title" :title="props.title">{{ props.title }}</span>
+      <span v-if="props.meta" class="base-page-header__meta u-tabular">{{ props.meta }}</span>
     </slot>
     <div v-if="$slots.actions" class="base-page-header__actions">
       <slot name="actions" />
@@ -21,8 +21,34 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ title?: string; meta?: string; backLabel?: string }>();
-const emit = defineEmits<{ back: [] }>();
+/**
+ * 父组件传入的展示与交互参数
+ */
+interface Props {
+  /**
+   * 面向用户的标题
+   */
+  title?: string;
+  /**
+   * 标题右侧的辅助信息
+   */
+  meta?: string;
+  /**
+   * 返回按钮的可访问名称，省略时隐藏
+   */
+  backLabel?: string;
+}
+const props = defineProps<Props>();
+/**
+ * 对外通知的事件及参数顺序
+ */
+interface Emits {
+  /**
+   * 返回上一层
+   */
+  back: [];
+}
+const emits = defineEmits<Emits>();
 </script>
 
 <style lang="scss" scoped>

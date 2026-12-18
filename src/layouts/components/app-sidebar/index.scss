@@ -48,7 +48,7 @@
   }
 
   &__brand-name {
-    font-size: 18px;
+    font-size: var(--font-size-display);
     font-weight: 650;
     letter-spacing: -0.025em;
     color: var(--text-primary);
@@ -59,12 +59,6 @@
     min-height: 0;
   }
 
-  :deep(.app-sidebar__nav) {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-  }
-
   &__menu {
     position: relative;
     display: flex;
@@ -73,20 +67,15 @@
     gap: var(--gap);
     margin: 0 var(--gutter);
 
-    // 首项之后的导航需额外跨过分组标题。
+    /* 首项之后的导航需额外跨过分组标题。 */
     &:has([aria-current])::before {
       content: '';
       position: absolute;
       inset: 0 0 auto;
       height: var(--row);
-      border-radius: 10px;
-      background: linear-gradient(
-        105deg,
-        var(--color-primary-soft-hover),
-        var(--color-primary-soft) 70%,
-        rgb(45 212 191 / 8%)
-      );
-      box-shadow: inset 0 0 0 1px var(--color-primary-soft);
+      border-radius: var(--radius-lg);
+      background: var(--nav-indicator);
+      box-shadow: var(--shadow-nav);
       pointer-events: none;
       transform: translateY(
         calc(var(--current) * (var(--row) + var(--gap)) + min(var(--current), 1) * (var(--section) + var(--gap)))
@@ -131,7 +120,7 @@
     width: 100%;
     height: var(--row);
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     color: color-mix(in srgb, var(--text-secondary), var(--text-primary) 45%);
     font-size: var(--font-size-base);
     font-weight: 500;
@@ -212,7 +201,7 @@
     flex: none;
     width: 36px;
     height: 36px;
-    border-radius: 7px;
+    border-radius: var(--radius-avatar);
   }
 
   &__recent-text {
@@ -232,7 +221,7 @@
   }
 
   &__recent-meta {
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
     font-weight: 400;
     color: var(--text-secondary);
   }

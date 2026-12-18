@@ -8,7 +8,7 @@
       @after-leave="handleAfterLeave"
     >
       <div
-        v-if="visible"
+        v-if="isVisible"
         class="base-drawer__overlay"
         :class="[`base-drawer__overlay--${props.direction}`, { 'base-drawer__overlay--modeless': !props.modal }]"
         :style="{ zIndex: `calc(var(--z-drawer) + ${overlayZIndex})` }"
@@ -76,28 +76,67 @@
 
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
-
 import type BaseScrollbar from '@/components/base/base-scrollbar/index.vue';
 import { useEscapeStack, useSameTarget, useScrollLock, useZIndex } from '@/composables';
 import type { BaseDrawerDirection } from '@/types';
 
-defineOptions({ inheritAttrs: false });
+const isVisible = defineModel<boolean>({ default: false });
 
-const visible = defineModel<boolean>({ default: false });
-
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 面向用户的标题
+   */
   title?: string;
+  /**
+   * 抽屉进入工作区的方向
+   */
   direction?: BaseDrawerDirection;
+  /**
+   * 控件的尺寸规格
+   */
   size?: string | number;
+  /**
+   * 相对应用顶部的偏移量
+   */
   offsetTop?: string | number;
+  /**
+   * 是否显示遮罩层
+   */
   modal?: boolean;
+  /**
+   * 是否显示顶部标题栏
+   */
   showHeader?: boolean;
+  /**
+   * 是否显示关闭按钮
+   */
   showClose?: boolean;
+  /**
+   * 是否为内容区保留默认内边距
+   */
   bodyPadding?: boolean;
+  /**
+   * 是否允许点击遮罩关闭
+   */
   closeOnClickModal?: boolean;
+  /**
+   * 是否由退出键关闭当前浮层
+   */
   closeOnPressEscape?: boolean;
+  /**
+   * 关闭动画完成后是否移除内容节点
+   */
   destroyOnClose?: boolean;
+  /**
+   * 打开时是否锁定背景滚动
+   */
   lockScroll?: boolean;
+  /**
+   * 关闭前的拦截回调，确认后才执行关闭
+   */
   beforeClose?: (done: (shouldCancel?: boolean) => void) => void;
 }
 
@@ -117,14 +156,31 @@ const props = withDefaults(defineProps<Props>(), {
   beforeClose: undefined,
 });
 
+/**
+ * 对外通知的事件及参数顺序
+ */
 interface Emits {
+  /**
+   * 开始打开
+   */
   open: [];
+  /**
+   * 打开动画完成
+   */
   opened: [];
+  /**
+   * 请求关闭
+   */
   close: [];
+  /**
+   * 关闭动画完成
+   */
   closed: [];
 }
 
 const emits = defineEmits<Emits>();
+
+defineOptions({ inheritAttrs: false });
 
 const slots = useSlots();
 const { nextZIndex } = useZIndex();
@@ -134,6 +190,12 @@ const scrollbarRef = useTemplateRef<InstanceType<typeof BaseScrollbar>>('scrollb
 const overlayZIndex = ref(0);
 const isRendered = ref(false);
 let savedScrollTop = 0;
+
+const sameTargetEvents = useSameTarget(() => {
+  if (props.modal && props.closeOnClickModal) {
+    handleRequestClose();
+  }
+});
 
 const hasHeader = computed<boolean>(() => {
   return props.showHeader && Boolean(props.title || slots.header || props.showClose);
@@ -163,7 +225,7 @@ const doClose = (shouldCancel?: boolean): void => {
   if (shouldCancel) {
     return;
   }
-  visible.value = false;
+  isVisible.value = false;
 };
 
 const handleRequestClose = (): void => {
@@ -173,12 +235,6 @@ const handleRequestClose = (): void => {
   }
   doClose();
 };
-
-const sameTargetEvents = useSameTarget(() => {
-  if (props.modal && props.closeOnClickModal) {
-    handleRequestClose();
-  }
-});
 
 const handleEnter = (): void => {
   if (props.destroyOnClose || savedScrollTop <= 0) {
@@ -209,10 +265,13 @@ const handleAfterLeave = (): void => {
   emits('closed');
 };
 
+useScrollLock(() => isVisible.value && props.modal && props.lockScroll);
+useEscapeStack(() => isVisible.value && props.closeOnPressEscape, handleRequestClose);
+
 watch(
-  visible,
-  (isVisible) => {
-    if (isVisible) {
+  isVisible,
+  (isNowVisible) => {
+    if (isNowVisible) {
       isRendered.value = true;
       overlayZIndex.value = nextZIndex();
       emits('open');
@@ -220,9 +279,6 @@ watch(
   },
   { immediate: true }
 );
-
-useScrollLock(() => visible.value && props.modal && props.lockScroll);
-useEscapeStack(() => visible.value && props.closeOnPressEscape, handleRequestClose);
 
 defineExpose({
   close: handleRequestClose,

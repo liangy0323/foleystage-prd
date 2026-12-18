@@ -42,15 +42,15 @@
           <button
             type="button"
             class="app-sidebar__group-title app-sidebar__toggle"
-            :aria-expanded="showRecent"
+            :aria-expanded="isRecentVisible"
             aria-controls="recent-episodes"
-            @click="showRecent = !showRecent"
+            @click="isRecentVisible = !isRecentVisible"
           >
             最近编辑
             <base-icon icon="ChevronDown" :size="14" aria-hidden="true" />
           </button>
         </h2>
-        <div v-show="showRecent" id="recent-episodes">
+        <div v-show="isRecentVisible" id="recent-episodes">
           <button
             v-for="item in props.recentEpisodes"
             :key="item.episodeId"
@@ -93,36 +93,45 @@
 
 <script setup lang="ts">
 import foleyLogo from '@/assets/images/foleystage.svg';
-import { projectAvatar } from '@/utils/builtin-avatars';
-
 import SidebarFlow from './sidebar-flow.vue';
+import { projectAvatar } from '@/utils';
+import type { RecentEpisodeNav } from '@/types';
 
-interface RecentEpisodeNav {
-  dramaId: string;
-  dramaTitle: string;
-  coverUrl?: string;
-  episodeId: string;
-  episodeIndex: number;
-  episodeTitle: string;
-  durationText: string;
-}
-
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 侧栏可直接打开的最近单集
+   */
   recentEpisodes: readonly RecentEpisodeNav[];
+  /**
+   * 侧栏是否已收起
+   */
   isCollapsed: boolean;
+  /**
+   * 设置窗口是否正在显示
+   */
   isSettingsOpen: boolean;
 }
 
+const props = defineProps<Props>();
+
+/**
+ * 对外通知的事件及参数顺序
+ */
 interface Emits {
+  /**
+   * 打开设置
+   */
   'open-settings': [];
 }
 
-const props = defineProps<Props>();
 const emits = defineEmits<Emits>();
 
 const route = useRoute();
 const router = useRouter();
-const showRecent = ref(true);
+const isRecentVisible = ref(true);
 const menu = [
   { kind: 'home', label: '创作平台', icon: 'LayoutGrid' },
   { kind: 'dramas', label: '有声剧', icon: 'Headphones' },

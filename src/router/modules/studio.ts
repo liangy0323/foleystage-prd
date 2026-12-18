@@ -1,13 +1,24 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 declare module 'vue-router' {
+  /**
+   * 各工作区共享的页面标题与导航归属
+   */
   interface RouteMeta {
+    /**
+     * 页面标题栏使用的默认名称
+     */
     title?: string;
-    /** 子页可指定要高亮的侧栏入口，默认使用当前路由名。 */
+    /**
+     * 子页可指定要高亮的侧栏入口，默认使用当前路由名。
+     */
     sidebar?: 'home' | 'dramas' | 'voice-clone' | 'novels';
   }
 }
 
+/**
+ * 按工坊懒加载工作台页面。子路由通过元信息指定所属导航项。
+ */
 export const studioRoutes: RouteRecordRaw[] = [
   {
     path: '',

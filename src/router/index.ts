@@ -1,5 +1,3 @@
-import { createRouter, createWebHashHistory } from 'vue-router';
-
 import { studioRoutes } from './modules/studio';
 
 /**

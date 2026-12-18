@@ -4,20 +4,39 @@
       <div class="settings-dialog">
         <aside class="settings-dialog__nav">
           <h2 class="settings-dialog__title">设置</h2>
-          <button
-            v-for="tab in tabs"
-            :key="tab.id"
-            type="button"
-            class="settings-dialog__tab"
-            :class="{ 'is-active': activeTab === tab.id }"
-            @click="activeTab = tab.id"
+          <div
+            class="settings-dialog__tabs"
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="设置分类"
+            @keydown="handleOptionNavigation"
           >
-            <component :is="tab.icon" :size="16" :stroke-width="1.8" />
-            <span>{{ tab.label }}</span>
-          </button>
+            <button
+              ref="tabRefs"
+              role="tab"
+              :id="'settings-tab-' + tab.id"
+              aria-controls="settings-panel"
+              :aria-selected="activeTab === tab.id"
+              :tabindex="activeTab === tab.id ? 0 : -1"
+              v-for="tab in tabs"
+              :key="tab.id"
+              type="button"
+              class="settings-dialog__tab"
+              :class="{ 'settings-dialog__tab--active': activeTab === tab.id }"
+              @click="activeTab = tab.id"
+            >
+              <component :is="tab.icon" :size="16" :stroke-width="1.8" />
+              <span>{{ tab.label }}</span>
+            </button>
+          </div>
         </aside>
 
-        <div class="settings-dialog__body">
+        <div
+          class="settings-dialog__body"
+          role="tabpanel"
+          id="settings-panel"
+          :aria-labelledby="'settings-tab-' + activeTab"
+        >
           <header class="settings-dialog__head">
             <h3>{{ currentTabLabel }}</h3>
             <button type="button" class="settings-dialog__close" aria-label="关闭设置" @click="emits('close')">
@@ -61,10 +80,7 @@
               </div>
               <div class="skeleton-block">
                 <strong>深色制片主题（单一视觉体系）</strong>
-                <p>
-                  参考专业音视频工作台标准，采用纯无色偏中性暗黑层级（工作区 #181818 / 窗口栏、侧栏与卡片 #242424 /
-                  导演台面板 #262626）与差异化主色 #2DD4BF（按钮纯白字体），保障多轨色彩与长时间导戏舒适度。
-                </p>
+                <p>深灰工作区衬托画本和音轨，幕声青标记当前选中项与播放进度。主操作使用深青底和白字。</p>
               </div>
             </template>
           </div>
@@ -76,8 +92,16 @@
 
 <script setup lang="ts">
 import { FolderOutput, Info, KeyRound, X } from '@lucide/vue';
+import { useEscapeStack, useScrollLock } from '@/composables';
+import { handleOptionNavigation } from '@/utils';
 
+/**
+ * 对外通知的事件及参数顺序
+ */
 interface Emits {
+  /**
+   * 请求关闭
+   */
   close: [];
 }
 
@@ -90,164 +114,17 @@ const tabs = [
 ];
 
 const activeTab = ref<'models' | 'export' | 'about'>('models');
+const tabRefs = useTemplateRef<HTMLButtonElement[]>('tabRefs');
+const trigger = document.activeElement;
+useScrollLock(true);
+useEscapeStack(true, () => emits('close'));
 
 const currentTabLabel = computed(() => tabs.find((item) => item.id === activeTab.value)?.label ?? '设置');
+
+onMounted(() => tabRefs.value?.find((item) => item.tabIndex === 0)?.focus());
+onUnmounted(() => {
+  if (trigger instanceof HTMLElement) trigger.focus();
+});
 </script>
 
-<style lang="scss" scoped>
-.dialog-mask {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-dialog);
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background-color: var(--bg-backdrop);
-}
-
-.settings-dialog {
-  display: flex;
-  width: min(760px, 100%);
-  height: min(500px, 84vh);
-  border-radius: var(--radius-xl);
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-default);
-  box-shadow: var(--shadow-popover);
-  overflow: hidden;
-
-  &__nav {
-    width: 192px;
-    flex-shrink: 0;
-    padding: 20px 12px;
-    background-color: var(--bg-field);
-    border-right: 1px solid var(--border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  &__title {
-    padding: 0 10px 12px;
-    font-size: var(--font-size-lg);
-    font-weight: 600;
-  }
-
-  &__tab {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 38px;
-    padding: 0 10px;
-    border-radius: var(--radius-md);
-    font-size: var(--font-size-md);
-    color: var(--text-secondary);
-    transition: background-color var(--duration-fast) ease;
-
-    &:hover {
-      background-color: var(--bg-nav-hover);
-      color: var(--text-primary);
-    }
-
-    &.is-active {
-      background-color: var(--bg-nav-active);
-      color: var(--text-primary);
-      font-weight: 600;
-
-      svg {
-        color: var(--color-primary);
-      }
-    }
-  }
-
-  &__body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  &__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 18px 22px 14px;
-    border-bottom: 1px solid var(--border-subtle);
-
-    h3 {
-      font-size: var(--font-size-lg);
-      font-weight: 600;
-    }
-  }
-
-  &__close {
-    width: 30px;
-    height: 30px;
-    border-radius: var(--radius-sm);
-    display: grid;
-    place-items: center;
-    color: var(--text-muted);
-
-    &:hover {
-      background-color: var(--bg-hover);
-      color: var(--text-primary);
-    }
-  }
-
-  &__content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 18px 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-}
-
-.setting-row,
-.skeleton-block {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background-color: var(--bg-field);
-  border: 1px solid var(--border-subtle);
-
-  strong {
-    display: block;
-    font-size: var(--font-size-base);
-    margin-bottom: 3px;
-  }
-
-  p {
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-    line-height: 1.5;
-  }
-}
-
-.skeleton-block {
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.accent-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  font-size: var(--font-size-sm);
-  flex-shrink: 0;
-
-  &__dot {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background-color: var(--color-primary);
-  }
-}
-</style>
+<style lang="scss" src="./index.scss" scoped></style>

@@ -4,7 +4,7 @@
       <aside
         v-if="currentTrack"
         class="global-audio-player"
-        :class="{ 'is-playing': isPlaying }"
+        :class="{ 'global-audio-player--playing': isPlaying }"
         role="region"
         aria-label="全局音频试听播放器"
         @click.stop
@@ -15,38 +15,35 @@
           <button
             type="button"
             class="audio-disc"
-            :class="{ 'is-playing': isPlaying }"
+            :class="{ 'audio-disc--playing': isPlaying }"
             :aria-label="isPlaying ? '暂停播放' : '继续播放'"
             :title="isPlaying ? '暂停' : '播放'"
-            @click="togglePlay"
+            @click="handleTogglePlay"
           >
             <img
-              v-if="currentTrack.coverUrl && !coverFailed"
+              v-if="currentTrack.coverUrl && !hasCoverFailed"
               :src="currentTrack.coverUrl"
               alt=""
               class="audio-disc__img"
               draggable="false"
-              @error="coverFailed = true"
+              @error="hasCoverFailed = true"
             />
             <svg v-else class="audio-disc__vinyl" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-              <circle cx="32" cy="32" r="31" fill="#141414" />
-              <circle cx="32" cy="32" r="26" stroke="rgb(255 255 255 / 7%)" stroke-width="1" />
-              <circle cx="32" cy="32" r="21" stroke="rgb(255 255 255 / 6%)" stroke-width="1" />
-              <circle cx="32" cy="32" r="16" stroke="rgb(255 255 255 / 5%)" stroke-width="1" />
-              <path
-                d="M12 22A22 22 0 0 1 25 11"
-                stroke="rgb(255 255 255 / 18%)"
-                stroke-width="2"
-                stroke-linecap="round"
+              <circle cx="32" cy="32" r="31" fill="var(--bg-disc)" />
+              <circle cx="32" cy="32" r="26" stroke="var(--disc-ring)" stroke-width="1" />
+              <circle cx="32" cy="32" r="21" stroke="var(--disc-line)" stroke-width="1" />
+              <circle cx="32" cy="32" r="16" stroke="var(--disc-groove)" stroke-width="1" />
+              <path d="M12 22A22 22 0 0 1 25 11" stroke="var(--disc-shine)" stroke-width="2" stroke-linecap="round" />
+              <path d="M52 42A22 22 0 0 1 39 53" stroke="var(--disc-edge)" stroke-width="2" stroke-linecap="round" />
+              <circle
+                cx="32"
+                cy="32"
+                r="10"
+                fill="var(--bg-disc-center)"
+                stroke="var(--border-disc-center)"
+                stroke-width="1.4"
               />
-              <path
-                d="M52 42A22 22 0 0 1 39 53"
-                stroke="rgb(255 255 255 / 14%)"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-              <circle cx="32" cy="32" r="10" fill="#232323" stroke="rgb(45 212 191 / 45%)" stroke-width="1.4" />
-              <circle cx="32" cy="32" r="3.4" fill="#2dd4bf" />
+              <circle cx="32" cy="32" r="3.4" fill="var(--color-primary)" />
             </svg>
 
             <span class="audio-disc__mask" aria-hidden="true">
@@ -92,11 +89,11 @@
               size="xs"
               :aria-label="isMuted ? '取消静音' : '静音'"
               :title="isMuted ? '取消静音' : '静音'"
-              @click="toggleMute"
+              @click="handleToggleMute"
             >
               <base-icon :icon="isMuted ? 'VolumeX' : 'Volume2'" :size="14" aria-hidden="true" />
             </base-button>
-            <base-button variant="icon" size="xs" aria-label="关闭播放器" title="关闭播放器" @click="closePlayer">
+            <base-button variant="icon" size="xs" aria-label="关闭播放器" title="关闭播放器" @click="handleClosePlayer">
               <base-icon icon="X" :size="15" aria-hidden="true" />
             </base-button>
           </div>
@@ -107,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import { createSpectrumRenderer } from '@/engine/audio-spectrum';
 import { useAudioPlayer } from '@/composables';
 
 const {
@@ -115,21 +113,17 @@ const {
   currentTime,
   duration,
   isMuted,
-  togglePlay,
+  togglePlay: handleTogglePlay,
   seek,
-  toggleMute,
-  closePlayer,
+  toggleMute: handleToggleMute,
+  closePlayer: handleClosePlayer,
   readFrequencyData,
 } = useAudioPlayer();
 
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef');
 const progressTrackRef = useTemplateRef<HTMLDivElement>('progressTrackRef');
-const coverFailed = ref(false);
+const hasCoverFailed = ref(false);
 
-const BAR_COUNT = 28;
-const realFreqBuffer = new Uint8Array(new ArrayBuffer(32));
-const smoothLevels = new Float32Array(BAR_COUNT);
-let rafId = 0;
 let isSeeking = false;
 
 const progressPercent = computed(() => {
@@ -163,6 +157,7 @@ const handleDocumentPointerUp = (): void => {
   isSeeking = false;
   window.removeEventListener('pointermove', handleDocumentPointerMove);
   window.removeEventListener('pointerup', handleDocumentPointerUp);
+  window.removeEventListener('pointercancel', handleDocumentPointerUp);
 };
 
 const handleProgressPointerDown = (event: PointerEvent): void => {
@@ -170,6 +165,7 @@ const handleProgressPointerDown = (event: PointerEvent): void => {
   seekByClientX(event.clientX);
   window.addEventListener('pointermove', handleDocumentPointerMove);
   window.addEventListener('pointerup', handleDocumentPointerUp);
+  window.addEventListener('pointercancel', handleDocumentPointerUp);
 };
 
 const handleProgressKeydown = (event: KeyboardEvent): void => {
@@ -182,99 +178,34 @@ const handleProgressKeydown = (event: KeyboardEvent): void => {
   }
 };
 
-const drawVisualizer = (timestamp: number): void => {
-  const canvas = canvasRef.value;
-  if (!canvas || !currentTrack.value) {
-    rafId = 0;
-    return;
-  }
-
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const targetWidth = Math.max(1, Math.round(canvas.clientWidth * dpr));
-  const targetHeight = Math.max(1, Math.round(canvas.clientHeight * dpr));
-  if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
-  }
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    rafId = 0;
-    return;
-  }
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const hasRealAudio = isPlaying.value && readFrequencyData(realFreqBuffer);
-  const phase = timestamp * 0.0042;
-  const speechEnvelope = 0.55 + 0.45 * Math.sin(phase * 0.7) * Math.cos(phase * 0.31);
-  let energy = 0;
-
-  const gap = 3 * dpr;
-  const barWidth = Math.max(2 * dpr, (canvas.width - gap * (BAR_COUNT - 1)) / BAR_COUNT);
-  const radius = Math.min(barWidth / 2, 2.5 * dpr);
-
-  for (let i = 0; i < BAR_COUNT; i += 1) {
-    let target = 0;
-    if (isPlaying.value) {
-      if (hasRealAudio) {
-        const bin = Math.min(realFreqBuffer.length - 1, Math.floor((i / BAR_COUNT) * realFreqBuffer.length));
-        target = realFreqBuffer[bin] / 255;
-      } else {
-        const centerWeight = 1 - Math.abs((i / (BAR_COUNT - 1)) * 2 - 1) * 0.45;
-        const harmonic =
-          0.42 + 0.32 * Math.sin(phase * 1.4 + i * 0.55) + 0.26 * Math.cos(phase * 2.15 - i * 0.92) * speechEnvelope;
-        target = Math.min(0.95, Math.max(0.08, harmonic * centerWeight));
-      }
-    }
-
-    const lerpRate = target > smoothLevels[i] ? 0.28 : 0.14;
-    smoothLevels[i] += (target - smoothLevels[i]) * lerpRate;
-    const level = smoothLevels[i];
-    energy += level;
-
-    if (level > 0.015) {
-      const h = Math.max(2 * dpr, level * canvas.height * 0.86);
-      const x = i * (barWidth + gap);
-      const y = canvas.height - h;
-      const alpha = (0.14 + level * 0.34).toFixed(2);
-      ctx.fillStyle = `rgb(45 212 191 / ${alpha})`;
-      ctx.beginPath();
-      ctx.roundRect(x, y, barWidth, h, [radius, radius, 0, 0]);
-      ctx.fill();
-    }
-  }
-
-  if (isPlaying.value || energy > 0.08) {
-    rafId = requestAnimationFrame(drawVisualizer);
-  } else {
-    rafId = 0;
-  }
-};
-
-const ensureVisualizerRunning = (): void => {
-  if (rafId === 0 && currentTrack.value) {
-    rafId = requestAnimationFrame(drawVisualizer);
-  }
-};
-
 watch(
-  () => currentTrack.value?.id,
+  () => currentTrack.value?.coverUrl,
   () => {
-    coverFailed.value = false;
-    void nextTick(ensureVisualizerRunning);
+    hasCoverFailed.value = false;
   }
 );
-
-watch(isPlaying, (playing) => {
-  if (playing) {
-    void nextTick(ensureVisualizerRunning);
-  }
-});
-
+// 每次播放或换轨启动独立的绘制任务；暂停、切歌和卸载均停止旧循环。
+watch(
+  [canvasRef, isPlaying, () => currentTrack.value?.id],
+  ([canvas, playing, trackId], _, onCleanup) => {
+    if (!canvas) return;
+    if (!playing || !trackId) {
+      canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const renderAt = createSpectrumRenderer(canvas, readFrequencyData);
+    let frame = 0;
+    const tick = (now: number): void => {
+      renderAt(now / 1000);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    onCleanup(() => cancelAnimationFrame(frame));
+  },
+  { flush: 'post' }
+);
 onBeforeUnmount(() => {
-  cancelAnimationFrame(rafId);
-  rafId = 0;
+  handleClosePlayer();
   handleDocumentPointerUp();
 });
 </script>

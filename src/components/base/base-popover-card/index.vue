@@ -37,16 +37,30 @@
 import { useClickOutside, useEscapeStack } from '@/composables';
 import type { ClickOutsideTarget } from '@/types';
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 是否展示浮层
+   */
   open: boolean;
+  /**
+   * 面向用户的标题
+   */
   title: string;
+  /**
+   * 标题下方的补充说明
+   */
   subtitle?: string;
+  /**
+   * 容器宽度，数字按像素解析
+   */
   width?: number;
+  /**
+   * 点击时不触发外部关闭的额外元素
+   */
   outsideExceptions?: ClickOutsideTarget[];
-}
-
-interface Emits {
-  close: [];
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -55,7 +69,18 @@ const props = withDefaults(defineProps<Props>(), {
   outsideExceptions: undefined,
 });
 
+/**
+ * 对外通知的事件及参数顺序
+ */
+interface Emits {
+  /**
+   * 请求关闭
+   */
+  close: [];
+}
+
 const emits = defineEmits<Emits>();
+
 const panelRef = useTemplateRef<HTMLElement>('panelRef');
 const titleId = useId();
 

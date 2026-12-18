@@ -1,6 +1,6 @@
 <template>
   <div class="base-poster">
-    <img :src="imageSrc" :alt="alt" loading="lazy" draggable="false" @error="failed = true" />
+    <img :src="imageSrc" :alt="props.alt" loading="lazy" draggable="false" @error="hasFailed = true" />
     <slot />
   </div>
 </template>
@@ -8,22 +8,31 @@
 <script setup lang="ts">
 import defaultCover from '@/assets/images/home/cover-drama.svg';
 
-const {
-  src,
-  alt = '',
-  fallback = defaultCover,
-} = defineProps<{
+/**
+ * 父组件传入的展示与交互参数
+ */
+interface Props {
+  /**
+   * 待加载的封面地址
+   */
   src?: string;
+  /**
+   * 图片无法显示时的替代文本
+   */
   alt?: string;
+  /**
+   * 原图缺失或加载失败时显示的封面
+   */
   fallback?: string;
-}>();
+}
+const props = withDefaults(defineProps<Props>(), { alt: '', fallback: defaultCover });
 
-const failed = ref(false);
-const imageSrc = computed(() => (src && !failed.value ? src : fallback));
+const hasFailed = ref(false);
+const imageSrc = computed(() => (props.src && !hasFailed.value ? props.src : props.fallback));
 watch(
-  () => src,
+  () => props.src,
   () => {
-    failed.value = false;
+    hasFailed.value = false;
   }
 );
 </script>
@@ -47,7 +56,7 @@ watch(
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 1px var(--border-default);
+    box-shadow: var(--shadow-poster);
     pointer-events: none;
   }
 

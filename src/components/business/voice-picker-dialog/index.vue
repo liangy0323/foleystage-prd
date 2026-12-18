@@ -1,5 +1,5 @@
 <template>
-  <base-dialog v-model="open" :title="dialogTitle" :width="780" align-center :body-padding="false">
+  <base-dialog v-model="isOpen" :title="dialogTitle" :width="780" align-center :body-padding="false">
     <div class="voice-picker">
       <div class="voice-picker__toolbar">
         <div class="voice-picker__filters">
@@ -25,7 +25,7 @@
       <base-scrollbar class="voice-picker__scroll" :max-height="420">
         <div v-if="filteredVoices.length === 0" class="voice-picker__empty">
           <base-empty size="sm" title="没有找到匹配的配音演员">
-            <base-button variant="secondary" size="sm" @click="resetFilters">查看全部配音</base-button>
+            <base-button variant="secondary" size="sm" @click="handleResetFilters">查看全部配音</base-button>
           </base-empty>
         </div>
 
@@ -33,22 +33,24 @@
           <article
             v-for="voice in filteredVoices"
             :key="voice.id"
-            role="button"
-            tabindex="0"
             class="voice-item"
             :class="{
-              'is-selected': draftVoiceId === voice.id,
-              'is-playing': isTrackPlaying(voice.id),
+              'voice-item--selected': draftVoiceId === voice.id,
+              'voice-item--playing': isTrackPlaying(voice.id),
             }"
-            @click="draftVoiceId = voice.id"
-            @dblclick="confirmVoice(voice)"
-            @keydown.enter.prevent="draftVoiceId = voice.id"
-            @keydown.space.prevent="draftVoiceId = voice.id"
           >
             <button
               type="button"
+              class="voice-item__select"
+              :aria-label="'选择 ' + voice.label"
+              :aria-pressed="draftVoiceId === voice.id"
+              @click="draftVoiceId = voice.id"
+              @dblclick="handleConfirmVoice(voice)"
+            />
+            <button
+              type="button"
               class="voice-item__play"
-              :class="{ 'is-playing': isTrackPlaying(voice.id) }"
+              :class="{ 'voice-item__play--playing': isTrackPlaying(voice.id) }"
               :aria-label="isTrackPlaying(voice.id) ? `暂停试听 ${voice.label}` : `试听 ${voice.label}`"
               :title="isTrackPlaying(voice.id) ? '暂停试听' : '点击试听'"
               @click.stop="handlePreviewVoice(voice)"
@@ -59,7 +61,11 @@
             <div class="voice-item__body">
               <div class="voice-item__top">
                 <strong class="voice-item__name" :title="voice.label">{{ voice.label }}</strong>
-                <span class="voice-item__check" :class="{ 'is-visible': draftVoiceId === voice.id }" aria-hidden="true">
+                <span
+                  class="voice-item__check"
+                  :class="{ 'voice-item__check--visible': draftVoiceId === voice.id }"
+                  aria-hidden="true"
+                >
                   <base-icon icon="Check" :size="14" />
                 </span>
               </div>
@@ -100,18 +106,23 @@
 
 <script setup lang="ts">
 import { useAudioPlayer } from '@/composables';
-import { useAppStore } from '@/stores/app';
+import { useAppStore } from '@/stores';
 import type { CharacterAgeGroup, CharacterGender, VoiceActorOption } from '@/types';
 
-const open = defineModel<boolean>({ default: false });
+const isOpen = defineModel<boolean>({ default: false });
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 打开时已绑定的声线标识
+   */
   selectedVoiceId?: string;
+  /**
+   * 正在配置声音的角色名称
+   */
   characterName?: string;
-}
-
-interface Emits {
-  select: [voice: VoiceActorOption];
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -119,9 +130,21 @@ const props = withDefaults(defineProps<Props>(), {
   characterName: '',
 });
 
+/**
+ * 对外通知的事件及参数顺序
+ */
+interface Emits {
+  /**
+   * 确认当前声线
+   */
+  select: [voice: VoiceActorOption];
+}
+
 const emits = defineEmits<Emits>();
 
 const appStore = useAppStore();
+const { voiceActors } = storeToRefs(appStore);
+
 const { playTrack, isTrackPlaying } = useAudioPlayer();
 
 const sourceOptions = [
@@ -147,7 +170,7 @@ const dialogTitle = computed(() =>
 
 const filteredVoices = computed(() => {
   const query = keyword.value.trim().toLowerCase();
-  return appStore.voiceActors.filter((voice) => {
+  return voiceActors.value.filter((voice) => {
     if (sourceFilter.value !== 'all' && voice.source !== sourceFilter.value) return false;
     if (genderFilter.value !== 'all' && voice.gender !== genderFilter.value) return false;
     if (!query) return true;
@@ -159,7 +182,7 @@ const filteredVoices = computed(() => {
   });
 });
 
-const selectedVoice = computed(() => appStore.voiceActors.find((item) => item.id === draftVoiceId.value));
+const selectedVoice = computed(() => voiceActors.value.find((item) => item.id === draftVoiceId.value));
 
 const formatGender = (gender: CharacterGender): string => {
   if (gender === 'male') return '男声';
@@ -184,26 +207,26 @@ const handlePreviewVoice = (voice: VoiceActorOption): void => {
   });
 };
 
-const resetFilters = (): void => {
+const handleResetFilters = (): void => {
   sourceFilter.value = 'all';
   genderFilter.value = 'all';
   keyword.value = '';
 };
 
-const confirmVoice = (voice: VoiceActorOption): void => {
+const handleConfirmVoice = (voice: VoiceActorOption): void => {
   emits('select', voice);
-  open.value = false;
+  isOpen.value = false;
 };
 
 const handleConfirm = (): void => {
   if (!selectedVoice.value) return;
-  confirmVoice(selectedVoice.value);
+  handleConfirmVoice(selectedVoice.value);
 };
 
-watch(open, (isOpen) => {
-  if (!isOpen) return;
+watch(isOpen, (isNowOpen) => {
+  if (!isNowOpen) return;
   draftVoiceId.value = props.selectedVoiceId || '';
-  resetFilters();
+  handleResetFilters();
 });
 </script>
 

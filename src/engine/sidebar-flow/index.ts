@@ -1,3 +1,4 @@
+import type { SidebarRenderer } from '@/types';
 import fragmentSource from './flow.frag?raw';
 import { particles, SIZE, STRIDE } from './particles';
 
@@ -30,17 +31,24 @@ const vertexSource = `
   }
 `;
 
-function attachShader(gl: WebGLRenderingContext, program: WebGLProgram, type: number, source: string): void {
+const attachShader = (gl: WebGLRenderingContext, program: WebGLProgram, type: number, source: string): void => {
   const shader = gl.createShader(type);
   if (!shader) throw new Error('无法创建侧栏着色器');
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const reason = gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error(reason || '侧栏着色器编译失败');
+  }
   gl.attachShader(program, shader);
   gl.deleteShader(shader);
-}
+};
 
-/** 点阵只上传一次，逐帧通过相位驱动顶点着色器。 */
-export function createSidebarFlow(canvas: HTMLCanvasElement) {
+/**
+ * 在指定画布上创建点阵绘制器，只上传一次顶点。初始化失败时清理资源并返回空值，调用方切换静态图。
+ */
+export const createSidebarFlow = (canvas: HTMLCanvasElement): SidebarRenderer | null => {
   const gl = canvas.getContext('webgl', {
     alpha: true,
     antialias: false,
@@ -52,7 +60,10 @@ export function createSidebarFlow(canvas: HTMLCanvasElement) {
 
   const program = gl.createProgram();
   const buffer = gl.createBuffer();
+  let isDisposed = false;
   const dispose = () => {
+    if (isDisposed) return;
+    isDisposed = true;
     gl.useProgram(null);
     gl.deleteBuffer(buffer);
     gl.deleteProgram(program);
@@ -88,7 +99,8 @@ export function createSidebarFlow(canvas: HTMLCanvasElement) {
         gl.viewport(0, 0, width, height);
         gl.uniform1f(scale, width / SIZE);
       },
-      draw(radians: number) {
+      renderAt(timeSec: number) {
+        const radians = (timeSec / 36) * Math.PI * 2;
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform1f(phase, radians);
         gl.drawArrays(gl.POINTS, 0, particles.length / STRIDE);
@@ -100,4 +112,4 @@ export function createSidebarFlow(canvas: HTMLCanvasElement) {
     if (process.env.NODE_ENV === 'development') console.warn('侧栏将使用静态背景', error);
     return null;
   }
-}
+};

@@ -74,7 +74,12 @@
                 <base-icon icon="Plus" :size="14" aria-hidden="true" />
                 <span>新建章节</span>
               </base-button>
-              <base-button v-else-if="activeTab === 'cast'" variant="secondary" size="sm" @click="addCharacterRow">
+              <base-button
+                v-else-if="activeTab === 'cast'"
+                variant="secondary"
+                size="sm"
+                @click="handleAddCharacterRow"
+              >
                 <base-icon icon="UserPlus" :size="14" aria-hidden="true" />
                 <span>添加角色</span>
               </base-button>
@@ -83,7 +88,7 @@
                 variant="primary"
                 size="sm"
                 :disabled="!isBibleDirty"
-                @click="saveBible"
+                @click="handleSaveBible"
               >
                 <base-icon icon="Check" :size="14" aria-hidden="true" />
                 <span>保存档案</span>
@@ -110,7 +115,7 @@
             </div>
 
             <div v-else class="episode-list">
-              <article v-for="ep in drama.episodes" :key="ep.id" class="episode-row" @click="openEpisode(ep.id)">
+              <article v-for="ep in drama.episodes" :key="ep.id" class="episode-row" @click="handleOpenEpisode(ep.id)">
                 <div class="episode-row__index u-tabular">{{ String(ep.index).padStart(2, '0') }}</div>
 
                 <div class="episode-row__main">
@@ -143,7 +148,7 @@
                     <base-icon icon="RefreshCw" :size="13" aria-hidden="true" />
                     <span>重拉章节</span>
                   </base-button>
-                  <base-button variant="primary" size="sm" @click="openEpisode(ep.id)">
+                  <base-button variant="primary" size="sm" @click="handleOpenEpisode(ep.id)">
                     <span>进入制作</span>
                     <base-icon icon="ArrowRight" :size="14" aria-hidden="true" />
                   </base-button>
@@ -165,7 +170,7 @@
           <div v-else-if="activeTab === 'cast'" class="cast-pane">
             <div v-if="castDrafts.length === 0" class="cast-pane__empty">
               <base-empty title="还没有配置角色" description="先添加旁白、主角等核心角色并选定配音演员">
-                <base-button variant="primary" @click="addCharacterRow">
+                <base-button variant="primary" @click="handleAddCharacterRow">
                   <base-icon icon="UserPlus" :size="15" aria-hidden="true" />
                   <span>添加第一个角色</span>
                 </base-button>
@@ -182,7 +187,7 @@
                     class="cast-row__name"
                     placeholder="角色名称"
                     aria-label="角色名称"
-                    @blur="persistCast"
+                    @blur="handlePersistCast"
                   />
                   <base-select
                     v-model="char.roleType"
@@ -190,7 +195,7 @@
                     class="cast-row__role"
                     :options="roleTypeOptions"
                     aria-label="角色定位"
-                    @change="persistCast"
+                    @change="handlePersistCast"
                   />
                   <base-select
                     v-model="char.gender"
@@ -198,7 +203,7 @@
                     class="cast-row__gender"
                     :options="genderOptions"
                     aria-label="角色性别"
-                    @change="persistCast"
+                    @change="handlePersistCast"
                   />
                   <base-select
                     v-model="char.ageGroup"
@@ -206,7 +211,7 @@
                     class="cast-row__age"
                     :options="ageGroupOptions"
                     aria-label="角色年龄段"
-                    @change="persistCast"
+                    @change="handlePersistCast"
                   />
                   <base-input
                     v-model="char.persona"
@@ -214,14 +219,17 @@
                     class="cast-row__persona"
                     placeholder="性格、身份或说话风格"
                     aria-label="角色性格与风格"
-                    @blur="persistCast"
+                    @blur="handlePersistCast"
                   />
                 </div>
 
                 <div class="cast-row__voice">
-                  <button type="button" class="voice-trigger" @click="openVoicePicker(char)">
+                  <button type="button" class="voice-trigger" @click="handleOpenVoicePicker(char)">
                     <span class="voice-trigger__info">
-                      <span class="voice-trigger__label" :class="{ 'is-empty': !getBoundVoice(char.voiceId) }">
+                      <span
+                        class="voice-trigger__label"
+                        :class="{ 'voice-trigger__label--empty': !getBoundVoice(char.voiceId) }"
+                      >
                         {{ getBoundVoice(char.voiceId)?.label ?? '选择配音演员' }}
                       </span>
                       <span v-if="getBoundVoice(char.voiceId)" class="voice-trigger__provider">
@@ -248,7 +256,7 @@
                     size="sm"
                     aria-label="移除角色"
                     title="移除角色"
-                    @click="removeCharacterRow(char.id)"
+                    @click="handleRemoveCharacterRow(char.id)"
                   >
                     <base-icon icon="Trash2" :size="14" aria-hidden="true" />
                   </base-button>
@@ -277,7 +285,7 @@
           </div>
         </section>
 
-        <create-episode-dialog v-model="isCreateEpisodeOpen" :drama="drama" @created="openEpisode" />
+        <create-episode-dialog v-model="isCreateEpisodeOpen" :drama="drama" @created="handleOpenEpisode" />
 
         <voice-picker-dialog
           v-model="isVoicePickerOpen"
@@ -292,201 +300,39 @@
 
 <script setup lang="ts">
 import VoicePickerDialog from '@/components/business/voice-picker-dialog/index.vue';
-import { confirmDialog, toast, useAudioPlayer } from '@/composables';
-import { useAppStore } from '@/stores/app';
-import type { DramaCharacterDraft, DramaEpisode, SelectOption, VoiceActorOption } from '@/types';
+import CreateEpisodeDialog from './components/create-episode-dialog/index.vue';
+import { useDramaDetail } from './composables/use-drama-detail';
 
-import CreateEpisodeDialog from './components/create-episode-dialog.vue';
-
-const route = useRoute();
-const router = useRouter();
-const appStore = useAppStore();
-const { playTrack, isTrackPlaying } = useAudioPlayer();
-
-const ROLE_COLORS = ['#64748b', '#2dd4bf', '#f472b6', '#60a5fa', '#fbbf24', '#a78bfa', '#34d399'] as const;
-
-const roleTypeOptions: readonly SelectOption[] = [
-  { value: 'narrator', label: '旁白' },
-  { value: 'lead', label: '主角' },
-  { value: 'supporting', label: '配角' },
-];
-
-const genderOptions: readonly SelectOption[] = [
-  { value: 'male', label: '男' },
-  { value: 'female', label: '女' },
-  { value: 'neutral', label: '中性' },
-];
-
-const ageGroupOptions: readonly SelectOption[] = [
-  { value: 'youth', label: '少年' },
-  { value: 'young', label: '青年' },
-  { value: 'middle', label: '中年' },
-  { value: 'elder', label: '老年' },
-];
-
-const dramaId = computed(() => String(route.params.dramaId ?? ''));
-const drama = computed(() => appStore.getDramaById(dramaId.value));
-
-const pageMeta = computed(() => {
-  const project = drama.value;
-  if (!project) return undefined;
-  const source = project.sourceType === 'novel' ? '关联本地小说' : '自带文案';
-  return `${source} · ${project.episodes.length} 章节`;
-});
-
-const activeTab = ref<'episodes' | 'cast' | 'bible'>('episodes');
-const isCreateEpisodeOpen = ref(false);
-const isVoicePickerOpen = ref(false);
-const editingCharacterId = ref('');
-
-const castDrafts = ref<DramaCharacterDraft[]>([]);
-const bibleDraft = ref('');
-
-const tabOptions = computed(
-  () =>
-    [
-      { value: 'episodes', label: `章节列表 (${drama.value?.episodes.length ?? 0})` },
-      { value: 'cast', label: `角色与配音 (${drama.value?.characters.length ?? 0})` },
-      { value: 'bible', label: '作品档案' },
-    ] as const
-);
-
-const dramaSummary = computed(() => {
-  if (!drama.value) return '';
-  if (drama.value.description.trim()) return drama.value.description.trim();
-  const firstLine = drama.value.worldBible
-    .split('\n')
-    .map((line) => line.replace(/^#+\s*/, '').trim())
-    .find((line) => line.length > 0 && !line.startsWith('《'));
-  return firstLine || '暂无作品简介，可在「作品档案」中补充立意与背景说明。';
-});
-
-const isBibleDirty = computed(() => Boolean(drama.value && bibleDraft.value !== drama.value.worldBible));
-
-const editingCharacter = computed(() => castDrafts.value.find((item) => item.id === editingCharacterId.value));
-
-const syncDraftsFromStore = (): void => {
-  if (!drama.value) {
-    castDrafts.value = [];
-    bibleDraft.value = '';
-    return;
-  }
-  castDrafts.value = drama.value.characters.map((ch) => ({
-    id: ch.id,
-    name: ch.name,
-    roleType: ch.roleType,
-    gender: ch.gender,
-    ageGroup: ch.ageGroup,
-    color: ch.color,
-    persona: ch.persona,
-    voiceId: ch.voiceId,
-  }));
-  bibleDraft.value = drama.value.worldBible;
-};
-
-watch(dramaId, syncDraftsFromStore, { immediate: true });
-
-const formatEpisodeStatus = (status: DramaEpisode['status']): string => {
-  if (status === 'ready') return '已就绪';
-  if (status === 'reviewing') return '制作中';
-  return '草稿';
-};
-
-const getBoundVoice = (voiceId: string): VoiceActorOption | undefined =>
-  voiceId ? appStore.getVoiceActorById(voiceId) : undefined;
-
-const isCharacterVoicePlaying = (char: DramaCharacterDraft): boolean =>
-  Boolean(char.voiceId && isTrackPlaying(char.voiceId));
-
-const openEpisode = (episodeId: string): void => {
-  if (!drama.value) return;
-  void router.push({
-    name: 'episode',
-    params: { dramaId: drama.value.id, episodeId },
-  });
-};
-
-const handleResyncChapter = async (episodeId: string, chapterId: string, title: string): Promise<void> => {
-  if (!drama.value) return;
-  const confirmed = await confirmDialog({
-    title: '重拉最新小说章节',
-    message: `确定从关联小说重新拉取最新正文覆盖「${title}」的当前文案快照吗？`,
-    type: 'warning',
-    confirmText: '重新拉取',
-  });
-  if (!confirmed) return;
-  appStore.rebuildEpisodeFromChapter(drama.value.id, episodeId, chapterId);
-  toast.success(`已重新同步「${title}」的正文快照`);
-};
-
-const handleDeleteEpisode = async (episodeId: string, title: string): Promise<void> => {
-  if (!drama.value) return;
-  const confirmed = await confirmDialog({
-    title: '删除章节',
-    message: `确定删除章节「${title}」吗？该章节下的台词与试听草稿将一并移除。`,
-    type: 'danger',
-    confirmText: '删除',
-  });
-  if (!confirmed) return;
-  appStore.deleteEpisode(drama.value.id, episodeId);
-  toast.success(`已删除「${title}」`);
-};
-
-const persistCast = (): void => {
-  if (!drama.value) return;
-  appStore.updateDramaCharacters(drama.value.id, castDrafts.value);
-};
-
-const addCharacterRow = (): void => {
-  const nextIndex = castDrafts.value.length;
-  castDrafts.value.push({
-    id: `dc-${Date.now()}-${nextIndex}`,
-    name: `新角色 ${nextIndex + 1}`,
-    roleType: 'supporting',
-    gender: 'male',
-    ageGroup: 'young',
-    color: ROLE_COLORS[nextIndex % ROLE_COLORS.length],
-    persona: '',
-    voiceId: '',
-  });
-  persistCast();
-};
-
-const removeCharacterRow = (id: string): void => {
-  castDrafts.value = castDrafts.value.filter((item) => item.id !== id);
-  persistCast();
-};
-
-const openVoicePicker = (char: DramaCharacterDraft): void => {
-  editingCharacterId.value = char.id;
-  isVoicePickerOpen.value = true;
-};
-
-const handleVoiceSelected = (voice: VoiceActorOption): void => {
-  const target = castDrafts.value.find((item) => item.id === editingCharacterId.value);
-  if (!target) return;
-  target.voiceId = voice.id;
-  persistCast();
-  toast.success(`已为「${target.name || '角色'}」绑定配音：${voice.label}`);
-};
-
-const handlePreviewVoice = (char: DramaCharacterDraft): void => {
-  const voice = getBoundVoice(char.voiceId);
-  if (!voice) return;
-  playTrack({
-    id: voice.id,
-    title: voice.label,
-    subtitle: `${voice.provider} · ${voice.style}`,
-    badge: voice.source === 'clone' ? '本地克隆' : '预置声库',
-    duration: 12,
-  });
-};
-
-const saveBible = (): void => {
-  if (!drama.value) return;
-  appStore.updateDramaBible(drama.value.id, bibleDraft.value);
-  toast.success('作品档案已保存');
-};
+const {
+  router,
+  roleTypeOptions,
+  genderOptions,
+  ageGroupOptions,
+  drama,
+  pageMeta,
+  activeTab,
+  isCreateEpisodeOpen,
+  isVoicePickerOpen,
+  castDrafts,
+  bibleDraft,
+  tabOptions,
+  dramaSummary,
+  isBibleDirty,
+  editingCharacter,
+  formatEpisodeStatus,
+  getBoundVoice,
+  isCharacterVoicePlaying,
+  handleOpenEpisode,
+  handleResyncChapter,
+  handleDeleteEpisode,
+  handlePersistCast,
+  handleAddCharacterRow,
+  handleRemoveCharacterRow,
+  handleOpenVoicePicker,
+  handleVoiceSelected,
+  handlePreviewVoice,
+  handleSaveBible,
+} = useDramaDetail();
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

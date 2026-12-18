@@ -30,25 +30,65 @@
 
 <script setup lang="ts">
 import type { CSSProperties, StyleValue } from 'vue';
-
-import type { ScrollbarDirection, ScrollbarScrollPayload } from '@/types';
-
 import { formatCssUnit, SCROLLBAR_CONTEXT_KEY, SCROLLBAR_GAP } from './scrollbar-context';
 import ScrollbarThumb from './scrollbar-thumb.vue';
+import type { ScrollbarDirection, ScrollbarScrollPayload } from '@/types';
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 容器高度，数字按像素解析
+   */
   height?: string | number;
+  /**
+   * 内容视口允许的最大高度
+   */
   maxHeight?: string | number;
+  /**
+   * 是否保留浏览器原生滚动条
+   */
   native?: boolean;
+  /**
+   * 是否在未悬停时仍显示滑块
+   */
   always?: boolean;
+  /**
+   * 是否跳过内容尺寸监听
+   */
   noresize?: boolean;
+  /**
+   * 滑块最短像素长度
+   */
   minSize?: number;
+  /**
+   * 内容节点使用的标签
+   */
   tag?: string;
+  /**
+   * 滚动视口附加类名
+   */
   wrapClass?: string;
+  /**
+   * 滚动视口附加样式
+   */
   wrapStyle?: StyleValue;
+  /**
+   * 滚动内容附加类名
+   */
   viewClass?: string;
+  /**
+   * 滚动内容附加样式
+   */
   viewStyle?: StyleValue;
+  /**
+   * 触发边缘事件的像素阈值
+   */
   distance?: number;
+  /**
+   * 键盘焦点顺序
+   */
   tabindex?: string | number;
 }
 
@@ -68,8 +108,17 @@ const props = withDefaults(defineProps<Props>(), {
   tabindex: undefined,
 });
 
+/**
+ * 对外通知的事件及参数顺序
+ */
 interface Emits {
+  /**
+   * 滚动位置变化
+   */
   scroll: [payload: ScrollbarScrollPayload];
+  /**
+   * 滚动触及边缘
+   */
   endReach: [direction: ScrollbarDirection];
 }
 
@@ -104,6 +153,11 @@ const OPPOSITE_DIRECTION: Record<ScrollbarDirection, ScrollbarDirection> = {
   left: 'right',
   right: 'left',
 };
+
+provide(SCROLLBAR_CONTEXT_KEY, {
+  scrollbarElement: scrollbarRef,
+  wrapElement: wrapRef,
+});
 
 const computedWrapStyle = computed<StyleValue>(() => {
   const inlineStyle: CSSProperties = {};
@@ -290,11 +344,6 @@ const startObservers = (): void => {
     window.addEventListener('resize', update);
   }
 };
-
-provide(SCROLLBAR_CONTEXT_KEY, {
-  scrollbarElement: scrollbarRef,
-  wrapElement: wrapRef,
-});
 
 watch(
   () => [props.noresize, props.native],

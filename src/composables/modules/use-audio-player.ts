@@ -1,3 +1,4 @@
+import { toast } from './use-toast';
 import type { AudioPlayerTrack } from '@/types';
 
 const currentTrack = shallowRef<AudioPlayerTrack | null>(null);
@@ -7,6 +8,8 @@ const duration = ref(0);
 const volume = ref(0.85);
 const isMuted = ref(false);
 
+let listeners: AbortController | undefined;
+let playVersion = 0;
 let audioEl: HTMLAudioElement | null = null;
 let audioCtx: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
@@ -21,6 +24,9 @@ const clearMockTimer = (): void => {
 };
 
 const disposeAudioGraph = (): void => {
+  listeners?.abort();
+  listeners = undefined;
+  playVersion++;
   try {
     mediaSource?.disconnect();
     analyser?.disconnect();
@@ -31,9 +37,12 @@ const disposeAudioGraph = (): void => {
   analyser = null;
   if (audioEl) {
     audioEl.pause();
-    audioEl.src = '';
+    audioEl.removeAttribute('src');
+    audioEl.load();
     audioEl = null;
   }
+  if (audioCtx && audioCtx.state !== 'closed') void audioCtx.close().catch(() => toast.warning('无法关闭音频设备'));
+  audioCtx = null;
 };
 
 const ensureAudioAnalyser = (el: HTMLAudioElement): void => {
@@ -41,9 +50,7 @@ const ensureAudioAnalyser = (el: HTMLAudioElement): void => {
   if (!audioCtx) {
     audioCtx = new window.AudioContext();
   }
-  if (audioCtx.state === 'suspended') {
-    void audioCtx.resume();
-  }
+
   analyser = audioCtx.createAnalyser();
   analyser.fftSize = 64;
   analyser.smoothingTimeConstant = 0.78;
@@ -56,7 +63,7 @@ const startMockTicker = (): void => {
   clearMockTimer();
   mockTimer = setInterval(() => {
     if (!isPlaying.value || !currentTrack.value) return;
-    const next = Number((currentTime.value + 0.05).toFixed(2));
+    const next = Number((currentTime.value + 0.08).toFixed(2));
     if (next >= duration.value) {
       currentTime.value = duration.value;
       isPlaying.value = false;
@@ -64,7 +71,7 @@ const startMockTicker = (): void => {
       return;
     }
     currentTime.value = next;
-  }, 50);
+  }, 80);
 };
 
 const syncVolume = (): void => {
@@ -73,6 +80,19 @@ const syncVolume = (): void => {
   audioEl.volume = Math.min(1, Math.max(0, volume.value));
 };
 
+// 旧音轨的播放承诺可能晚于切歌或暂停返回，禁止回写后续操作。
+const startMedia = async (el: HTMLAudioElement): Promise<void> => {
+  const version = ++playVersion;
+  try {
+    if (audioCtx?.state === 'suspended') await audioCtx.resume();
+    if (version !== playVersion) return;
+    await el.play();
+  } catch {
+    if (version !== playVersion) return;
+    isPlaying.value = false;
+    toast.error('音频无法播放，请检查文件或播放权限后重试');
+  }
+};
 const playTrack = (track: AudioPlayerTrack): void => {
   if (currentTrack.value?.id === track.id) {
     if (isPlaying.value) {
@@ -99,23 +119,43 @@ const playTrack = (track: AudioPlayerTrack): void => {
     el.crossOrigin = 'anonymous';
     audioEl = el;
     syncVolume();
-    ensureAudioAnalyser(el);
+    try {
+      ensureAudioAnalyser(el);
+    } catch {
+      disposeAudioGraph();
+      isPlaying.value = false;
+      currentTrack.value = null;
+      toast.error('无法初始化音频设备，请重试');
+      return;
+    }
+    listeners = new AbortController();
+    const { signal } = listeners;
 
-    el.addEventListener('loadedmetadata', () => {
-      if (Number.isFinite(el.duration) && el.duration > 0) {
-        duration.value = el.duration;
-      }
-    });
-    el.addEventListener('timeupdate', () => {
-      currentTime.value = el.currentTime;
-    });
-    el.addEventListener('ended', () => {
-      isPlaying.value = false;
-      currentTime.value = duration.value;
-    });
-    void el.play().catch(() => {
-      isPlaying.value = false;
-    });
+    el.addEventListener(
+      'loadedmetadata',
+      () => {
+        if (Number.isFinite(el.duration) && el.duration > 0) {
+          duration.value = el.duration;
+        }
+      },
+      { signal }
+    );
+    el.addEventListener(
+      'timeupdate',
+      () => {
+        currentTime.value = el.currentTime;
+      },
+      { signal }
+    );
+    el.addEventListener(
+      'ended',
+      () => {
+        isPlaying.value = false;
+        currentTime.value = duration.value;
+      },
+      { signal }
+    );
+    void startMedia(el);
     return;
   }
 
@@ -126,22 +166,18 @@ const resume = (): void => {
   if (!currentTrack.value) return;
   isPlaying.value = true;
   if (audioEl) {
-    if (audioCtx?.state === 'suspended') {
-      void audioCtx.resume();
-    }
     if (currentTime.value >= duration.value) {
       audioEl.currentTime = 0;
       currentTime.value = 0;
     }
-    void audioEl.play().catch(() => {
-      isPlaying.value = false;
-    });
+    void startMedia(audioEl);
     return;
   }
   startMockTicker();
 };
 
 const pause = (): void => {
+  playVersion++;
   isPlaying.value = false;
   clearMockTimer();
   audioEl?.pause();
@@ -214,7 +250,10 @@ export const audioPlayer = {
   isTrackPlaying: (id: string): boolean => currentTrack.value?.id === id && isPlaying.value,
 };
 
-export const useAudioPlayer = () => ({
+/**
+ * 提供共享播放器的只读状态和控制函数，离开单个页面不打断跨页试听。
+ */
+const getAudioPlayer = () => ({
   currentTrack: readonly(currentTrack),
   isPlaying: readonly(isPlaying),
   currentTime: readonly(currentTime),
@@ -223,3 +262,8 @@ export const useAudioPlayer = () => ({
   isMuted: readonly(isMuted),
   ...audioPlayer,
 });
+
+/**
+ * 返回本次挂载使用的只读播放器接口。
+ */
+export const useAudioPlayer = (): ReturnType<typeof getAudioPlayer> => getAudioPlayer();

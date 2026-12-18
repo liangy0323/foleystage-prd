@@ -24,10 +24,25 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 控件的尺寸规格
+   */
   size?: number;
+  /**
+   * 图标或加载指示器的绘制颜色
+   */
   color?: string;
+  /**
+   * 加载动效的单次循环时长
+   */
   duration?: number;
+  /**
+   * 界面显示的短标签
+   */
   label?: string;
 }
 

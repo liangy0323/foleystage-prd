@@ -1,8 +1,14 @@
 // 每个点包含画布坐标、直径、游离程度（负值为远层）和 RGBA。固定种子让静态降级和 WebGL 共用同一张点阵。
+/**
+ * 每个粒子占用的浮点数个数，与顶点属性步长保持一致
+ */
 export const STRIDE = 8;
+/**
+ * 点阵使用的正方形逻辑坐标边长，绘图时按视口缩放
+ */
 export const SIZE = 224;
 
-function buildParticles() {
+const buildParticles = (): Float32Array => {
   let seed = 223;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -60,14 +66,21 @@ function buildParticles() {
     );
   }
   return new Float32Array(points);
-}
+};
 
+/**
+ * 固定种子生成的共享顶点数据，调用方只能读取，不能原地修改
+ */
 export const particles = buildParticles();
 
-export function drawStill(canvas: HTMLCanvasElement) {
+/**
+ * 在不支持图形加速时，将同一批顶点画到静态画布上。无法取得上下文时跳过绘制。
+ */
+export const drawStill = (canvas: HTMLCanvasElement): void => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.scale(canvas.width / SIZE, canvas.height / SIZE);
+  ctx.setTransform(canvas.width / SIZE, 0, 0, canvas.height / SIZE, 0, 0);
+  ctx.clearRect(0, 0, SIZE, SIZE);
   for (let i = 0; i < particles.length; i += STRIDE) {
     const [x, y, diameter, , r, g, b, a] = particles.subarray(i, i + STRIDE);
     ctx.fillStyle = `rgba(${r * 255},${g * 255},${b * 255},${a})`;
@@ -75,4 +88,4 @@ export function drawStill(canvas: HTMLCanvasElement) {
     ctx.arc(x, y, diameter / 2, 0, Math.PI * 2);
     ctx.fill();
   }
-}
+};

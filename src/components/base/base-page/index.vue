@@ -1,7 +1,7 @@
 <template>
-  <div class="base-page" :class="{ 'base-page--editor': editor }">
+  <div class="base-page" :class="{ 'base-page--editor': props.editor }">
     <slot name="header" />
-    <div v-if="editor" class="base-page__canvas">
+    <div v-if="props.editor" class="base-page__canvas">
       <slot />
     </div>
     <base-scrollbar v-else class="base-page__scroll" view-class="base-page__content">
@@ -11,10 +11,16 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
-  /** 编辑器内部面板自行滚动，普通页只滚动正文。 */
+/**
+ * 父组件传入的展示与交互参数
+ */
+interface Props {
+  /**
+   * 编辑器内部面板自行滚动，普通页只滚动正文。
+   */
   editor?: boolean;
-}>();
+}
+const props = defineProps<Props>();
 </script>
 
 <style lang="scss" scoped>
@@ -44,13 +50,6 @@ defineProps<{
     flex-direction: column;
     overflow: hidden;
     padding: 8px;
-  }
-
-  :deep(.base-page__content) {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-    padding: 4px 20px 24px;
   }
 }
 </style>

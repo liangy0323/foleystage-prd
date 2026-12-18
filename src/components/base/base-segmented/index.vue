@@ -2,32 +2,32 @@
   <div
     ref="track"
     class="base-segmented"
-    :data-size="size"
+    :data-size="props.size"
     role="radiogroup"
-    :aria-orientation="orientation"
-    :aria-disabled="disabled || undefined"
+    :aria-orientation="props.orientation"
+    :aria-disabled="props.disabled || undefined"
   >
     <span
       v-show="thumb.visible"
       aria-hidden="true"
       class="base-segmented__thumb"
-      :class="{ 'is-animated': thumb.animated }"
+      :class="{ 'base-segmented__thumb--animated': thumb.animated }"
       :style="thumbStyle"
     />
     <button
-      v-for="(option, index) in options"
+      v-for="(option, index) in props.options"
       :key="String(option.value)"
       ref="itemRefs"
       type="button"
       class="base-segmented__item"
-      :class="{ 'is-disabled': disabled || option.disabled }"
+      :class="{ 'base-segmented__item--disabled': props.disabled || option.disabled }"
       role="radio"
-      :disabled="disabled || option.disabled"
+      :disabled="props.disabled || option.disabled"
       :aria-checked="model === option.value"
-      :aria-disabled="disabled || option.disabled || undefined"
-      :tabindex="disabled || option.disabled ? -1 : index === activeTabIndex ? 0 : -1"
-      @click="select(index)"
-      @keydown="navigate"
+      :aria-disabled="props.disabled || option.disabled || undefined"
+      :tabindex="props.disabled || option.disabled ? -1 : index === activeTabIndex ? 0 : -1"
+      @click="handleSelect(index)"
+      @keydown="handleNavigate"
     >
       <span class="base-segmented__label">
         <slot :option="option" :selected="model === option.value">
@@ -48,31 +48,34 @@
 <script setup lang="ts" generic="T extends string | number">
 import type { SegmentedOption } from '@/types';
 
-const {
-  options,
-  size = 'md',
-  orientation = 'horizontal',
-  disabled = false,
-} = defineProps<{
-  options: readonly SegmentedOption<T>[];
-  size?: 'sm' | 'md' | 'lg';
-  orientation?: 'horizontal' | 'vertical';
-  disabled?: boolean;
-}>();
-
 const model = defineModel<T | null>({ required: true });
 
-const availableIndexes = computed(() => options.flatMap((option, index) => (option.disabled ? [] : [index])));
-const selectedIndex = computed(() => options.findIndex((option) => option.value === model.value));
-const activeTabIndex = computed(() => {
-  if (selectedIndex.value >= 0 && !options[selectedIndex.value]?.disabled) {
-    return selectedIndex.value;
-  }
-  return availableIndexes.value[0] ?? 0;
-});
+/**
+ * 父组件传入的展示与交互参数
+ */
+interface Props {
+  /**
+   * 按显示顺序排列的选项
+   */
+  options: readonly SegmentedOption<T>[];
+  /**
+   * 控件的尺寸规格
+   */
+  size?: 'sm' | 'md' | 'lg';
+  /**
+   * 排列方向，横向使用左右键，纵向使用上下键
+   */
+  orientation?: 'horizontal' | 'vertical';
+  /**
+   * 是否禁止交互
+   */
+  disabled?: boolean;
+}
 
-const track = ref<HTMLDivElement>();
-const itemRefs = ref<HTMLButtonElement[]>([]);
+const props = withDefaults(defineProps<Props>(), { size: 'md', orientation: 'horizontal', disabled: false });
+
+const track = useTemplateRef<HTMLDivElement>('track');
+const itemRefs = useTemplateRef<HTMLButtonElement[]>('itemRefs');
 
 const thumb = reactive({
   x: 0,
@@ -83,16 +86,25 @@ const thumb = reactive({
   animated: false,
 });
 
+let resizeObserver: ResizeObserver | undefined;
+
+const availableIndexes = computed(() => props.options.flatMap((option, index) => (option.disabled ? [] : [index])));
+const selectedIndex = computed(() => props.options.findIndex((option) => option.value === model.value));
+const activeTabIndex = computed(() => {
+  if (selectedIndex.value >= 0 && !props.options[selectedIndex.value]?.disabled) {
+    return selectedIndex.value;
+  }
+  return availableIndexes.value[0] ?? 0;
+});
+
 const thumbStyle = computed(() => ({
   width: `${thumb.width}px`,
   height: `${thumb.height}px`,
   transform: `translate3d(${thumb.x}px, ${thumb.y}px, 0)`,
 }));
 
-let resizeObserver: ResizeObserver | undefined;
-
 const updateThumb = (animate: boolean): void => {
-  const activeEl = selectedIndex.value >= 0 ? itemRefs.value[selectedIndex.value] : undefined;
+  const activeEl = selectedIndex.value >= 0 ? itemRefs.value?.[selectedIndex.value] : undefined;
   if (!activeEl) {
     thumb.visible = false;
     return;
@@ -105,36 +117,16 @@ const updateThumb = (animate: boolean): void => {
   thumb.visible = true;
 };
 
-onMounted(() => {
-  updateThumb(false);
-  if (track.value && typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => updateThumb(false));
-    resizeObserver.observe(track.value);
-  }
-});
-
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect();
-});
-
-watch(
-  [model, () => options, () => size, () => orientation],
-  () => {
-    updateThumb(true);
-  },
-  { flush: 'post' }
-);
-
-const select = (index: number): void => {
-  const nextOption = options[index];
-  if (disabled || !nextOption || nextOption.disabled) return;
+const handleSelect = (index: number): void => {
+  const nextOption = props.options[index];
+  if (props.disabled || !nextOption || nextOption.disabled) return;
   model.value = nextOption.value;
-  itemRefs.value[index]?.focus({ preventScroll: true });
+  itemRefs.value?.[index]?.focus({ preventScroll: true });
 };
 
-const navigate = (event: KeyboardEvent): void => {
+const handleNavigate = (event: KeyboardEvent): void => {
   const indexes = availableIndexes.value;
-  if (disabled || indexes.length === 0) return;
+  if (props.disabled || indexes.length === 0) return;
   const currentPos = Math.max(0, indexes.indexOf(selectedIndex.value));
   const prev = indexes[(currentPos + indexes.length - 1) % indexes.length];
   const next = indexes[(currentPos + 1) % indexes.length];
@@ -149,8 +141,28 @@ const navigate = (event: KeyboardEvent): void => {
   const targetIndex = keys[event.key];
   if (targetIndex === undefined) return;
   event.preventDefault();
-  select(targetIndex);
+  handleSelect(targetIndex);
 };
+
+watch(
+  [model, () => props.options, () => props.size, () => props.orientation],
+  () => {
+    updateThumb(true);
+  },
+  { flush: 'post' }
+);
+
+onMounted(() => {
+  updateThumb(false);
+  if (track.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => updateThumb(false));
+    resizeObserver.observe(track.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+});
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

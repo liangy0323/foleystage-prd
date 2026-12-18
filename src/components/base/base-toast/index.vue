@@ -4,7 +4,7 @@
       <div v-for="item in items" :key="item.id" class="base-toast__item" :data-tone="item.tone">
         <base-icon :icon="icons[item.tone]" class="base-toast__icon" :size="15" aria-hidden="true" />
         <span class="base-toast__message" :role="item.tone === 'error' ? 'alert' : 'status'">{{ item.message }}</span>
-        <base-button variant="icon" size="xs" aria-label="关闭提示" @click="dismissToast(item.id)">
+        <base-button variant="icon" size="xs" aria-label="关闭提示" @click="handleDismissToast(item.id)">
           <base-icon icon="X" :size="13" aria-hidden="true" />
         </base-button>
       </div>
@@ -16,7 +16,7 @@
 import { useToast } from '@/composables';
 import type { LucideIconName, ToastTone } from '@/types';
 
-const { items, dismissToast } = useToast();
+const { items, dismissToast: handleDismissToast } = useToast();
 
 const icons: Record<ToastTone, LucideIconName> = {
   success: 'Check',

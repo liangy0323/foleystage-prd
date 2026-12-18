@@ -39,11 +39,6 @@
     display: flex;
     width: 100%;
     background-color: var(--bg-field);
-
-    :deep(.base-segmented__item) {
-      flex: 1;
-      justify-content: center;
-    }
   }
 
   &__missing {

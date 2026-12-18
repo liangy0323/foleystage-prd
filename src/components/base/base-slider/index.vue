@@ -37,15 +37,45 @@
 <script setup lang="ts">
 const model = defineModel<number>({ required: true });
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 允许的最小值
+   */
   min: number;
+  /**
+   * 允许的最大值
+   */
   max: number;
+  /**
+   * 每次调整的增量
+   */
   step?: number;
+  /**
+   * 与外部标签关联的输入框标识
+   */
   inputId?: string;
+  /**
+   * 界面显示的短标签
+   */
   label?: string;
+  /**
+   * 读屏使用的控件名称
+   */
   ariaLabel?: string;
+  /**
+   * 向用户显示的格式化值
+   */
   readout?: string;
+  /**
+   * 恢复默认操作的目标值
+   */
   resetValue?: number;
+  /**
+   * 是否禁止交互
+   */
   disabled?: boolean;
 }
 

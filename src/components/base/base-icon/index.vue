@@ -14,11 +14,11 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue';
-
 import { isLucideIconName, lucideIcons } from './icons';
 
-defineOptions({ inheritAttrs: false });
-
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
   /**
    * 已登记的 PascalCase 图标名，或由调用方直接传入的图标组件
@@ -46,10 +46,6 @@ interface Props {
   customClass?: string;
 }
 
-interface Emits {
-  click: [event: MouseEvent];
-}
-
 const props = withDefaults(defineProps<Props>(), {
   size: 16,
   color: 'currentColor',
@@ -57,7 +53,19 @@ const props = withDefaults(defineProps<Props>(), {
   customClass: '',
 });
 
+/**
+ * 对外通知的事件及参数顺序
+ */
+interface Emits {
+  /**
+   * 转发点击
+   */
+  click: [event: MouseEvent];
+}
+
 const emits = defineEmits<Emits>();
+
+defineOptions({ inheritAttrs: false });
 
 const iconComponent = computed<Component | undefined>(() => {
   if (typeof props.icon !== 'string') {

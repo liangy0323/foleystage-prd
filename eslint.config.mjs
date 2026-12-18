@@ -49,8 +49,9 @@ export default ts.config(
     },
     rules: {
       'no-undef': 'off',
-      'no-console': 'off',
-      '@typescript-eslint/no-explicit-any': 'warn',
+      'no-console': ['error', { allow: ['warn', 'error'] }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      'no-restricted-syntax': ['error', { selector: 'TSEnumDeclaration', message: '使用字面量联合类型代替枚举。' }],
       '@typescript-eslint/no-unused-vars': [
         'warn',
         {
@@ -87,7 +88,7 @@ export default ts.config(
       'vue/define-emits-declaration': ['error', 'type-literal'],
       'vue/component-name-in-template-casing': ['error', 'kebab-case'],
       'vue/require-default-prop': 'off',
-      'vue/no-v-html': 'off',
+      'vue/no-v-html': 'error',
       'vue/max-attributes-per-line': 'off',
       'vue/attributes-order': 'off',
     },
@@ -103,7 +104,7 @@ export default ts.config(
 
   {
     files: ['src/**/*.{ts,vue}'],
-    ignores: ['src/engine/**', 'src/router/index.ts'],
+    ignores: ['src/engine/**'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',

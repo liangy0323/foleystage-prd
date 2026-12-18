@@ -25,11 +25,25 @@
 import emptySoundstageImg from '@/assets/images/home/empty-soundstage.webp';
 import type { BaseEmptySize } from '@/types';
 
+/**
+ * 父组件传入的展示与交互参数
+ */
 interface Props {
+  /**
+   * 面向用户的标题
+   */
   title?: string;
+  /**
+   * 补充说明文字
+   */
   description?: string;
+  /**
+   * 控件的尺寸规格
+   */
   size?: BaseEmptySize;
-  /** 数值按 px 处理，也可传入 CSS 宽度，图片高度由原始比例决定。 */
+  /**
+   * 数值按 px 处理，也可传入 CSS 宽度，图片高度由原始比例决定。
+   */
   imageWidth?: number | string;
 }
 
