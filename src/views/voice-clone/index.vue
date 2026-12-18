@@ -1,8 +1,14 @@
 <template>
-  <section class="route-placeholder" aria-label="音色克隆占位页">
-    <h1 class="route-placeholder__title">音色克隆</h1>
-    <p class="route-placeholder__desc">页面占位，功能待规划</p>
-  </section>
+  <base-page>
+    <template #header>
+      <base-page-header :title="$route.meta.title" />
+    </template>
+
+    <section class="route-placeholder" aria-label="音色克隆占位页">
+      <h1 class="route-placeholder__title">音色克隆</h1>
+      <p class="route-placeholder__desc">页面占位，功能待规划</p>
+    </section>
+  </base-page>
 </template>
 
 <script setup lang="ts"></script>

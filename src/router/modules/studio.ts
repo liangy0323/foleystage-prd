@@ -1,5 +1,13 @@
 import type { RouteRecordRaw } from 'vue-router';
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string;
+    /** 子页可指定要高亮的侧栏入口，默认使用当前路由名。 */
+    sidebar?: 'home' | 'dramas' | 'voice-clone' | 'novels';
+  }
+}
+
 export const studioRoutes: RouteRecordRaw[] = [
   {
     path: '',
@@ -23,6 +31,7 @@ export const studioRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/drama-create/index.vue'),
     meta: {
       title: '新建有声剧',
+      sidebar: 'dramas',
     },
   },
   {
@@ -31,6 +40,7 @@ export const studioRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/drama-detail/index.vue'),
     meta: {
       title: '剧目管理',
+      sidebar: 'dramas',
     },
   },
   {
@@ -39,6 +49,7 @@ export const studioRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/drama-workbench/index.vue'),
     meta: {
       title: '有声剧导演台',
+      sidebar: 'dramas',
     },
   },
   {
@@ -63,6 +74,7 @@ export const studioRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/novel-editor/index.vue'),
     meta: {
       title: '小说写作台',
+      sidebar: 'novels',
     },
   },
 ];

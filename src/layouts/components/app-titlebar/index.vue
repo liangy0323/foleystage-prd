@@ -1,76 +1,82 @@
 <template>
-  <header class="app-titlebar" :class="{ 'app-titlebar--editor': props.isEditor }">
-    <div class="app-titlebar__left">
+  <header class="app-titlebar">
+    <div class="app-titlebar__navigation" role="group" aria-label="工作台导航控制">
       <base-button
-        v-if="props.showBackAction"
         variant="icon"
         size="sm"
-        class="app-titlebar__back-btn"
-        title="返回上一页"
-        aria-label="返回上一页"
-        @click="emits('back')"
+        :title="isCollapsed ? '展开侧栏' : '收起侧栏'"
+        :aria-label="isCollapsed ? '展开侧栏' : '收起侧栏'"
+        :aria-expanded="!isCollapsed"
+        aria-controls="app-sidebar"
+        @click="emit('toggle-collapse')"
       >
-        <base-icon icon="ArrowLeft" :size="15" :stroke-width="1.9" aria-hidden="true" />
+        <base-icon :icon="isCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'" :size="17" :stroke-width="1.75" />
       </base-button>
-
-      <div class="app-titlebar__context">
-        <span class="app-titlebar__label">{{ props.contextLabel }}</span>
-        <span v-if="props.contextMeta" class="app-titlebar__meta u-tabular">{{ props.contextMeta }}</span>
-      </div>
+      <base-button variant="icon" size="sm" title="后退" aria-label="后退" :disabled="!canBack" @click="router.back()">
+        <base-icon icon="ChevronLeft" :size="18" />
+      </base-button>
+      <base-button
+        variant="icon"
+        size="sm"
+        title="前进"
+        aria-label="前进"
+        :disabled="!canForward"
+        @click="router.forward()"
+      >
+        <base-icon icon="ChevronRight" :size="18" />
+      </base-button>
     </div>
+    <div class="app-titlebar__drag" aria-hidden="true" @dblclick="handleWindowAction($event, 'maximize')" />
+    <div class="app-titlebar__controls" role="group" aria-label="窗口控制">
+      <button
+        type="button"
+        class="app-titlebar__btn"
+        :class="{ 'app-titlebar__btn--pinned': isAlwaysOnTop }"
+        tabindex="-1"
+        :title="isAlwaysOnTop ? '取消置顶' : '固定窗口（置顶）'"
+        :aria-label="isAlwaysOnTop ? '取消置顶' : '固定窗口（置顶）'"
+        :aria-pressed="isAlwaysOnTop"
+        @mousedown.prevent
+        @click="handleWindowAction($event, 'toggleAlwaysOnTop')"
+      >
+        <base-icon :icon="isAlwaysOnTop ? 'PinOff' : 'Pin'" :size="15" :stroke-width="1.75" aria-hidden="true" />
+      </button>
 
-    <div class="app-titlebar__right">
-      <div class="app-titlebar__controls" role="group" aria-label="窗口控制">
-        <button
-          type="button"
-          class="app-titlebar__btn"
-          :class="{ 'app-titlebar__btn--pinned': isAlwaysOnTop }"
-          tabindex="-1"
-          :title="isAlwaysOnTop ? '取消置顶' : '固定窗口（置顶）'"
-          :aria-label="isAlwaysOnTop ? '取消置顶' : '固定窗口（置顶）'"
-          :aria-pressed="isAlwaysOnTop"
-          @mousedown.prevent
-          @click="handleWindowAction($event, 'toggleAlwaysOnTop')"
-        >
-          <base-icon :icon="isAlwaysOnTop ? 'PinOff' : 'Pin'" :size="15" :stroke-width="1.75" aria-hidden="true" />
-        </button>
+      <button
+        type="button"
+        class="app-titlebar__btn"
+        tabindex="-1"
+        title="最小化"
+        aria-label="最小化"
+        @mousedown.prevent
+        @click="handleWindowAction($event, 'minimize')"
+      >
+        <base-icon icon="Minus" :size="15" :stroke-width="1.75" aria-hidden="true" />
+      </button>
 
-        <button
-          type="button"
-          class="app-titlebar__btn"
-          tabindex="-1"
-          title="最小化"
-          aria-label="最小化"
-          @mousedown.prevent
-          @click="handleWindowAction($event, 'minimize')"
-        >
-          <base-icon icon="Minus" :size="15" :stroke-width="1.75" aria-hidden="true" />
-        </button>
+      <button
+        type="button"
+        class="app-titlebar__btn"
+        tabindex="-1"
+        :title="isWindowMaximized ? '还原' : '最大化'"
+        :aria-label="isWindowMaximized ? '还原' : '最大化'"
+        @mousedown.prevent
+        @click="handleWindowAction($event, 'maximize')"
+      >
+        <base-icon :icon="isWindowMaximized ? 'Copy' : 'Square'" :size="13" :stroke-width="1.8" aria-hidden="true" />
+      </button>
 
-        <button
-          type="button"
-          class="app-titlebar__btn"
-          tabindex="-1"
-          :title="isWindowMaximized ? '还原' : '最大化'"
-          :aria-label="isWindowMaximized ? '还原' : '最大化'"
-          @mousedown.prevent
-          @click="handleWindowAction($event, 'maximize')"
-        >
-          <base-icon :icon="isWindowMaximized ? 'Copy' : 'Square'" :size="13" :stroke-width="1.8" aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          class="app-titlebar__btn app-titlebar__btn--close"
-          tabindex="-1"
-          title="关闭"
-          aria-label="关闭"
-          @mousedown.prevent
-          @click="handleWindowAction($event, 'close')"
-        >
-          <base-icon icon="X" :size="15" :stroke-width="1.75" aria-hidden="true" />
-        </button>
-      </div>
+      <button
+        type="button"
+        class="app-titlebar__btn app-titlebar__btn--close"
+        tabindex="-1"
+        title="关闭"
+        aria-label="关闭"
+        @mousedown.prevent
+        @click="handleWindowAction($event, 'close')"
+      >
+        <base-icon icon="X" :size="15" :stroke-width="1.75" aria-hidden="true" />
+      </button>
     </div>
   </header>
 </template>
@@ -78,19 +84,18 @@
 <script setup lang="ts">
 import { toast } from '@/composables';
 
-interface Props {
-  contextLabel: string;
-  contextMeta?: string;
-  showBackAction?: boolean;
-  isEditor?: boolean;
-}
+defineProps<{ isCollapsed: boolean }>();
+const emit = defineEmits<{ 'toggle-collapse': [] }>();
+const router = useRouter();
 
-interface Emits {
-  back: [];
-}
-
-const props = defineProps<Props>();
-const emits = defineEmits<Emits>();
+// 只使用 Vue Router 写入的相邻记录，避免从直接打开的页面退到站外。
+const historyState = shallowRef(router.options.history.state);
+const canBack = computed(() => typeof historyState.value.back === 'string');
+const canForward = computed(() => typeof historyState.value.forward === 'string');
+const removeHistoryHook = router.afterEach(() => {
+  historyState.value = router.options.history.state;
+});
+onUnmounted(removeHistoryHook);
 
 const isAlwaysOnTop = ref(false);
 const isWindowMaximized = ref(false);

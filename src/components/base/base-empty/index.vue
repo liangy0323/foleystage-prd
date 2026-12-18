@@ -1,6 +1,6 @@
 <template>
   <div class="base-empty" :class="`base-empty--${props.size}`" role="status">
-    <div class="base-empty__visual" aria-hidden="true">
+    <div class="base-empty__visual" :style="{ width: visualWidth }" aria-hidden="true">
       <slot name="icon">
         <img :src="emptySoundstageImg" alt="" class="base-empty__img" draggable="false" />
       </slot>
@@ -22,13 +22,15 @@
 </template>
 
 <script setup lang="ts">
-import emptySoundstageImg from '@/assets/images/home/empty-soundstage.jpg';
+import emptySoundstageImg from '@/assets/images/home/empty-soundstage.webp';
 import type { BaseEmptySize } from '@/types';
 
 interface Props {
   title?: string;
   description?: string;
   size?: BaseEmptySize;
+  /** 数值按 px 处理，也可传入 CSS 宽度，图片高度由原始比例决定。 */
+  imageWidth?: number | string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -36,6 +38,8 @@ const props = withDefaults(defineProps<Props>(), {
   description: '',
   size: 'md',
 });
+
+const visualWidth = computed(() => (typeof props.imageWidth === 'number' ? props.imageWidth + 'px' : props.imageWidth));
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

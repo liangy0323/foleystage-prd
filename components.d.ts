@@ -19,6 +19,8 @@ declare module 'vue' {
     BaseIcon: typeof import('./src/components/base/base-icon/index.vue')['default']
     BaseInput: typeof import('./src/components/base/base-input/index.vue')['default']
     BaseLoading: typeof import('./src/components/base/base-loading/index.vue')['default']
+    BasePage: typeof import('./src/components/base/base-page/index.vue')['default']
+    BasePageHeader: typeof import('./src/components/base/base-page-header/index.vue')['default']
     BasePopoverCard: typeof import('./src/components/base/base-popover-card/index.vue')['default']
     BasePoster: typeof import('./src/components/base/base-poster/index.vue')['default']
     BaseScrollbar: typeof import('./src/components/base/base-scrollbar/index.vue')['default']

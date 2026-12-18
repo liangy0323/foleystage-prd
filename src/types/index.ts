@@ -107,10 +107,3 @@ export interface DramaProject {
   episodes: DramaEpisode[];
   updatedAt: string;
 }
-
-export interface ActiveNavTarget {
-  kind: 'home' | 'dramas' | 'drama-create' | 'drama-detail' | 'episode' | 'voice-clone' | 'novels' | 'novel-editor';
-  dramaId?: string;
-  episodeId?: string;
-  novelId?: string;
-}

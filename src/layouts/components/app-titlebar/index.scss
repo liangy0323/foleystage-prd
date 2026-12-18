@@ -1,68 +1,25 @@
 .app-titlebar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex: none;
   height: var(--layout-titlebar-height);
-  padding: 0 12px 0 24px;
-  flex-shrink: 0;
-  -webkit-app-region: drag;
+  padding: 0 6px 0 12px;
+  background-color: var(--bg-shell);
+  border-bottom: 1px solid var(--border-subtle);
+  user-select: none;
 
-  &--editor {
-    padding: 0 12px 0 14px;
-    background-color: var(--bg-editor-topbar);
-    border-bottom: 1px solid rgb(255 255 255 / 5%);
-  }
-
-  &__left {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  &__back-btn {
-    -webkit-app-region: no-drag;
-  }
-
-  &__context {
-    min-width: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
-    -webkit-app-region: no-drag;
-  }
-
-  &__label {
-    font-size: var(--font-size-base);
-    font-weight: 500;
-    color: var(--text-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__meta {
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-
-  &__right {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    -webkit-app-region: no-drag;
-  }
-
+  &__navigation,
   &__controls {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 2px;
     -webkit-app-region: no-drag;
+  }
+
+  &__drag {
+    flex: 1;
+    height: 100%;
+    -webkit-app-region: drag;
   }
 
   &__btn {

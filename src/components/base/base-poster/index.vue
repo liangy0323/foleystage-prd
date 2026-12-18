@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import defaultCover from '@/assets/images/home/cover-default.webp';
+import defaultCover from '@/assets/images/home/cover-drama.svg';
 
 const {
   src,

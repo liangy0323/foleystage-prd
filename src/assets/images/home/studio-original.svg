@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 204" width="300" height="204" fill="none" font-family="PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif" font-weight="bold" font-size="18">
+  <title>AI 原创小说 · 从一句灵感写出第一章</title>
+  <defs>
+    <clipPath id="panel">
+      <rect x="20" y="12" width="260" height="180" rx="14"/>
+    </clipPath>
+    <filter id="shadow" x="-30%" y="-45%" width="160%" height="210%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#080915" flood-opacity=".26"/>
+    </filter>
+    <path id="spark" d="M0-16C2.8-5.4 5.4-2.8 16 0 5.4 2.8 2.8 5.4 0 16-2.8 5.4-5.4 2.8-16 0-5.4-2.8-2.8-5.4 0-16Z"/>
+  </defs>
+  <g clip-path="url(#panel)">
+    <path fill="#262E48" d="M20 12h260v180H20z"/>
+    <rect x="35" y="85" width="168" height="194" rx="14" transform="rotate(-13 35 85)" fill="#5268AE"/>
+    <rect x="65" y="57" width="164" height="195" rx="14" transform="rotate(-6 65 57)" fill="#91A8FA"/>
+    <path fill="#F6F8FF" d="M87 58Q87 44 101 44H208L249 85V207H87Z"/>
+    <path fill="#B7C8FF" d="M208 44V73Q208 85 220 85H249Z"/>
+    <path stroke="#B4C4F6" stroke-linecap="round" stroke-width="8" d="M111 101h111m-111 21h90m-90 42h111m-111 21h78"/>
+    <path stroke="#5475EC" stroke-width="8" stroke-linecap="round" d="M111 143h34"/>
+    <path stroke="#5475EC" stroke-width="3" d="M157 132v22"/>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="1" y="27" width="157" height="54" rx="15" fill="#2B303D"/>
+    <use href="#spark" x="29" y="56" fill="#A7C4FF"/>
+    <use href="#spark" transform="translate(42 43) scale(.45)" fill="white"/>
+    <text x="61" y="60" fill="white">一句灵感</text>
+    <rect x="173" y="127" width="126" height="51" rx="15" fill="#465EC2"/>
+    <g transform="translate(199 152) rotate(45)">
+      <path d="M-7-10H7L10 2 0 17-10 2Z" fill="white"/>
+      <path d="M-6-14H6" stroke="white" stroke-width="3" stroke-linecap="round"/>
+      <circle cy="1" r="2.6" fill="#465EC2"/>
+      <path stroke="#465EC2" stroke-width="1.8" d="M0 1v16"/>
+    </g>
+    <text x="225" y="159" fill="white">第一章</text>
+  </g>
+</svg>

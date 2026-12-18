@@ -1,12 +1,4 @@
-/**
- * FoleyStage（幕声）桌面端视觉令牌 — 纯中性暗黑单主题（实测校准剪映桌面端灰阶）+ #2DD4BF 差异化品牌主色
- *
- * 严格遵循纯无色偏中性灰（R=G=B）：
- * - 首页外框：app-shell__stage 底色 #181818，app-sidebar 与舞台内卡片同色 #242424，导航激活 #303030
- * - 导演台/写作台：#121212/#141414 深黑缝隙 + #262626 哑光面板 + #1C1C1C 内凹槽位
- * - 差异化品牌主色：#2DD4BF（青翠微光，区别于剪映 #00C1CD），按钮字体统一纯白 #FFFFFF
- */
-
+/* FoleyStage 桌面端 · 暗色主题 */
 :root,
 html[data-theme='dark'] {
   color-scheme: dark;
@@ -46,7 +38,7 @@ html[data-theme='dark'] {
   /* 主壳结构尺寸 */
   --layout-sidebar-width: 224px;
   --layout-sidebar-collapsed-width: 64px;
-  --layout-titlebar-height: 46px;
+  --layout-titlebar-height: 36px;
 
   /* 动效节奏 */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -61,11 +53,13 @@ html[data-theme='dark'] {
   --z-popover: 1250;
   --z-toast: 2200;
 
-  /* ==================== 纯中性暗黑灰阶（实测像素校准，零蓝偏） ==================== */
-  --bg-canvas: #181818;
-  --bg-sidebar: #242424;
-  --bg-editor-canvas: #121212;
-  --bg-editor-topbar: #141414;
+  /* 窗口外壳、路由工作区和编辑器 */
+  --bg-shell: #242424;
+  --bg-workspace: #181818;
+  --bg-editor: #121212;
+  --bg-editor-header: #141414;
+
+  /* 卡片、面板和控件独立于外壳配色 */
   --bg-surface: #242424;
   --bg-panel: #262626;
   --bg-surface-elevated: #2c2c2c;
@@ -77,7 +71,8 @@ html[data-theme='dark'] {
   --bg-active: #333333;
   --bg-nav-hover: rgb(255 255 255 / 5.5%);
   --bg-nav-active: #303030;
-  --segmented-track: #242424;
+  --slider-thumb-bg: #181818;
+  --segmented-track: var(--bg-surface);
   --segmented-active: #383838;
   --segmented-edge: rgb(255 255 255 / 10%);
 

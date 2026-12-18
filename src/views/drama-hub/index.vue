@@ -1,84 +1,90 @@
 <template>
-  <div class="dramas-stage">
-    <!-- 状态 1：空状态（base-empty + 新建按钮） -->
-    <section v-if="!hasDramas || previewEmpty" class="dramas-empty-wrap" aria-label="暂无有声剧">
-      <div class="dramas-empty-wrap__bar">
-        <base-button variant="ghost" size="xs" title="恢复示例有声剧以预览列表态" @click="restoreDramas">
-          恢复示例列表
-        </base-button>
-      </div>
+  <base-page>
+    <template #header>
+      <base-page-header :title="$route.meta.title" :meta="`本地共 ${appStore.dramas.length} 部`" />
+    </template>
 
-      <div class="dramas-empty-wrap__center">
-        <base-empty title="还没有本地有声剧" description="新建一部有声剧开始创作，工程与音频资产均保存在本地">
-          <base-button variant="primary" @click="handleCreateDrama">
-            <base-icon icon="Plus" :size="15" :stroke-width="2.2" aria-hidden="true" />
-            <span>新建有声剧</span>
-          </base-button>
-        </base-empty>
-      </div>
-    </section>
-
-    <!-- 状态 2：有数据（复用首页作品卡片网格风格） -->
-    <section v-else class="dramas-section" aria-label="本地有声剧">
-      <header class="dramas-bar">
-        <base-input
-          v-model="keyword"
-          type="search"
-          clearable
-          class="dramas-bar__search"
-          aria-label="搜索有声剧"
-          placeholder="搜索有声剧"
-        >
-          <template #prefix>
-            <base-icon icon="Search" :size="15" aria-hidden="true" />
-          </template>
-        </base-input>
-
-        <div class="dramas-bar__right">
-          <base-button variant="ghost" size="xs" @click="previewEmpty = true">预览空态</base-button>
-          <base-button variant="primary" size="sm" @click="handleCreateDrama">
-            <base-icon icon="Plus" :size="15" :stroke-width="2.2" aria-hidden="true" />
-            <span>新建有声剧</span>
+    <div class="dramas-stage">
+      <!-- 状态 1：空状态（base-empty + 新建按钮） -->
+      <section v-if="!hasDramas || previewEmpty" class="dramas-empty-wrap" aria-label="暂无有声剧">
+        <div class="dramas-empty-wrap__bar">
+          <base-button variant="ghost" size="xs" title="恢复示例有声剧以预览列表态" @click="restoreDramas">
+            恢复示例列表
           </base-button>
         </div>
-      </header>
 
-      <div v-if="!filteredDramas.length" class="search-empty">
-        <base-empty size="sm" title="没有找到匹配的有声剧">
-          <base-button variant="secondary" size="sm" @click="keyword = ''">查看全部有声剧</base-button>
-        </base-empty>
-      </div>
+        <div class="dramas-empty-wrap__center">
+          <base-empty title="还没有本地有声剧" description="新建一部有声剧开始创作，工程与音频资产均保存在本地">
+            <base-button variant="primary" @click="handleCreateDrama">
+              <base-icon icon="Plus" :size="15" :stroke-width="2.2" aria-hidden="true" />
+              <span>新建有声剧</span>
+            </base-button>
+          </base-empty>
+        </div>
+      </section>
 
-      <div v-else class="project-grid">
-        <article v-for="item in filteredDramas" :key="item.id" class="project-card">
-          <router-link class="project-card__link" :to="item.route">
-            <base-poster :src="item.coverUrl">
-              <span class="project-card__type">
-                <base-icon icon="Headphones" :size="13" aria-hidden="true" />
-                {{ item.sourceLabel }}
-              </span>
-            </base-poster>
-            <div class="project-card__heading">
-              <h2 :title="item.title">{{ item.title }}</h2>
-            </div>
-            <div class="project-card__meta u-tabular">
-              <span>{{ item.detail }}</span>
-              <span>{{ item.updatedAt }}</span>
-            </div>
-          </router-link>
-          <button
-            type="button"
-            class="project-card__delete"
-            :aria-label="'删除有声剧《' + item.title + '》'"
-            title="删除有声剧"
-            @click="handleDeleteDrama(item.id, item.title)"
+      <!-- 状态 2：有数据（复用首页作品卡片网格风格） -->
+      <section v-else class="dramas-section" aria-label="本地有声剧">
+        <header class="dramas-bar">
+          <base-input
+            v-model="keyword"
+            type="search"
+            clearable
+            class="dramas-bar__search"
+            aria-label="搜索有声剧"
+            placeholder="搜索有声剧"
           >
-            <base-icon icon="Trash2" :size="15" aria-hidden="true" />
-          </button>
-        </article>
-      </div>
-    </section>
-  </div>
+            <template #prefix>
+              <base-icon icon="Search" :size="15" aria-hidden="true" />
+            </template>
+          </base-input>
+
+          <div class="dramas-bar__right">
+            <base-button variant="ghost" size="xs" @click="previewEmpty = true">预览空态</base-button>
+            <base-button variant="primary" size="sm" @click="handleCreateDrama">
+              <base-icon icon="Plus" :size="15" :stroke-width="2.2" aria-hidden="true" />
+              <span>新建有声剧</span>
+            </base-button>
+          </div>
+        </header>
+
+        <div v-if="!filteredDramas.length" class="search-empty">
+          <base-empty size="sm" title="没有找到匹配的有声剧">
+            <base-button variant="secondary" size="sm" @click="keyword = ''">查看全部有声剧</base-button>
+          </base-empty>
+        </div>
+
+        <div v-else class="project-grid">
+          <article v-for="item in filteredDramas" :key="item.id" class="project-card">
+            <router-link class="project-card__link" :to="item.route">
+              <base-poster :src="item.coverUrl">
+                <span class="project-card__type">
+                  <base-icon icon="Headphones" :size="13" aria-hidden="true" />
+                  {{ item.sourceLabel }}
+                </span>
+              </base-poster>
+              <div class="project-card__heading">
+                <h2 :title="item.title">{{ item.title }}</h2>
+              </div>
+              <div class="project-card__meta u-tabular">
+                <span>{{ item.detail }}</span>
+                <span>{{ item.updatedAt }}</span>
+              </div>
+            </router-link>
+            <button
+              type="button"
+              class="project-card__delete"
+              :aria-label="'删除有声剧《' + item.title + '》'"
+              title="删除有声剧"
+              @click="handleDeleteDrama(item.id, item.title)"
+            >
+              <base-icon icon="Trash2" :size="15" aria-hidden="true" />
+            </button>
+          </article>
+        </div>
+      </section>
+    </div>
+  </base-page>
 </template>
 
 <script setup lang="ts">
@@ -197,7 +203,7 @@ const handleDeleteDrama = async (dramaId: string, title: string): Promise<void> 
   position: relative;
   min-width: 0;
   border-radius: var(--radius-xl);
-  background-color: var(--bg-sidebar);
+  background-color: var(--bg-surface);
 
   &__link {
     display: block;

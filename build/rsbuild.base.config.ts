@@ -66,6 +66,9 @@ export const getBaseConfig = (mode: RendererEnvMode): RsbuildConfig => {
     plugins: [pluginVue(), pluginSass()],
     tools: {
       rspack: {
+        module: {
+          rules: [{ test: /\.frag$/, resourceQuery: /^\?raw$/, type: 'asset/source' }],
+        },
         plugins: [
           AutoImport({
             imports: ['vue', 'pinia', 'vue-router', { 'vue-router': ['createRouter', 'createWebHashHistory'] }],

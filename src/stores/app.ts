@@ -8,6 +8,7 @@ import type {
   NovelProject,
   VoiceActorOption,
 } from '@/types';
+import { localDateKey } from '@/utils/studio-activity';
 
 const DEFAULT_WORKSPACE_ROOT = 'D:\\FoleyStage';
 
@@ -268,6 +269,24 @@ export const useAppStore = defineStore('app', () => {
   const dramas = ref<DramaProject[]>(structuredClone(initialDramas));
   const workbenchCache = reactive<Record<string, EpisodeWorkbenchState>>({});
 
+  const createdNovels = ref(initialNovels.length);
+  const createdDramas = ref(initialDramas.length);
+
+  // 演示工程按其初始活跃顺序排列，之后按会话中的实际编辑时间排序。
+  const lastEdit = reactive<Record<string, number>>({});
+  const lastEditedUnit = reactive<Record<string, string>>({});
+  const activity = reactive<Record<string, { chapters: Set<string>; episodes: Set<string> }>>({});
+  const markEdit = (projectId: string, kind?: 'chapters' | 'episodes', itemId?: string) => {
+    const now = new Date();
+    lastEdit[projectId] = now.getTime();
+    if (!itemId) return;
+    lastEditedUnit[projectId] = itemId;
+    if (!kind) return;
+    const key = localDateKey(now);
+    activity[key] ??= { chapters: new Set(), episodes: new Set() };
+    activity[key][kind].add(`${projectId}/${itemId}`);
+  };
+
   const buildDramaPaths = (title: string, shortId: string): { workspaceDir: string; bibleMdPath: string } => {
     const safeTitle = sanitizeDirSegment(title);
     const root = workspaceRoot.value.replace(/[\\/]+$/, '') || DEFAULT_WORKSPACE_ROOT;
@@ -307,7 +326,9 @@ export const useAppStore = defineStore('app', () => {
         drama.episodes.map((ep) => ({
           dramaId: drama.id,
           dramaTitle: drama.title,
+          coverUrl: drama.coverUrl,
           episodeId: ep.id,
+          episodeIndex: ep.index,
           episodeTitle: ep.title,
           durationText: ep.durationText,
         }))
@@ -340,6 +361,8 @@ export const useAppStore = defineStore('app', () => {
       updatedAt: '刚刚创建',
     };
     novels.value.unshift(novel);
+    createdNovels.value++;
+    markEdit(novel.id);
     return novel;
   };
 
@@ -355,6 +378,8 @@ export const useAppStore = defineStore('app', () => {
       updatedAt: '刚刚创建',
     };
     novel.chapters.push(chapter);
+    // 空白新章只更新续写位置，输入内容后再计入热力图。
+    markEdit(novel.id, undefined, chapter.id);
     novel.updatedAt = '刚刚更新';
     return chapter;
   };
@@ -367,6 +392,7 @@ export const useAppStore = defineStore('app', () => {
     const novel = getNovelById(novelId);
     const chapter = novel?.chapters.find((item) => item.id === chapterId);
     if (!novel || !chapter) return;
+    markEdit(novelId, 'chapters', chapterId);
     if (patch.title !== undefined) chapter.title = patch.title;
     if (patch.content !== undefined) chapter.content = patch.content;
     chapter.updatedAt = '刚刚保存';
@@ -434,6 +460,8 @@ export const useAppStore = defineStore('app', () => {
     };
 
     dramas.value.unshift(drama);
+    createdDramas.value++;
+    markEdit(drama.id);
     return drama;
   };
 
@@ -464,6 +492,7 @@ export const useAppStore = defineStore('app', () => {
       updatedAt: '刚刚创建',
     };
     drama.episodes.push(episode);
+    markEdit(dramaId, 'episodes', episode.id);
     drama.updatedAt = '刚刚更新';
     return episode;
   };
@@ -484,6 +513,7 @@ export const useAppStore = defineStore('app', () => {
     episode.lineCount = estimateLines(chapter.content);
     episode.status = 'draft';
     episode.updatedAt = '已重拉最新章节';
+    markEdit(dramaId, 'episodes', episodeId);
     drama.updatedAt = '刚刚更新';
   };
 
@@ -491,6 +521,7 @@ export const useAppStore = defineStore('app', () => {
     const drama = getDramaById(dramaId);
     if (!drama) return;
     drama.worldBible = worldBible;
+    markEdit(dramaId);
     drama.updatedAt = '刚刚更新';
   };
 
@@ -515,6 +546,7 @@ export const useAppStore = defineStore('app', () => {
           voiceLabel: voice?.label ?? '暂未绑定音色',
         };
       });
+    markEdit(dramaId);
     drama.updatedAt = '刚刚更新';
   };
 
@@ -526,6 +558,7 @@ export const useAppStore = defineStore('app', () => {
       ep.index = idx + 1;
     });
     delete workbenchCache[episodeId];
+    markEdit(dramaId);
     drama.updatedAt = '刚刚更新';
   };
 
@@ -537,6 +570,7 @@ export const useAppStore = defineStore('app', () => {
     char.voiceId = voice.id;
     char.voiceLabel = voice.label;
     char.ttsEngine = voice.provider;
+    markEdit(dramaId);
     drama.updatedAt = '刚刚更新';
   };
 
@@ -562,6 +596,7 @@ export const useAppStore = defineStore('app', () => {
     if (patch.estimatedCost !== undefined) episode.estimatedCost = patch.estimatedCost;
     if (patch.status !== undefined) episode.status = patch.status;
     episode.updatedAt = '刚刚更新';
+    markEdit(dramaId, 'episodes', episodeId);
     drama.updatedAt = '刚刚更新';
   };
 
@@ -592,6 +627,11 @@ export const useAppStore = defineStore('app', () => {
     novels,
     dramas,
     recentEpisodes,
+    createdNovels,
+    createdDramas,
+    lastEdit,
+    lastEditedUnit,
+    activity,
     toggleSidebar,
     openSettings,
     closeSettings,
