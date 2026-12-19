@@ -29,10 +29,13 @@
             @click="handleSelectChapter(chapter.id)"
           >
             <div class="chapter-item__top">
-              <strong class="chapter-item__title">{{ chapter.title }}</strong>
+              <strong class="chapter-item__title">{{ formatChapterHeading(chapter.index, chapter.title) }}</strong>
               <span v-if="usedChapterIds.has(chapter.id)" class="chapter-item__used">已建集</span>
             </div>
-            <span class="chapter-item__meta u-tabular">{{ chapter.content.length }} 字 · {{ chapter.updatedAt }}</span>
+            <span class="chapter-item__meta u-tabular">
+              {{ chapter.content.trim().length > 0 ? `${chapter.content.trim().length} 字` : '仅大纲' }} ·
+              {{ chapter.updatedAt }}
+            </span>
           </button>
         </div>
       </aside>
@@ -118,6 +121,7 @@
 
 <script setup lang="ts">
 import { toast } from '@/composables';
+import { formatChapterHeading } from '@/engine/novel-quality';
 import { useAppStore } from '@/stores';
 import { episodeDisplayTitle } from '@/utils';
 import type { DramaProject } from '@/types';
@@ -227,7 +231,9 @@ const handleSubmit = (): void => {
     title: episodeTitle.value.trim() || `第 ${nextIndex.value} 集`,
     sourceText: sourceText.value.trim(),
     sourceChapterId: selectedChapter.value?.id,
-    sourceChapterTitle: selectedChapter.value?.title,
+    sourceChapterTitle: selectedChapter.value
+      ? formatChapterHeading(selectedChapter.value.index, selectedChapter.value.title)
+      : undefined,
   });
 
   if (!created) {
@@ -257,8 +263,12 @@ watch(
 watch(isOpen, (isNowOpen) => {
   if (!isNowOpen) return;
   if (isLinkedNovel.value && linkedNovel.value?.chapters.length) {
+    // 建集优先选中“有正文且未建集”的章节，其次“有正文”，最后才回退到第 1 章。
     const firstUnused =
-      linkedNovel.value.chapters.find((ch) => !usedChapterIds.value.has(ch.id)) ?? linkedNovel.value.chapters[0];
+      linkedNovel.value.chapters.find((ch) => ch.content.trim().length > 0 && !usedChapterIds.value.has(ch.id)) ??
+      linkedNovel.value.chapters.find((ch) => ch.content.trim().length > 0) ??
+      linkedNovel.value.chapters.find((ch) => !usedChapterIds.value.has(ch.id)) ??
+      linkedNovel.value.chapters[0];
     if (firstUnused) {
       handleSelectChapter(firstUnused.id);
     }

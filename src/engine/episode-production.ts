@@ -1,6 +1,8 @@
 import type { AuditionMode, DramaCharacter, EpisodeWorkbenchState, LineFilter, LinePatch, ScriptLine } from '@/types';
 
-/** 归属置信度与审听结论互相独立，只有合成完成的台词才能通过审听。 */
+/**
+ * 归属置信度与审听结论互相独立，只有合成完成的台词才能通过审听
+ */
 export const matchesLine = (line: ScriptLine, filter: LineFilter): boolean => {
   switch (filter) {
     case 'all':
@@ -40,7 +42,9 @@ export const patchLine = (line: ScriptLine, patch: LinePatch): void => {
 
 export const countChars = (line: ScriptLine): number => Array.from(line.text.trim()).length;
 
-/** 演示价按每千字符一元计算，仅展示原型消耗。 */
+/**
+ * 演示价按每千字符一元计算，仅展示原型消耗
+ */
 export const costLabel = (chars: number): string => '¥' + (chars / 1000).toFixed(3);
 
 export const audioSignature = (line: ScriptLine, cast: readonly DramaCharacter[]): string =>
@@ -49,7 +53,9 @@ export const audioSignature = (line: ScriptLine, cast: readonly DramaCharacter[]
 export const canSynthesize = (line: ScriptLine, cast: readonly DramaCharacter[]): boolean =>
   Boolean(line.text.trim() && cast.some((c) => c.id === line.speakerId && c.voiceId));
 
-/** 保留旧 Take，首次生成时替换待合成占位。 */
+/**
+ * 保留旧 Take，首次生成时替换待合成占位
+ */
 export const synthesizeLine = (
   line: ScriptLine,
   cast: readonly DramaCharacter[],
@@ -88,7 +94,9 @@ export const synthesisPlan = (lines: readonly ScriptLine[], force = false) => {
   };
 };
 
-/** 连播保留气口，跨过已通过或未合成台词时直接跳至下一段。 */
+/**
+ * 连播保留气口，跨过已通过或未合成台词时直接跳至下一段
+ */
 export const auditionRanges = (lines: readonly ScriptLine[], id: string, mode: AuditionMode) => {
   const i = lines.findIndex((l) => l.id === id);
   if (i < 0) return [];

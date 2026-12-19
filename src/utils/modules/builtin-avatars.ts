@@ -28,6 +28,11 @@ export const COVER_PRESETS = [
 
 const avatars = [glacier, dusk, tide, agate, ember, petal, jade, iris];
 
+/**
+ * 从内置水彩头像中随机选取一张作为通用缺省封面
+ */
+export const randomBuiltinAvatar = (): string => avatars[Math.floor(Math.random() * avatars.length)];
+
 // 作品改名、排序或刷新后，首页和侧栏仍指向同一张内置头像。
 /**
  * 将作品标识稳定映射到内置头像，改名、排序或刷新后保持一致。

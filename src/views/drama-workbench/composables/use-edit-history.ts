@@ -1,7 +1,9 @@
 import type { Ref } from 'vue';
 import type { DramaProject, DramaEpisode, EpisodeWorkbenchState } from '@/types';
 
-/** 历史只属于当前集。连续输入合并为一步，合成消耗与播放位置不参与回退。 */
+/**
+ * 历史只属于当前集：连续输入合并为一步，合成消耗与播放位置不参与回退
+ */
 export const useEditHistory = (
   state: Ref<EpisodeWorkbenchState | null>,
   drama: Ref<DramaProject | undefined>,

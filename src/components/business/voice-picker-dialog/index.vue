@@ -37,12 +37,14 @@
             :class="{
               'voice-item--selected': draftVoiceId === voice.id,
               'voice-item--playing': isTrackPlaying(voice.id),
+              'voice-item--disabled': isVoiceExpired(voice),
             }"
           >
             <button
               type="button"
               class="voice-item__select"
-              :aria-label="'选择 ' + voice.label"
+              :disabled="isVoiceExpired(voice)"
+              :aria-label="isVoiceExpired(voice) ? `${voice.label} 已过期，无法选择` : `选择 ${voice.label}`"
               :aria-pressed="draftVoiceId === voice.id"
               @click="draftVoiceId = voice.id"
               @dblclick="handleConfirmVoice(voice)"
@@ -51,8 +53,15 @@
               type="button"
               class="voice-item__play"
               :class="{ 'voice-item__play--playing': isTrackPlaying(voice.id) }"
+              :disabled="isVoiceExpired(voice)"
               :aria-label="isTrackPlaying(voice.id) ? `暂停试听 ${voice.label}` : `试听 ${voice.label}`"
-              :title="isTrackPlaying(voice.id) ? '暂停试听' : '点击试听'"
+              :title="
+                isVoiceExpired(voice)
+                  ? '该克隆音色已过期，请先重新复刻'
+                  : isTrackPlaying(voice.id)
+                    ? '暂停试听'
+                    : '点击试听'
+              "
               @click.stop="handlePreviewVoice(voice)"
             >
               <base-icon :icon="isTrackPlaying(voice.id) ? 'Pause' : 'Play'" :size="14" aria-hidden="true" />
@@ -73,6 +82,15 @@
               <div class="voice-item__tags">
                 <span class="voice-item__tag" :class="{ 'voice-item__tag--clone': voice.source === 'clone' }">
                   {{ voice.source === 'clone' ? '本地克隆' : '预置声库' }}
+                </span>
+                <span
+                  v-if="voice.cloneMeta?.activationStatus === 'draft_trial'"
+                  class="voice-item__tag voice-item__tag--trial"
+                >
+                  试听中
+                </span>
+                <span v-else-if="isVoiceExpired(voice)" class="voice-item__tag voice-item__tag--expired">
+                  已过期 · 需重刻
                 </span>
                 <span class="voice-item__tag">{{ formatGender(voice.gender) }} · {{ formatAge(voice.ageGroup) }}</span>
               </div>
@@ -177,7 +195,11 @@ const filteredVoices = computed(() => {
   });
 });
 
-const selectedVoice = computed(() => voiceActors.value.find((item) => item.id === draftVoiceId.value));
+const isVoiceExpired = (voice: VoiceActorOption): boolean => voice.cloneMeta?.activationStatus === 'expired';
+
+const selectedVoice = computed(() =>
+  voiceActors.value.find((item) => item.id === draftVoiceId.value && !isVoiceExpired(item))
+);
 
 const formatGender = (gender: CharacterGender): string => {
   if (gender === 'male') return '男声';
@@ -193,12 +215,15 @@ const formatAge = (ageGroup: CharacterAgeGroup): string => {
 };
 
 const handlePreviewVoice = (voice: VoiceActorOption): void => {
+  if (isVoiceExpired(voice)) return;
   playTrack({
     id: voice.id,
     title: voice.label,
     subtitle: `${voice.provider} · ${voice.style}`,
     badge: voice.source === 'clone' ? '本地克隆' : '预置声库',
-    duration: 12,
+    coverUrl: voice.cloneMeta?.coverUrl,
+    duration: voice.cloneMeta?.previewDurationSec ?? 12,
+    audioUrl: voice.cloneMeta?.previewAudioUrl,
   });
 };
 
@@ -209,6 +234,7 @@ const handleResetFilters = (): void => {
 };
 
 const handleConfirmVoice = (voice: VoiceActorOption): void => {
+  if (isVoiceExpired(voice)) return;
   emits('select', voice);
   isOpen.value = false;
 };

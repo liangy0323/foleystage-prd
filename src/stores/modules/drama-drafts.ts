@@ -2,7 +2,9 @@ import type { DramaProject, EpisodeWorkbenchState } from '@/types';
 
 const storageKey = 'foleystage:drama-drafts:v1';
 
-/** 只保存剧目和画本，不保存密钥、弹窗或播放状态。 */
+/**
+ * 只保存剧目和画本，不保存密钥、弹窗或播放状态
+ */
 export const useDramaDrafts = (seed: DramaProject[]) => {
   const dramas = ref<DramaProject[]>(structuredClone(seed));
   const workbenchCache = reactive<Record<string, EpisodeWorkbenchState>>({});

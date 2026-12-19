@@ -103,20 +103,32 @@ import { useAudioPlayer } from '@/composables';
 import { episodeDisplayTitle } from '@/utils';
 import type { AudioPlayerTrack, DramaEpisode } from '@/types';
 
-/** 单集展示信息和可选试听音轨。 */
+/**
+ * 单集展示信息和可选试听音轨
+ */
 interface Props {
-  /** 当前剧集。 */
+  /**
+   * 当前剧集
+   */
   episode: DramaEpisode;
-  /** 草稿或无时长时不可试听。 */
+  /**
+   * 草稿或无时长时不可试听
+   */
   track?: AudioPlayerTrack;
 }
 const props = defineProps<Props>();
 
-/** 由详情页统一确认后再修改数据。 */
+/**
+ * 由详情页统一确认后再修改数据
+ */
 interface Emits {
-  /** 移除当前集。 */
+  /**
+   * 移除当前集
+   */
   remove: [];
-  /** 拉取关联小说指定章节。 */
+  /**
+   * 拉取关联小说指定章节
+   */
   resync: [chapterId: string];
 }
 const emits = defineEmits<Emits>();

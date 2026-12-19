@@ -1,5 +1,6 @@
-/** 未接入音频文件的原型用确定性包络示意波形。坐标基于片段内时间，缩放只改变采样密度。 */
-export type WaveKind = 'voice' | 'sfx' | 'bgm';
+import type { WaveKind } from '@/types';
+
+export type { WaveKind } from '@/types';
 
 const hashText = (text: string): number => {
   let value = 2166136261;
@@ -12,7 +13,9 @@ const noise = (seed: number, index: number): number => {
   return (Math.imul(value ^ (value >>> 13), 1274126177) >>> 0) / 4294967296;
 };
 
-/** 在连续时间位置采样。对白以音节和标点塑形，环境声缓慢变化，音乐按拍衰减。 */
+/**
+ * 在连续时间位置采样：对白以音节和标点塑形，环境声缓慢变化，音乐按拍衰减
+ */
 const envelope = (kind: WaveKind, text: string, seed: number, t: number, seconds: number): number => {
   const time = t * seconds;
   const pulse = (cycles: number) => 0.5 + 0.5 * Math.sin(cycles * Math.PI * 2);
@@ -35,7 +38,9 @@ const envelope = (kind: WaveKind, text: string, seed: number, t: number, seconds
   return (0.24 + attack * 0.76) * accent * (0.4 + 0.6 * texture) * Math.min(1, t * 20, (1 - t) * 20);
 };
 
-/** 每段只输出一条 SVG 路径，避免为每个采样点创建 DOM 元素。 */
+/**
+ * 每段只输出一条 SVG 路径，避免为每个采样点创建 DOM 元素
+ */
 export const createWavePath = (kind: WaveKind, seedText: string, width: number, seconds: number): string => {
   if (!(width > 0 && seconds > 0)) return '';
   const seed = hashText(seedText);
@@ -50,7 +55,9 @@ export const createWavePath = (kind: WaveKind, seedText: string, width: number, 
   return peaks.join('');
 };
 
-/** 标尺始终以作品实际时长为界，细分刻度与主刻度等距。 */
+/**
+ * 标尺始终以作品实际时长为界，细分刻度与主刻度等距
+ */
 export const getRulerStep = (pxPerSec: number): number => {
   if (!Number.isFinite(pxPerSec) || pxPerSec <= 0) return 1;
   const target = 82 / pxPerSec;

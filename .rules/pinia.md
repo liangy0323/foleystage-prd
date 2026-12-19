@@ -24,7 +24,7 @@ export const useStudioStore = defineStore('studio', () => {
 
 ---
 
-## PrismReel 专属性能红线
+## FoleyStage 专属性能红线
 
 - **严禁 60fps 高频变量进 Pinia**：逐帧时间 `currentTime`、音频 FFT 数组、粒子坐标必须保存在 `src/engine/` 的普通 JS 对象中由 `requestAnimationFrame` 直接驱动；Pinia 仅接收约 `10~15fps` 节流同步的 `displayTime` 用于刷新 UI 进度条。
 - **敏感密钥不进前端持久化**：BYOK API Key 必须经主进程 `safeStorage` 加密存储，绝不写入 `localStorage` 或 Pinia 持久化插件。

@@ -374,9 +374,13 @@ import type { DramaCharacter, LineFilter, LinePatch, ScriptLine, SegmentedOption
  * 父组件传入的展示与交互参数
  */
 interface Props {
-  /** 本集音效与环境声数量。 */
+  /**
+   * 本集音效与环境声数量
+   */
   sfxCount: number;
-  /** 当前预计合成费用。 */
+  /**
+   * 当前预计合成费用
+   */
   estimatedCost: string;
   /**
    * 正文是否已拆解为画本
@@ -446,11 +450,21 @@ const props = defineProps<Props>();
  * 对外通知的事件及参数顺序
  */
 interface Emits {
-  /** 打开精修侧栏。 */
+  /**
+   * 打开精修侧栏
+   */
   inspect: [id: string];
-  /** 批量操作只影响可见且选中的台词。 */
+  /**
+   * 批量更新可见且选中的台词
+   */
   batchUpdate: [ids: string[], patch: LinePatch];
+  /**
+   * 批量删除选中的台词
+   */
   deleteLines: [ids: string[]];
+  /**
+   * 批量合成选中的台词
+   */
   synthesize: [ids: string[]];
   /**
    * 按正文拆解画本

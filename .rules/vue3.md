@@ -51,4 +51,4 @@
 - 页面级组件只负责布局装配与低频状态联动。页面私有逻辑放在本页的 `composables/use-*.ts`，跨组件复用的组合函数放在 `src/composables/modules/` 并通过 `@/composables` 导出，渲染逻辑放在纯 TS `engine/`。
 - `v-for` 必须使用稳定原始值 `key`，禁止与 `v-if` 写在同一元素上。
 - 大列表数据使用 `shallowRef`，不滥用 `{ deep: true }` 监听大对象。
-- **PrismReel 红线**：画布 60fps 渲染循环由纯 TS `RenderController` 在组件外部驱动，绝不在模板或 `ref` 中直接绑定每帧更新的频谱数组或 `currentTime`。
+- **FoleyStage 红线**：画布 60fps 渲染循环由纯 TS `RenderController` 在组件外部驱动，绝不在模板或 `ref` 中直接绑定每帧更新的频谱数组或 `currentTime`。

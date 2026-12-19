@@ -98,6 +98,11 @@
     border-color: var(--color-primary-border);
   }
 
+  &--disabled {
+    opacity: 0.58;
+    cursor: not-allowed;
+  }
+
   &__select {
     position: absolute;
     inset: 0;
@@ -189,6 +194,16 @@
     &--clone {
       background-color: var(--color-primary-soft);
       color: var(--color-primary);
+    }
+
+    &--trial {
+      background-color: var(--color-warning-soft);
+      color: var(--color-warning);
+    }
+
+    &--expired {
+      background-color: var(--color-danger-soft);
+      color: var(--color-danger);
     }
   }
 

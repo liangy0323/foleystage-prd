@@ -116,7 +116,9 @@ const isVisible = defineModel<boolean>({ required: true });
  * 父组件传入的展示与交互参数
  */
 interface Props {
-  /** 当前画本的阻断项和可确认提示。 */
+  /**
+   * 当前画本的阻断项和可确认提示
+   */
   issues: ReturnType<typeof checkEpisode>;
   /**
    * 所属剧目名称
@@ -150,7 +152,9 @@ interface Props {
 
 const props = defineProps<Props>();
 interface Emits {
-  /** 定位到首条相关台词。 */
+  /**
+   * 定位到首条相关台词
+   */
   locate: [issue: Props['issues'][number]];
 }
 const emits = defineEmits<Emits>();

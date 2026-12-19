@@ -384,7 +384,9 @@ const props = defineProps<Props>();
  * 对外通知的事件及参数顺序
  */
 interface Emits {
-  /** 将人声监听电平同步至本机朗读。 */
+  /**
+   * 将人声监听电平同步至本机朗读
+   */
   voiceLevel: [level: number];
   /**
    * 切换播放状态

@@ -25,7 +25,7 @@
               :class="{ 'settings-dialog__tab--active': activeTab === tab.id }"
               @click="activeTab = tab.id"
             >
-              <component :is="tab.icon" :size="16" :stroke-width="1.8" />
+              <base-icon :icon="tab.icon" :size="16" :stroke-width="1.8" aria-hidden="true" />
               <span>{{ tab.label }}</span>
             </button>
           </div>
@@ -40,7 +40,7 @@
           <header class="settings-dialog__head">
             <h3>{{ currentTabLabel }}</h3>
             <button type="button" class="settings-dialog__close" aria-label="关闭设置" @click="emits('close')">
-              <x :size="16" />
+              <base-icon icon="X" :size="16" aria-hidden="true" />
             </button>
           </header>
 
@@ -75,7 +75,7 @@
                 </div>
                 <span class="accent-chip">
                   <span class="accent-chip__dot" />
-                  <code>#2DD4BF</code>
+                  <span class="accent-chip__value u-tabular">#2DD4BF</span>
                 </span>
               </div>
               <div class="skeleton-block">
@@ -91,8 +91,8 @@
 </template>
 
 <script setup lang="ts">
-import { FolderOutput, Info, KeyRound, X } from '@lucide/vue';
 import { useEscapeStack, useScrollLock } from '@/composables';
+import type { LucideIconName } from '@/types';
 import { handleOptionNavigation } from '@/utils';
 
 /**
@@ -107,10 +107,10 @@ interface Emits {
 
 const emits = defineEmits<Emits>();
 
-const tabs = [
-  { id: 'models' as const, label: '模型与密钥', icon: KeyRound },
-  { id: 'export' as const, label: '导出与存储', icon: FolderOutput },
-  { id: 'about' as const, label: '关于幕声', icon: Info },
+const tabs: ReadonlyArray<{ id: 'models' | 'export' | 'about'; label: string; icon: LucideIconName }> = [
+  { id: 'models', label: '模型与密钥', icon: 'KeyRound' },
+  { id: 'export', label: '导出与存储', icon: 'FolderOutput' },
+  { id: 'about', label: '关于幕声', icon: 'Info' },
 ];
 
 const activeTab = ref<'models' | 'export' | 'about'>('models');

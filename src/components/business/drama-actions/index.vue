@@ -52,15 +52,21 @@ interface Props {
    * 本次操作所属的剧目
    */
   drama: DramaProject;
-  /** 详情页提供独立的编辑入口。 */
+  /**
+   * 详情页提供独立的编辑入口
+   */
   detail?: boolean;
 }
 
 const props = defineProps<Props>();
 
-/** 剧目移除后由调用页处理导航。 */
+/**
+ * 剧目移除后由调用页处理导航
+ */
 interface Emits {
-  /** 已确认并移除当前剧目。 */
+  /**
+   * 已确认并移除当前剧目
+   */
   removed: [];
 }
 const emits = defineEmits<Emits>();

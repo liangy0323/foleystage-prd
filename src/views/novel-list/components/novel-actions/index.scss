@@ -1,0 +1,24 @@
+@use '../../../../assets/styles/modules/drama' as drama;
+
+.novel-actions {
+  position: relative;
+
+  &__more {
+    transform: rotate(90deg);
+  }
+
+  &__menu {
+    @include drama.menu;
+
+    width: 176px;
+
+    button {
+      text-align: left;
+      white-space: nowrap;
+    }
+  }
+
+  &__delete {
+    color: var(--color-danger);
+  }
+}

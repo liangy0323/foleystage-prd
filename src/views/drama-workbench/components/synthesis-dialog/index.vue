@@ -84,21 +84,33 @@ const visible = defineModel<boolean>({ required: true });
 const active = defineModel<boolean>('active', { required: true });
 
 interface Props {
-  /** 本次选中或全剧集的台词。 */
+  /**
+   * 本次选中或全剧集的台词
+   */
   lines: readonly ScriptLine[];
-  /** 剧目角色和绑定音色。 */
+  /**
+   * 剧目角色和绑定音色
+   */
   characters: readonly DramaCharacter[];
-  /** 本集成功合成的累计字符数。 */
+  /**
+   * 本集成功合成的累计字符数
+   */
   billed: number;
-  /** 单句重抽。 */
+  /**
+   * 单句重抽
+   */
   single: boolean;
-  /** 仅处理选中的台词。 */
+  /**
+   * 仅处理选中的台词
+   */
   selected: boolean;
 }
 const props = defineProps<Props>();
 
 interface Emits {
-  /** 逐句回写结果，取消后保留已完成的配音。 */
+  /**
+   * 逐句回写结果，取消后保留已完成的配音
+   */
   process: [id: string, failed: boolean];
 }
 const emits = defineEmits<Emits>();

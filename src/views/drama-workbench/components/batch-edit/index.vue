@@ -48,14 +48,20 @@ import type { DramaCharacter, LinePatch, SelectValue } from '@/types';
 
 const visible = defineModel<boolean>({ required: true });
 interface Props {
-  /** 本集可用角色。 */
+  /**
+   * 本集可用角色
+   */
   characters: readonly DramaCharacter[];
-  /** 当前选择的台词数量。 */
+  /**
+   * 当前选择的台词数量
+   */
   count: number;
 }
 const props = defineProps<Props>();
 interface Emits {
-  /** 一次性提交被启用的字段。 */
+  /**
+   * 一次性提交被启用的字段
+   */
   apply: [patch: LinePatch];
 }
 const emits = defineEmits<Emits>();

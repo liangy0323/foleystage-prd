@@ -1,5 +1,6 @@
 import { ROLE_COLORS } from '@/constants';
 import { toast, useAudioPlayer, useCoverImage } from '@/composables';
+import { renderDramaSafeWorldBible } from '@/engine/novel-quality';
 import { useAppStore } from '@/stores';
 import { COVER_PRESETS, getMarkdownSummary, projectAvatar } from '@/utils';
 import type {
@@ -17,6 +18,7 @@ import type {
  */
 export const useDramaCreate = () => {
   const router = useRouter();
+  const route = useRoute();
   const appStore = useAppStore();
   const { novels } = storeToRefs(appStore);
   const { getNovelById, buildDramaPaths, getVoiceActorById, createDramaWithCast } = appStore;
@@ -81,7 +83,7 @@ export const useDramaCreate = () => {
     novels.value.map((novel) => ({
       value: novel.id,
       label: novel.title,
-      description: `${novel.mode === 'remix' ? '同人改编' : '原创'} · ${novel.chapters.length} 章 · ${novel.characters.length} 人物卡`,
+      description: `${novel.mode === 'original' ? '原创 · ' : ''}${novel.chapters.length} 章 · ${novel.characters.length} 人物卡`,
     }))
   );
 
@@ -229,6 +231,13 @@ export const useDramaCreate = () => {
     autoFilledTitleFromNovel = '';
   };
 
+  // 支持从小说列表或写作台「转为有声剧」携带 novelId 自动预选关联小说。
+  const preselectedNovelId = typeof route.query.novelId === 'string' ? route.query.novelId : '';
+  if (preselectedNovelId && getNovelById(preselectedNovelId)) {
+    linkedNovelId.value = preselectedNovelId;
+    handleNovelChange(preselectedNovelId);
+  }
+
   const handleClearCover = (): void => {
     cancelCover();
     // 只回收当前草稿自己创建的临时地址，关联小说仍持有它的封面。
@@ -256,12 +265,8 @@ export const useDramaCreate = () => {
     const signature = `${mode}:${title.value.trim()}:${author.value.trim()}:${String(linkedNovelId.value ?? '')}`;
     if (castSeedSignature !== signature || characters.value.length === 0) {
       if (mode === 'novel' && selectedNovel.value) {
-        bibleSourceTag.value = '继承本地小说';
-        worldBible.value = [
-          `# 《${title.value.trim()}》作品档案`,
-          '',
-          selectedNovel.value.worldBible || '继承自本地小说设定。',
-        ].join('\n');
+        bibleSourceTag.value = '继承本地小说（防剧透）';
+        worldBible.value = renderDramaSafeWorldBible(selectedNovel.value);
         characters.value = buildNovelCast();
       } else if (mode === 'research') {
         const researched = buildResearchResult();

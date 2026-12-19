@@ -11,7 +11,9 @@ export type LinePatch = Partial<
 >;
 
 export interface ScriptLineTake {
-  /** 合成时绑定的台词和声线，用于识别过期版本。 */
+  /**
+   * 合成时绑定的台词和声线，用于识别过期版本
+   */
   signature?: string;
   /**
    * 同一句台词内的版本号
@@ -70,9 +72,13 @@ export type ScriptLineAudioState = 'ready' | 'stale' | 'pending' | 'failed';
  * 画本与时间轴共享的单句台词及演绎参数
  */
 export interface ScriptLine {
-  /** 仅对当前有效的音频版本生效。 */
+  /**
+   * 仅对当前有效的音频版本生效
+   */
   review?: ReviewStatus;
-  /** 随台词保留的审听备注。 */
+  /**
+   * 随台词保留的审听备注
+   */
   note?: string;
   /**
    * 用于查找与关联的稳定标识
@@ -98,7 +104,9 @@ export interface ScriptLine {
    * 当前播放速度倍率（0.75 ~ 1.35）
    */
   speed: number;
-  /** 单句监听增益，缺省为原音量。 */
+  /**
+   * 单句监听增益，缺省为原音量
+   */
   volume?: number;
   /**
    * 基础语速下的估算或实测时长（秒）
@@ -349,7 +357,9 @@ export interface EpisodeVersionSnapshot {
  * 单集工作区缓存，切换章节时按单集标识隔离
  */
 export interface EpisodeWorkbenchState {
-  /** 本集模拟合成成功的累计字符数，撤销不返还消耗。 */
+  /**
+   * 本集模拟合成成功的累计字符数，撤销不返还消耗
+   */
   billedChars?: number;
   /**
    * 正文是否已拆解为画本
@@ -480,3 +490,8 @@ export type ExportFormat = 'wav' | 'mp3' | 'flac' | 'stems';
  * 响度目标，-16 适合播客，-14 适合视频，raw 保持原电平
  */
 export type LoudnessTarget = '-16' | '-14' | 'raw';
+
+/**
+ * 时间轴波形与混音监听轨道类型：人声、音效、配乐
+ */
+export type WaveKind = 'voice' | 'sfx' | 'bgm';

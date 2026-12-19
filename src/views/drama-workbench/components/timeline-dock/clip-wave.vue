@@ -17,17 +17,28 @@
 </template>
 
 <script setup lang="ts">
-import { createWavePath, type WaveKind } from '@/engine/timeline-wave';
+import { createWavePath } from '@/engine/timeline-wave';
+import type { WaveKind } from '@/types';
 
-/** 片段内的静态波形，与播放指针分开更新。 */
+/**
+ * 片段内的静态波形，与播放指针分开更新
+ */
 interface Props {
-  /** 轨道类型。 */
+  /**
+   * 轨道类型
+   */
   kind: WaveKind;
-  /** 台词正文或素材标识。 */
+  /**
+   * 台词正文或素材标识
+   */
   seed: string;
-  /** 渲染宽度。 */
+  /**
+   * 渲染宽度
+   */
   width: number;
-  /** 片段的原始时长。 */
+  /**
+   * 片段的原始时长
+   */
   duration: number;
 }
 const props = defineProps<Props>();

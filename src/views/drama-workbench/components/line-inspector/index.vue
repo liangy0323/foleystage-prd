@@ -292,7 +292,9 @@ const autoNext = defineModel<boolean>('autoNext', { required: true });
  * 父组件传入的展示与交互参数
  */
 interface Props {
-  /** 当前浏览器能否使用本机中文朗读。 */
+  /**
+   * 当前浏览器能否使用本机中文朗读
+   */
   hasLocalVoice: boolean;
   /**
    * 当前选中的台词
@@ -318,7 +320,9 @@ interface Emits {
    * 更新台词参数
    */
   updateLine: [lineId: string, patch: LinePatch];
-  /** 记录或取消本次审听结论。 */
+  /**
+   * 记录或取消本次审听结论
+   */
   review: [status: ReviewStatus];
   /**
    * 试听所选台词

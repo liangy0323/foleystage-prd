@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import defaultCover from '@/assets/images/home/cover-drama.svg';
+import { randomBuiltinAvatar } from '@/utils';
 
 /**
  * 父组件传入的展示与交互参数
@@ -21,7 +21,7 @@ interface Props {
    */
   alt?: string;
   /**
-   * 原图缺失或加载失败时显示的封面
+   * 原图缺失或加载失败时显示的封面，缺省时从内置水彩头像中随机选取
    */
   fallback?: string;
   /**
@@ -29,11 +29,12 @@ interface Props {
    */
   aspectRatio?: string | number;
 }
-const props = withDefaults(defineProps<Props>(), { alt: '', fallback: defaultCover, aspectRatio: '1 / 1' });
+const props = withDefaults(defineProps<Props>(), { alt: '', aspectRatio: '1 / 1' });
 
+const defaultFallback = randomBuiltinAvatar();
 const hasFailed = ref(false);
 const aspectRatio = computed(() => String(props.aspectRatio).replace(':', '/'));
-const imageSrc = computed(() => (props.src && !hasFailed.value ? props.src : props.fallback));
+const imageSrc = computed(() => (props.src && !hasFailed.value ? props.src : props.fallback || defaultFallback));
 watch(
   () => props.src,
   () => {

@@ -76,11 +76,17 @@ import { useAppStore } from '@/stores';
 import { projectAvatar } from '@/utils';
 import type { DramaProject } from '@/types';
 
-/** 当前作品的概览。 */
+/**
+ * 当前作品的概览
+ */
 interface Props {
-  /** 详情页选中的有声剧。 */
+  /**
+   * 详情页选中的有声剧
+   */
   drama: DramaProject;
-  /** 已制作剧集的合计时长。 */
+  /**
+   * 已制作剧集的合计时长
+   */
   duration: string;
 }
 const props = defineProps<Props>();

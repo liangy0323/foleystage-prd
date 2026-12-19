@@ -1,11 +1,11 @@
 # 目录组织范式
 
-本项目是 `PrismReel` 开源桌面端 Monorepo，采用 `pnpm workspace` + 自定义 `scripts/*.mjs` 编排，承袭 `electrolyte`（Electron 多进程拆分）与 `ly-rsbuild-spa`（Rsbuild + Vue 3）工程结构。
+本项目是 `FoleyStage` 开源桌面端 Monorepo，采用 `pnpm workspace` + 自定义 `scripts/*.mjs` 编排，承袭 `electrolyte`（Electron 多进程拆分）与 `ly-rsbuild-spa`（Rsbuild + Vue 3）工程结构。
 
 ## 顶层结构
 
 ```text
-prismreel/
+foleystage/
 ├── apps/
 │   ├── main/                 # Electron 主进程（含 src/agent/ UtilityProcess 导演模块 + electron-builder）
 │   └── renderer/             # 渲染进程工作台（Rsbuild 2 + Vue 3 + TS + 纯 TS 渲染内核 src/engine/）
@@ -84,7 +84,7 @@ apps/main/src/
 └── utils/                    # 环境判断与路径工具（index.ts + modules/*.ts）
 ```
 
-主进程和渲染端共用的类型通过 `@prismreel/shared` 访问，维护位置为 `packages/shared/src/types/`。
+主进程和渲染端共用的类型通过 `@foleystage/shared` 访问，维护位置为 `packages/shared/src/types/`。
 
 ---
 

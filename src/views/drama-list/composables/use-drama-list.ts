@@ -1,7 +1,8 @@
 import type { EntryCardId, EntryCardItem, RecentWorkCard } from '@/types';
 import dramaArt from '@/assets/images/home/studio-drama.svg';
 import originalArt from '@/assets/images/home/studio-original.svg';
-import remixArt from '@/assets/images/home/studio-remix.svg';
+import voiceCloneArt from '@/assets/images/home/studio-voice-clone.svg';
+import { formatChapterHeading } from '@/engine/novel-quality';
 import { useAppStore } from '@/stores';
 import { studioAvatars } from '@/utils';
 
@@ -48,7 +49,9 @@ export const useDramaList = () => {
 
     if (novel) {
       const latestChapter =
-        novel.chapters.find((chapter) => chapter.id === lastEditedUnit.value[novel.id]) ?? novel.chapters.at(-1);
+        novel.chapters.find((chapter) => chapter.id === lastEditedUnit.value[novel.id]) ??
+        [...novel.chapters].reverse().find((chapter) => chapter.content.trim().length > 0) ??
+        novel.chapters[0];
       const editorRoute = {
         name: 'novel-editor',
         params: { novelId: novel.id },
@@ -61,7 +64,7 @@ export const useDramaList = () => {
         title: novel.title,
         coverUrl: novel.coverUrl,
         updatedAt: novel.updatedAt,
-        latestUnit: latestChapter ? latestChapter.title : '暂未新建章节',
+        latestUnit: latestChapter ? formatChapterHeading(latestChapter.index, latestChapter.title) : '暂未新建章节',
         route: editorRoute,
         quickRoute: editorRoute,
         quickLabel: '继续写作',
@@ -102,11 +105,11 @@ export const useDramaList = () => {
       cta: '开始创作',
     },
     {
-      id: 'novel-remix',
-      art: remixArt,
-      title: 'AI 小说同人改编',
-      desc: '沿用原作，改写人物命运',
-      cta: '开始改编',
+      id: 'voice-clone',
+      art: voiceCloneArt,
+      title: '音色克隆',
+      desc: '录一段声音，复刻专属音色',
+      cta: '开始克隆',
     },
   ];
 
@@ -115,10 +118,11 @@ export const useDramaList = () => {
       void router.push({ name: 'drama-create' });
       return;
     }
-    void router.push({
-      name: 'novels',
-      query: { create: cardId === 'novel-original' ? 'original' : 'remix' },
-    });
+    if (cardId === 'voice-clone') {
+      void router.push({ name: 'voice-clone-create' });
+      return;
+    }
+    void router.push({ name: 'novel-create' });
   };
 
   return { dramas, novels, isPreviewEmpty, hasProjects, recent, totals, entryCards, handleCardAction };

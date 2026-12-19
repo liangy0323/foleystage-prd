@@ -15,9 +15,9 @@ export interface DailyActivity {
 }
 
 /**
- * 创作入口，drama 新建剧目，novel-original 原创，novel-remix 同人改编
+ * 创作入口，drama 新建剧目，novel-original 原创，voice-clone 音色克隆
  */
-export type EntryCardId = 'drama' | 'novel-original' | 'novel-remix';
+export type EntryCardId = 'drama' | 'novel-original' | 'voice-clone';
 
 /**
  * 创作平台入口的文案与插画

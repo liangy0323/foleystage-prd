@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 204" width="300" height="204" fill="none" font-family="PingFang SC, Microsoft YaHei UI, Microsoft YaHei, sans-serif" font-weight="bold" font-size="18">
+  <title>音色克隆 · 从一段原声复刻专属音色</title>
+  <defs>
+    <clipPath id="panel">
+      <rect x="20" y="12" width="260" height="180" rx="14"/>
+    </clipPath>
+    <filter id="shadow" x="-30%" y="-45%" width="160%" height="210%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#080915" flood-opacity=".26"/>
+    </filter>
+    <path id="wave" d="M16 0H57C73 0 74-15 83-15S95 15 105 15 118-30 133-30 149 30 164 30 179-15 192-15 204 10 215 10 225 0 238 0H284"/>
+    <path id="spark" d="M0-11Q1-1 11 0Q1 1 0 11Q-1 1-11 0Q-1-1 0-11Z"/>
+  </defs>
+  <g clip-path="url(#panel)">
+    <path fill="#352D47" d="M20 12h260v180H20z"/>
+    <g stroke-linejoin="round">
+      <use href="#wave" y="63" stroke="#C0A7FF" stroke-width="3"/>
+      <use href="#wave" y="141" stroke="#E9E1FF" stroke-width="3"/>
+      <use href="#wave" y="120" stroke="#A68AF6" stroke-width="18"/>
+      <use href="#wave" y="84" stroke="#F6F2FF" stroke-width="18"/>
+    </g>
+    <use href="#spark" x="222" y="43" fill="#D4BCFF"/>
+    <use href="#spark" transform="translate(236 30) scale(.5)" fill="white"/>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="1" y="26" width="109" height="50" rx="25" fill="#22212C"/>
+    <circle cx="26" cy="51" r="19" fill="#FFC59E" stroke="white" stroke-opacity=".65"/>
+    <rect x="21" y="38" width="10" height="17" rx="5" fill="#844D89"/>
+    <path d="M17 49a9 9 0 0 0 18 0M26 58v5M21 63h10" stroke="#844D89" stroke-width="3" stroke-linecap="round"/>
+    <text x="55" y="57" fill="white">原声</text>
+    <rect x="155" y="128" width="144" height="50" rx="25" fill="#22212C"/>
+    <circle cx="180" cy="153" r="19" fill="#7B70D5" stroke="white" stroke-opacity=".65"/>
+    <path d="M170 151v4M175 146v14M180 142v22M185 147v12M190 151v4" stroke="white" stroke-width="3" stroke-linecap="round"/>
+    <text x="209" y="159" fill="white">克隆音色</text>
+  </g>
+</svg>
