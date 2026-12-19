@@ -1,7 +1,7 @@
 import { ROLE_COLORS } from '@/constants';
 import { toast, useAudioPlayer, useCoverImage } from '@/composables';
 import { renderDramaSafeWorldBible } from '@/engine/novel-quality';
-import { useAppStore } from '@/stores';
+import { useAppStore, useSettingsStore } from '@/stores';
 import { COVER_PRESETS, getMarkdownSummary, projectAvatar } from '@/utils';
 import type {
   CharacterAgeGroup,
@@ -20,6 +20,7 @@ export const useDramaCreate = () => {
   const router = useRouter();
   const route = useRoute();
   const appStore = useAppStore();
+  const settingsStore = useSettingsStore();
   const { novels } = storeToRefs(appStore);
   const { getNovelById, buildDramaPaths, getVoiceActorById, createDramaWithCast } = appStore;
   const { currentTrack, playTrack, isTrackPlaying } = useAudioPlayer();
@@ -47,7 +48,7 @@ export const useDramaCreate = () => {
   const title = ref('');
   const author = ref('');
   const linkedNovelId = ref<SelectValue>(null);
-  const isWebResearchEnabled = ref(true);
+  const isWebResearchEnabled = ref(settingsStore.enableWebResearch);
   const chosenCover = ref('');
   const { loadCover, cancelCover, isCoverLoading } = useCoverImage();
   const hasTitleError = ref(false);

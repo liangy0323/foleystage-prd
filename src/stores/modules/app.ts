@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_ROOT } from '@/constants';
 import { useDramaDrafts } from './drama-drafts';
 import { useNovelDrafts } from './novel-drafts';
 import { formatChapterHeading, renderNovelBookMarkdown, stripChapterIndexPrefix } from '@/engine/novel-quality';
@@ -22,7 +23,6 @@ import type {
 import { VOICE_CLONE_TRIAL_TTL_MS, generateMiniMaxVoiceId, getAudioExtension, localDateKey } from '@/utils';
 
 const TTS_PROVIDER = 'MiniMax';
-const DEFAULT_WORKSPACE_ROOT = 'D:\\FoleyStage';
 
 const sanitizeDirSegment = (raw: string): string => {
   const cleaned = raw
@@ -628,6 +628,7 @@ const estimateLines = (text: string): number => {
 export const useAppStore = defineStore('app', () => {
   const isSidebarCollapsed = ref(false);
   const isSettingsOpen = ref(false);
+  const settingsTab = ref<'models' | 'export' | 'about'>('models');
   const workspaceRoot = ref(DEFAULT_WORKSPACE_ROOT);
   const voiceActors = ref<VoiceActorOption[]>(createInitialVoiceActors());
   const { novels, createdNovels, novelSaveStatus, novelSaveError, retrySaveNovels } = useNovelDrafts(initialNovels);
@@ -846,12 +847,20 @@ export const useAppStore = defineStore('app', () => {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   };
 
-  const openSettings = (): void => {
+  const openSettings = (tab?: 'models' | 'export' | 'about'): void => {
+    if (tab) {
+      settingsTab.value = tab;
+    }
     isSettingsOpen.value = true;
   };
 
   const closeSettings = (): void => {
     isSettingsOpen.value = false;
+  };
+
+  const setWorkspaceRoot = (nextRoot: string): void => {
+    const cleaned = nextRoot.trim().replace(/[\\/]+$/, '');
+    workspaceRoot.value = cleaned || DEFAULT_WORKSPACE_ROOT;
   };
 
   const getNovelById = (id: string): NovelProject | undefined => novels.value.find((item) => item.id === id);
@@ -1589,6 +1598,7 @@ export const useAppStore = defineStore('app', () => {
   return {
     isSidebarCollapsed,
     isSettingsOpen,
+    settingsTab,
     workspaceRoot,
     voiceActors,
     novels,
@@ -1606,6 +1616,7 @@ export const useAppStore = defineStore('app', () => {
     toggleSidebar,
     openSettings,
     closeSettings,
+    setWorkspaceRoot,
     buildDramaPaths,
     buildNovelPaths,
     buildVoicePaths,

@@ -405,6 +405,17 @@
   }
 }
 
+.home-env-btn {
+  position: relative;
+
+  &__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-circle);
+    background-color: var(--color-warning);
+  }
+}
+
 @media (max-height: 800px) {
   .home-stage {
     gap: 18px;

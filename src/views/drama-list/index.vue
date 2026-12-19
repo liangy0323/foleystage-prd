@@ -6,6 +6,11 @@
         :meta="`本地共 ${isPreviewEmpty ? 0 : dramas.length + novels.length} 部作品`"
       >
         <template #actions>
+          <base-button variant="ghost" size="xs" class="home-env-btn" @click="handleOpenStartupCheck">
+            <base-icon icon="ShieldCheck" :size="13" aria-hidden="true" />
+            <span>环境检测</span>
+            <span v-if="missingCheckCount > 0" class="home-env-btn__dot" aria-hidden="true" />
+          </base-button>
           <base-button v-if="hasProjects" variant="ghost" size="xs" @click="isPreviewEmpty = !isPreviewEmpty">
             {{ isPreviewEmpty ? '恢复示例项目' : '预览空态' }}
           </base-button>
@@ -99,9 +104,13 @@
 <script setup lang="ts">
 import CreationHeatmap from './components/creation-heatmap/index.vue';
 import { useDramaList } from './composables/use-drama-list';
+import { useSettingsStore } from '@/stores';
 import { projectAvatar } from '@/utils';
 
 const { dramas, novels, isPreviewEmpty, hasProjects, recent, totals, entryCards, handleCardAction } = useDramaList();
+const settingsStore = useSettingsStore();
+const { missingCheckCount } = storeToRefs(settingsStore);
+const { openStartupCheck: handleOpenStartupCheck } = settingsStore;
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

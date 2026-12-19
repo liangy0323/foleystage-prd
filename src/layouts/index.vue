@@ -14,14 +14,16 @@
       </main>
     </div>
     <settings-dialog v-if="isSettingsOpen" @close="handleCloseSettings" />
+    <startup-check-dialog />
   </div>
 </template>
 
 <script setup lang="ts">
 import SettingsDialog from '@/components/business/settings-dialog/index.vue';
+import StartupCheckDialog from '@/components/business/startup-check-dialog/index.vue';
 import AppSidebar from './components/app-sidebar/index.vue';
 import AppTitlebar from './components/app-titlebar/index.vue';
-import { useAppStore } from '@/stores';
+import { useAppStore, useSettingsStore } from '@/stores';
 
 const appStore = useAppStore();
 const { isSidebarCollapsed, recentEpisodes, isSettingsOpen } = storeToRefs(appStore);
@@ -30,6 +32,16 @@ const {
   openSettings: handleOpenSettings,
   closeSettings: handleCloseSettings,
 } = appStore;
+
+const settingsStore = useSettingsStore();
+const { shouldPromptOnStartup } = storeToRefs(settingsStore);
+const { openStartupCheck } = settingsStore;
+
+onMounted(() => {
+  if (shouldPromptOnStartup.value) {
+    openStartupCheck();
+  }
+});
 </script>
 
 <style lang="scss" scoped>
@@ -51,6 +63,9 @@ const {
     position: relative;
     isolation: isolate;
     background-color: var(--bg-workspace);
+    border-top: 1px solid var(--border-subtle);
+    border-left: 1px solid var(--border-subtle);
+    border-top-left-radius: var(--radius-md);
     flex: 1;
     min-width: 0;
     overflow: hidden;

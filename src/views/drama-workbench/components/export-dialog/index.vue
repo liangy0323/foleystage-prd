@@ -72,6 +72,9 @@
         <span class="export-dialog__path-label">本地导出目录</span>
         <span class="export-dialog__path-value">{{ outputFilePath }}</span>
       </div>
+      <p v-if="exportConfig.exportLrcSubtitle" class="export-dialog__lrc-hint">
+        将同步生成同名 .lrc 时间轴字幕（适配 PrismReel 竖屏可视化视频）
+      </p>
 
       <div v-if="isExporting" class="export-dialog__progress">
         <div class="export-dialog__progress-head">
@@ -107,6 +110,7 @@
 <script setup lang="ts">
 import type { checkEpisode } from '@/engine/episode-production';
 import { toast } from '@/composables';
+import { useSettingsStore } from '@/stores';
 import { handleOptionNavigation } from '@/utils';
 import type { ExportFormat, LoudnessTarget, SegmentedOption } from '@/types';
 
@@ -169,8 +173,10 @@ watch([isVisible, () => props.issues], () => {
   acknowledged.value = false;
 });
 
-const format = ref<ExportFormat>('wav');
-const loudness = ref<LoudnessTarget>('-16');
+const settingsStore = useSettingsStore();
+const { exportConfig } = storeToRefs(settingsStore);
+const format = ref<ExportFormat>(exportConfig.value.defaultFormat);
+const loudness = ref<LoudnessTarget>(exportConfig.value.defaultLoudness);
 const isExporting = ref(false);
 const progress = ref(0);
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -240,11 +246,14 @@ const handleStartExport = (): void => {
 };
 
 watch(isVisible, (open) => {
-  if (!open) {
-    clearTimer();
-    isExporting.value = false;
-    progress.value = 0;
+  if (open) {
+    format.value = exportConfig.value.defaultFormat;
+    loudness.value = exportConfig.value.defaultLoudness;
+    return;
   }
+  clearTimer();
+  isExporting.value = false;
+  progress.value = 0;
 });
 
 onBeforeUnmount(clearTimer);
