@@ -1,10 +1,29 @@
 <template>
-  <base-dialog v-model="isOpen" :title="dialogTitle" :width="780" align-center :body-padding="false">
+  <base-dialog v-model="isOpen" :title="dialogTitle" :width="800" align-center :body-padding="false">
     <div class="voice-picker">
+      <!-- 严格复用音色设计工坊同一套三 Tab：我的音色 / 内置声音 / 音色克隆 -->
+      <header class="voice-picker__tabs" role="tablist" aria-label="音色来源分类">
+        <button
+          v-for="tab in sourceTabs"
+          :key="tab.value"
+          type="button"
+          role="tab"
+          class="voice-picker__tab"
+          :aria-selected="activeTab === tab.value"
+          @click="activeTab = tab.value"
+        >
+          <span>{{ tab.label }}</span>
+          <span class="voice-picker__tab-count u-tabular">{{ tab.count }}</span>
+        </button>
+      </header>
+
       <div class="voice-picker__toolbar">
         <div class="voice-picker__filters">
-          <base-segmented v-model="sourceFilter" :options="sourceOptions" size="sm" aria-label="音色来源筛选" />
           <base-segmented v-model="genderFilter" :options="genderOptions" size="sm" aria-label="声线性别筛选" />
+          <label v-if="activeTab === 'preset'" class="voice-picker__preset-toggle">
+            <base-switch v-model="onlyChineseNatural" aria-label="仅显示中文自然演播声线" />
+            <span>仅中文自然演播</span>
+          </label>
         </div>
 
         <base-input
@@ -14,7 +33,7 @@
           clearable
           class="voice-picker__search"
           aria-label="搜索配音演员"
-          placeholder="搜索音色或风格"
+          placeholder="搜索音色、风格或关联角色"
         >
           <template #prefix>
             <base-icon icon="Search" :size="14" aria-hidden="true" />
@@ -24,8 +43,8 @@
 
       <base-scrollbar class="voice-picker__scroll" :max-height="420">
         <div v-if="filteredVoices.length === 0" class="voice-picker__empty">
-          <base-empty size="sm" title="没有找到匹配的配音演员">
-            <base-button variant="secondary" size="sm" @click="handleResetFilters">查看全部配音</base-button>
+          <base-empty size="sm" :title="`当前「${currentTabLabel}」下没有匹配的音色`">
+            <base-button variant="secondary" size="sm" @click="handleResetFilters">重置筛选条件</base-button>
           </base-empty>
         </div>
 
@@ -57,7 +76,7 @@
               :aria-label="isTrackPlaying(voice.id) ? `暂停试听 ${voice.label}` : `试听 ${voice.label}`"
               :title="
                 isVoiceExpired(voice)
-                  ? '该克隆音色已过期，请先重新复刻'
+                  ? '该音色已过期，请先在音色设计工坊重新生成或重刻'
                   : isTrackPlaying(voice.id)
                     ? '暂停试听'
                     : '点击试听'
@@ -80,17 +99,18 @@
               </div>
 
               <div class="voice-item__tags">
-                <span class="voice-item__tag" :class="{ 'voice-item__tag--clone': voice.source === 'clone' }">
-                  {{ voice.source === 'clone' ? '本地克隆' : '预置声库' }}
-                </span>
                 <span
-                  v-if="voice.cloneMeta?.activationStatus === 'draft_trial'"
-                  class="voice-item__tag voice-item__tag--trial"
+                  class="voice-item__tag"
+                  :class="{ 'voice-item__tag--clone': voice.source === 'design' || voice.source === 'clone' }"
                 >
-                  试听中
+                  {{ voice.source === 'design' ? '我的音色' : voice.source === 'clone' ? '音色克隆' : '内置声音' }}
                 </span>
+                <span v-if="voice.designMeta?.linkedCharacterName" class="voice-item__tag">
+                  {{ voice.designMeta.linkedCharacterName }}
+                </span>
+                <span v-if="isVoiceTrial(voice)" class="voice-item__tag voice-item__tag--trial">试听中</span>
                 <span v-else-if="isVoiceExpired(voice)" class="voice-item__tag voice-item__tag--expired">
-                  已过期 · 需重刻
+                  已过期 · 需重建
                 </span>
                 <span class="voice-item__tag">{{ formatGender(voice.gender) }} · {{ formatAge(voice.ageGroup) }}</span>
               </div>
@@ -105,7 +125,7 @@
     <template #footer="{ close }">
       <div class="voice-picker__foot">
         <span class="voice-picker__selected">
-          {{ selectedVoice ? `已选：${selectedVoice.label}` : '点击播放可右下角试听，选择配音演员后确认' }}
+          {{ selectedVoice ? `已选：${selectedVoice.label}` : '点击播放可在右下角即时试听，双击卡片或点确认完成绑定' }}
         </span>
 
         <div class="voice-picker__actions">
@@ -160,11 +180,7 @@ const { voiceActors } = storeToRefs(appStore);
 
 const { playTrack, isTrackPlaying } = useAudioPlayer();
 
-const sourceOptions = [
-  { value: 'all', label: '全部来源' },
-  { value: 'preset', label: '预置声库' },
-  { value: 'clone', label: '本地克隆' },
-] as const;
+type PickerTab = 'design' | 'preset' | 'clone';
 
 const genderOptions = [
   { value: 'all', label: '全部' },
@@ -172,30 +188,50 @@ const genderOptions = [
   { value: 'female', label: '女声' },
 ] as const;
 
-const sourceFilter = ref<(typeof sourceOptions)[number]['value']>('all');
+const activeTab = ref<PickerTab>('design');
 const genderFilter = ref<(typeof genderOptions)[number]['value']>('all');
+const onlyChineseNatural = ref(true);
 const keyword = ref('');
 const draftVoiceId = ref('');
+
+const sourceTabs = computed<ReadonlyArray<{ value: PickerTab; label: string; count: number }>>(() => [
+  { value: 'design', label: '我的音色', count: voiceActors.value.filter((v) => v.source === 'design').length },
+  { value: 'preset', label: '内置声音', count: voiceActors.value.filter((v) => v.source === 'preset').length },
+  { value: 'clone', label: '音色克隆', count: voiceActors.value.filter((v) => v.source === 'clone').length },
+]);
+
+const currentTabLabel = computed(
+  () => sourceTabs.value.find((tab) => tab.value === activeTab.value)?.label ?? '音色库'
+);
 
 const dialogTitle = computed(() =>
   props.characterName.trim() ? `为「${props.characterName.trim()}」选择配音演员` : '选择配音演员'
 );
 
+const isVoiceExpired = (voice: VoiceActorOption): boolean =>
+  voice.cloneMeta?.activationStatus === 'expired' || voice.designMeta?.activationStatus === 'expired';
+
+const isVoiceTrial = (voice: VoiceActorOption): boolean =>
+  voice.cloneMeta?.activationStatus === 'draft_trial' || voice.designMeta?.activationStatus === 'draft_trial';
+
 const filteredVoices = computed(() => {
   const query = keyword.value.trim().toLowerCase();
   return voiceActors.value.filter((voice) => {
-    if (sourceFilter.value !== 'all' && voice.source !== sourceFilter.value) return false;
+    if (voice.source !== activeTab.value) return false;
+    if (activeTab.value === 'preset' && onlyChineseNatural.value) {
+      if (voice.language === 'en' || voice.voiceCategory === 'broadcast') return false;
+    }
     if (genderFilter.value !== 'all' && voice.gender !== genderFilter.value) return false;
     if (!query) return true;
-    return (
-      voice.label.toLowerCase().includes(query) ||
-      voice.style.toLowerCase().includes(query) ||
-      voice.provider.toLowerCase().includes(query)
-    );
+    return [
+      voice.label,
+      voice.style,
+      voice.provider,
+      voice.designMeta?.linkedCharacterName ?? '',
+      voice.designMeta?.linkedNovelTitle ?? '',
+    ].some((text) => text.toLowerCase().includes(query));
   });
 });
-
-const isVoiceExpired = (voice: VoiceActorOption): boolean => voice.cloneMeta?.activationStatus === 'expired';
 
 const selectedVoice = computed(() =>
   voiceActors.value.find((item) => item.id === draftVoiceId.value && !isVoiceExpired(item))
@@ -220,16 +256,16 @@ const handlePreviewVoice = (voice: VoiceActorOption): void => {
     id: voice.id,
     title: voice.label,
     subtitle: `${voice.provider} · ${voice.style}`,
-    badge: voice.source === 'clone' ? '本地克隆' : '预置声库',
-    coverUrl: voice.cloneMeta?.coverUrl,
-    duration: voice.cloneMeta?.previewDurationSec ?? 12,
-    audioUrl: voice.cloneMeta?.previewAudioUrl,
+    badge: voice.source === 'design' ? '我的音色' : voice.source === 'clone' ? '音色克隆' : '内置声音',
+    coverUrl: voice.designMeta?.coverUrl ?? voice.cloneMeta?.coverUrl,
+    duration: voice.designMeta?.previewDurationSec ?? voice.cloneMeta?.previewDurationSec ?? 12,
+    audioUrl: voice.designMeta?.previewAudioUrl ?? voice.cloneMeta?.previewAudioUrl,
   });
 };
 
 const handleResetFilters = (): void => {
-  sourceFilter.value = 'all';
   genderFilter.value = 'all';
+  onlyChineseNatural.value = false;
   keyword.value = '';
 };
 
@@ -247,7 +283,11 @@ const handleConfirm = (): void => {
 watch(isOpen, (isNowOpen) => {
   if (!isNowOpen) return;
   draftVoiceId.value = props.selectedVoiceId || '';
-  handleResetFilters();
+  const bound = voiceActors.value.find((item) => item.id === draftVoiceId.value);
+  activeTab.value = bound?.source ?? 'design';
+  genderFilter.value = 'all';
+  onlyChineseNatural.value = true;
+  keyword.value = '';
 });
 </script>
 

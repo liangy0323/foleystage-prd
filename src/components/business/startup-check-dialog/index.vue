@@ -18,7 +18,7 @@
             {{
               isAllEnvironmentReady
                 ? '本地工作目录、音频处理引擎、编剧大模型与 MiniMax 语音底座均已联通，可直接投入创作。'
-                : '暂不配置大模型密钥也可纯手写原创小说与浏览示例；完成配置后即可解锁 AI 开书、拆本导戏与 MiniMax 配音克隆。'
+                : '暂不配置大模型密钥也可纯手写原创小说与浏览示例；完成配置后即可解锁 AI 构思写书、剧本拆解与 MiniMax 音色设计/配音。'
             }}
           </p>
         </div>
@@ -78,7 +78,7 @@
           >
             前往设置配置
           </base-button>
-          <base-button v-else size="sm" variant="primary" @click="handleDismiss"> 进入创作平台 </base-button>
+          <base-button v-else size="sm" variant="primary" @click="handleDismiss">进入工作台</base-button>
         </div>
       </div>
     </template>

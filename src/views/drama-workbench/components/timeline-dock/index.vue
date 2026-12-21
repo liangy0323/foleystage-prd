@@ -282,12 +282,21 @@
             :class="{ 'timeline-dock__lane--muted': isMuted('bgm') }"
             :style="{ '--wave-level': levels.bgm / 100 }"
           >
-            <div v-for="seg in bgmRenderSegments" :key="seg.id" class="timeline-dock__bgm-seg" :style="seg.style">
+            <button
+              v-for="seg in bgmRenderSegments"
+              :key="seg.id"
+              type="button"
+              class="timeline-dock__bgm-seg"
+              :style="seg.style"
+              :title="`${seg.name}（${seg.mood}）· 点击从本地素材库更换背景音乐`"
+              @pointerdown.stop
+              @click.stop="emits('pickBgm', seg.id)"
+            >
               <clip-wave kind="bgm" :seed="seg.id" :width="seg.widthPx" :duration="seg.duration" />
               <span class="timeline-dock__bgm-name"
                 ><base-icon icon="Music" :size="12" aria-hidden="true" />{{ seg.name }}</span
               >
-            </div>
+            </button>
 
             <svg
               v-if="props.showDuckingEnvelope"
@@ -416,6 +425,10 @@ interface Emits {
    * 切换环境声
    */
   toggleAmbient: [];
+  /**
+   * 从素材库更换指定背景音乐分段
+   */
+  pickBgm: [segmentId: string];
 }
 
 const emits = defineEmits<Emits>();
@@ -537,6 +550,7 @@ const bgmRenderSegments = computed(() =>
       {
         id: seg.id,
         name: seg.name,
+        mood: seg.mood,
         duration,
         widthPx,
         style: { left: start.startSec * pxPerSec.value + 'px', width: widthPx + 'px' },

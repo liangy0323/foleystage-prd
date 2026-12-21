@@ -45,9 +45,18 @@
             </svg>
           </li>
           <li class="create-stepper__item" :aria-current="step === 2 ? 'step' : undefined">
-            <span class="create-stepper__step">
-              <span class="create-stepper__number u-tabular">2</span>
-              角色与配音
+            <span class="create-stepper__step" :class="{ 'create-stepper__step--done': step === 1 && canSkipStepTwo }">
+              <span class="create-stepper__number u-tabular">
+                <base-icon
+                  v-if="step === 1 && canSkipStepTwo"
+                  icon="Check"
+                  :size="16"
+                  :stroke-width="2.5"
+                  aria-hidden="true"
+                />
+                <template v-else>2</template>
+              </span>
+              {{ step === 1 && canSkipStepTwo ? '角色与配音（已齐备）' : '角色与配音' }}
             </span>
           </li>
         </ol>
@@ -65,70 +74,129 @@
           <base-button variant="ghost" size="sm" @click="handleSkipResearch">跳过联网检索，直接手动配置</base-button>
         </section>
 
-        <!-- 第一步编辑资料与封面，同一份草稿贯穿两个步骤。 -->
+        <!-- 第一步编辑资料与封面，顶部第一行双 Tab 明确区分「原创小说」与「我有剧本」。 -->
         <div v-else-if="step === 1" class="create-card__body" aria-label="第一步：填写作品信息">
+          <div class="source-bar">
+            <base-segmented
+              :model-value="createSource"
+              size="sm"
+              :options="sourceTabOptions"
+              aria-label="创建来源"
+              @update:model-value="handleSourceChange"
+            />
+            <span class="source-bar__hint">
+              {{
+                createSource === 'novel'
+                  ? '单向引用本地原创小说；角色音色已齐备时可跳过第二步直接创建'
+                  : '自备合规剧本或文稿；创建后在剧目详情逐集粘贴文本并自动生成剧本'
+              }}
+            </span>
+          </div>
+
           <div class="create-card__columns">
             <section class="drama-info" aria-labelledby="info-heading">
-              <h2 id="info-heading" class="drama-info__heading">基础信息</h2>
-              <div class="drama-info__field">
-                <label for="create-drama-title" class="drama-info__label">
-                  作品名称 <span class="drama-info__required">*</span>
-                </label>
-                <base-input
-                  id="create-drama-title"
-                  v-model="title"
-                  clearable
-                  required
-                  :invalid="hasTitleError"
-                  :aria-describedby="hasTitleError ? 'title-error' : undefined"
-                  placeholder="输入剧名，例如《雨夜刀声》"
-                  @input="hasTitleError = false"
-                />
-                <p v-if="hasTitleError" id="title-error" class="drama-info__error" role="alert">请填写作品名称</p>
-              </div>
-              <div class="drama-info__field">
-                <label class="drama-info__label" for="create-drama-author"
-                  >作者 <span class="drama-info__optional">选填</span></label
-                >
-                <base-input id="create-drama-author" v-model="author" clearable placeholder="输入原作者姓名" />
-              </div>
-              <div class="drama-info__field">
-                <span class="drama-info__label">关联本地小说 <span class="drama-info__optional">选填</span></span>
-                <base-select
-                  v-model="linkedNovelId"
-                  :options="novelOptions"
-                  clearable
-                  aria-label="关联本地小说"
-                  placeholder="从小说创作中选择作品"
-                  empty-text="本地小说库暂无作品"
-                  @change="handleNovelChange"
-                />
-                <p v-if="!selectedNovel" class="drama-info__hint">关联后可直接导入章节，沿用小说的世界观和人物卡。</p>
-              </div>
+              <h2 id="info-heading" class="drama-info__heading">
+                {{ createSource === 'novel' ? '选择原创小说' : '基础信息' }}
+              </h2>
 
-              <div class="research-toggle">
-                <base-icon
-                  :icon="selectedNovel ? 'BookOpenText' : 'Globe'"
-                  :size="17"
-                  class="research-toggle__icon"
-                  aria-hidden="true"
-                />
-                <div class="research-toggle__copy">
-                  <strong>{{ selectedNovel ? '使用小说设定' : '联网检索作品资料' }}</strong>
-                  <p v-if="selectedNovel">
-                    将从《{{ selectedNovel.title }}》导入世界观与
-                    {{ selectedNovel.characters.length }} 张人物卡，无需联网检索。
-                  </p>
-                  <p v-else>
-                    {{
-                      isWebResearchEnabled
-                        ? '自动整理作品背景和主要角色，生成作品档案。'
-                        : '下一步手动填写作品档案，添加角色与配音。'
-                    }}
+              <template v-if="createSource === 'novel'">
+                <div class="drama-info__field">
+                  <span class="drama-info__label"> 本地原创小说 <span class="drama-info__required">*</span> </span>
+                  <base-select
+                    v-model="linkedNovelId"
+                    :options="novelOptions"
+                    clearable
+                    aria-label="选择本地原创小说"
+                    placeholder="从原创小说中选择一部作品"
+                    empty-text="本地原创小说库暂无作品，可先切到「我有剧本」或前往原创小说起笔"
+                    @change="handleNovelChange"
+                  />
+                  <p v-if="hasNovelError" class="drama-info__error" role="alert">请先选择一部本地原创小说</p>
+                  <p v-else-if="!selectedNovel" class="drama-info__hint">
+                    选中后将自动带出书名、默认封面、防剧透设定与角色音色绑定，且创建后进入空的有声剧详情页按章建集。
                   </p>
                 </div>
-                <base-switch v-if="!selectedNovel" v-model="isWebResearchEnabled" aria-label="联网检索作品资料" />
-              </div>
+
+                <div class="drama-info__field">
+                  <label for="create-drama-title" class="drama-info__label">
+                    有声剧名称 <span class="drama-info__required">*</span>
+                  </label>
+                  <base-input
+                    id="create-drama-title"
+                    v-model="title"
+                    clearable
+                    required
+                    :invalid="hasTitleError"
+                    :aria-describedby="hasTitleError ? 'title-error' : undefined"
+                    placeholder="选择小说后自动带入，可按需微调剧名"
+                    @input="hasTitleError = false"
+                  />
+                  <p v-if="hasTitleError" id="title-error" class="drama-info__error" role="alert">请填写有声剧名称</p>
+                </div>
+
+                <div class="research-toggle" :class="{ 'research-toggle--ready': canSkipStepTwo }">
+                  <base-icon
+                    :icon="canSkipStepTwo ? 'CheckCircle2' : 'BookOpenText'"
+                    :size="17"
+                    class="research-toggle__icon"
+                    aria-hidden="true"
+                  />
+                  <div class="research-toggle__copy">
+                    <strong v-if="selectedNovel && canSkipStepTwo">
+                      全部 {{ novelVoiceSummary.total }} 位角色已绑音色，可一键跳过第二步直建
+                    </strong>
+                    <strong v-else-if="selectedNovel">
+                      已继承 {{ novelVoiceSummary.bound }} / {{ novelVoiceSummary.total }} 位角色音色（还差
+                      {{ novelVoiceSummary.missing }} 位待补配）
+                    </strong>
+                    <strong v-else>单向继承原创小说设定与角色资产</strong>
+
+                    <p v-if="selectedNovel && canSkipStepTwo">
+                      点击右下角「立即创建」将直接进入有声剧详情页；当前有
+                      {{ novelVoiceSummary.finalChapterCount }} 章已定稿含剧本，建剧后可在详情页逐集选用。
+                    </p>
+                    <p v-else-if="selectedNovel">
+                      下一步将进入「角色与配音」为未绑音色的角色补选声音，创建后进入有声剧详情页按章建集。
+                    </p>
+                    <p v-else>小说与有声剧为两张独立资产表，后续修改或删除互不干扰。</p>
+                  </div>
+                </div>
+              </template>
+
+              <template v-else>
+                <div class="drama-info__field">
+                  <label for="create-drama-title" class="drama-info__label">
+                    作品名称 <span class="drama-info__required">*</span>
+                  </label>
+                  <base-input
+                    id="create-drama-title"
+                    v-model="title"
+                    clearable
+                    required
+                    :invalid="hasTitleError"
+                    :aria-describedby="hasTitleError ? 'title-error' : undefined"
+                    placeholder="输入剧名，例如《雨夜刀声》"
+                    @input="hasTitleError = false"
+                  />
+                  <p v-if="hasTitleError" id="title-error" class="drama-info__error" role="alert">请填写作品名称</p>
+                </div>
+                <div class="drama-info__field">
+                  <label class="drama-info__label" for="create-drama-author"
+                    >作者 <span class="drama-info__optional">选填</span></label
+                  >
+                  <base-input id="create-drama-author" v-model="author" clearable placeholder="输入原作者姓名" />
+                </div>
+
+                <div class="research-toggle">
+                  <base-icon icon="Globe" :size="17" class="research-toggle__icon" aria-hidden="true" />
+                  <div class="research-toggle__copy">
+                    <strong>Agent 联网立意检索（默认开启）</strong>
+                    <p>
+                      下一步自动调用原生联网能力整理作品背景与核心人物，建剧后进入空的有声剧详情页，逐集粘贴文本并自动生成表演剧本。
+                    </p>
+                  </div>
+                </div>
+              </template>
             </section>
 
             <cover-picker
@@ -298,11 +366,16 @@
             v-if="step === 1"
             class="create-footer__primary"
             variant="primary"
-            :loading="isCoverLoading || isResearching"
+            :loading="isCoverLoading || isResearching || isSubmitting"
             @click="handleNextStep"
           >
-            下一步
-            <base-icon v-if="!isCoverLoading && !isResearching" icon="ArrowRight" :size="14" aria-hidden="true" />
+            {{ canSkipStepTwo ? '立即创建' : '下一步' }}
+            <base-icon
+              v-if="!canSkipStepTwo && !isCoverLoading && !isResearching && !isSubmitting"
+              icon="ArrowRight"
+              :size="14"
+              aria-hidden="true"
+            />
           </base-button>
           <base-button
             v-else
@@ -327,17 +400,19 @@ import CoverPicker from './components/cover-picker/index.vue';
 import { useDramaCreate } from './composables/use-drama-create';
 
 const {
+  sourceTabOptions,
   roleTypeOptions,
   genderOptions,
   ageGroupOptions,
+  createSource,
   step,
   currentTrack,
   title,
   author,
   linkedNovelId,
-  isWebResearchEnabled,
   coverPreviewUrl,
   hasTitleError,
+  hasNovelError,
   isResearching,
   bibleSourceTag,
   worldBible,
@@ -345,6 +420,8 @@ const {
   characters,
   isVoicePickerOpen,
   selectedNovel,
+  novelVoiceSummary,
+  canSkipStepTwo,
   editingCharacter,
   novelOptions,
   previewPaths,
@@ -354,6 +431,7 @@ const {
   getBoundVoice,
   isCharacterVoicePlaying,
   getNamePlaceholder,
+  handleSourceChange,
   handleNovelChange,
   canResetCover,
   handleSelectPreset,

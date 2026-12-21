@@ -96,6 +96,42 @@ describe('音色克隆规则校验与状态流转', () => {
     expect(drama.characters[0].voiceId).toBe('');
     expect(drama.characters[0].voiceLabel).toBe('暂未绑定音色');
   });
+
+  it('支持文生音色设计入库、自动绑定小说角色、原 Prompt 过期重建与删除同步解绑', () => {
+    setActivePinia(createPinia());
+    const store = useAppStore();
+    const novel = store.novels[0];
+    const targetChar = novel?.characters[1];
+    if (!novel || !targetChar) throw new Error('缺少示例小说角色');
+
+    const designed = store.createDesignedVoice({
+      label: '冷峻青年剑客声线',
+      prompt: '26岁中国男性，微哑低沉，短句克制带冷感，近场自然聊天质感。',
+      previewText: '这把刀上一次见血，还是三年前的洛阳雪夜。',
+      gender: 'male',
+      ageGroup: 'young',
+      linkedNovelId: novel.id,
+      linkedNovelTitle: novel.title,
+      linkedCharacterId: targetChar.id,
+      linkedCharacterName: targetChar.name,
+    });
+
+    expect(designed.source).toBe('design');
+    expect(designed.designMeta?.activationStatus).toBe('draft_trial');
+    expect(targetChar.voiceId).toBe(designed.id);
+    expect(store.getVoiceBindings(designed.id).some((item) => item.targetType === 'novel')).toBe(true);
+
+    const expiredDesign = store.voiceActors.find((item) => item.designMeta?.activationStatus === 'expired');
+    if (!expiredDesign?.designMeta) throw new Error('缺少已过期示例设计音色');
+    const prevId = expiredDesign.designMeta.remoteVoiceId;
+    const rebuilt = store.redesignVoice(expiredDesign.id);
+    expect(rebuilt?.designMeta?.activationStatus).toBe('draft_trial');
+    expect(rebuilt?.designMeta?.remoteVoiceId).not.toBe(prevId);
+
+    store.deleteDesignedVoice(designed.id);
+    expect(store.getVoiceActorById(designed.id)).toBeUndefined();
+    expect(targetChar.voiceId).toBeUndefined();
+  });
 });
 
 describe('纯 TS 麦克风录音 WAV 编码与音频分析引擎', () => {

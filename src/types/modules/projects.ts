@@ -157,6 +157,92 @@ export interface NovelCharacter {
    * 与其他角色的关系
    */
   relations: string;
+  /**
+   * 预绑定的专属或系统音色标识（新建有声剧关联小说时自动继承）
+   */
+  voiceId?: string;
+  /**
+   * 预绑定音色的展示名称快照
+   */
+  voiceLabel?: string;
+}
+
+/**
+ * MiniMax Speech 2.8 实测验证的 9 个合法情绪枚举（不含 whisper）
+ */
+export type MiniMaxScriptEmotion =
+  | 'calm'
+  | 'happy'
+  | 'sad'
+  | 'angry'
+  | 'fearful'
+  | 'disgusted'
+  | 'surprised'
+  | 'fluent'
+  | 'neutral';
+
+/**
+ * 单集有声剧表演剧本中的单条演播 Cue（定稿后自动生成，供「原文 / 剧本」双 Tab 共创）
+ */
+export interface NovelChapterScriptCue {
+  /**
+   * Cue 稳定标识
+   */
+  id: string;
+  /**
+   * 说话人展示名（如「旁白」「沈青梧」「陆昭」）
+   */
+  speakerName: string;
+  /**
+   * 关联小说角色标识（旁白或未登记角色可为空）
+   */
+  characterId?: string;
+  /**
+   * 演播台词正文（可含 MiniMax 行内语气词与 <#0.4#> 停顿标记）
+   */
+  text: string;
+  /**
+   * 表演情绪（限定 MiniMax Speech 2.8 合法 9 枚举）
+   */
+  emotion: MiniMaxScriptEmotion;
+  /**
+   * 表演与音色力度微调提示（例如：语速放缓、发声压低、保持 pitch=0）
+   */
+  deliveryNote?: string;
+  /**
+   * 此刻背景音乐氛围（例如：暗夜孤庙古琴低音 · -22dB）
+   */
+  bgmMood?: string;
+  /**
+   * 该句踩点音效提示（例如：檐角滴水声、刀鞘出鞘三寸轻响）
+   */
+  sfxCue?: string;
+  /**
+   * 可选空间音效（MiniMax 4 种原生空间特效之一）
+   */
+  soundEffect?: 'spacious_echo' | 'auditorium_echo' | 'lofi_telephone' | 'robotic';
+}
+
+/**
+ * 单集章节定稿后生成的结构化有声剧剧本（严格派生自原文，聊剧本不可反向改原文）
+ */
+export interface NovelChapterScript {
+  /**
+   * 生成或修订时间文案
+   */
+  updatedAt: string;
+  /**
+   * 全集整体配乐基调说明
+   */
+  overallBgm: string;
+  /**
+   * 遵循的本地语音剧本规范版本标识
+   */
+  specVersion: string;
+  /**
+   * 按演播顺序排列的台词 Cue 清单
+   */
+  cues: NovelChapterScriptCue[];
 }
 
 /**
@@ -212,6 +298,14 @@ export interface NovelChapter {
    */
   versions?: NovelChapterVersion[];
   /**
+   * 章节定稿后自动生成的结构化有声剧剧本
+   */
+  script?: NovelChapterScript;
+  /**
+   * 生成当前剧本时所对应的原文内容指纹，用于判断原文变更后需二次确认重生成剧本
+   */
+  scriptGeneratedFromContent?: string;
+  /**
    * 最近编辑时间文案
    */
   updatedAt: string;
@@ -246,9 +340,25 @@ export interface NovelProject {
    */
   pov?: NovelPov;
   /**
-   * 故事核一句话卖点与核心冲突
+   * 作品当前所处阶段：ideating 为构思中草稿，writing 为正式书架作品（缺省按 writing 处理）
+   */
+  stage?: 'ideating' | 'writing';
+  /**
+   * 1. 核心立意（一句话核心表达，避免写成流水账）
+   */
+  theme?: string;
+  /**
+   * 2. 故事主线（主角核心目标、最大阻碍与阶段推进）
    */
   premise?: string;
+  /**
+   * 3. 故事暗线（表面事件背后的真相、隐藏动机或双线交汇点）
+   */
+  subplot?: string;
+  /**
+   * 9. 文风设计（基调、句式长短、描写密度、禁忌词）
+   */
+  styleGuide?: string;
   /**
    * 主角核心代价（回答「她会失去什么」，与暂定结局分离）
    */
@@ -374,9 +484,25 @@ export interface CreateNovelInput {
    */
   pov?: NovelPov;
   /**
-   * 故事核卖点
+   * 作品当前阶段（默认 writing，设为 ideating 可作为构思中草稿暂存）
+   */
+  stage?: 'ideating' | 'writing';
+  /**
+   * 1. 核心立意
+   */
+  theme?: string;
+  /**
+   * 2. 故事主线
    */
   premise?: string;
+  /**
+   * 3. 故事暗线
+   */
+  subplot?: string;
+  /**
+   * 9. 文风设计
+   */
+  styleGuide?: string;
   /**
    * 主角核心代价
    */
@@ -452,9 +578,25 @@ export interface UpdateNovelInput {
    */
   coverUrl?: string;
   /**
-   * 更新后的故事核卖点
+   * 更新后的阶段
+   */
+  stage?: 'ideating' | 'writing';
+  /**
+   * 更新后的立意
+   */
+  theme?: string;
+  /**
+   * 更新后的故事主线
    */
   premise?: string;
+  /**
+   * 更新后的暗线
+   */
+  subplot?: string;
+  /**
+   * 更新后的文风设计
+   */
+  styleGuide?: string;
   /**
    * 更新后的主角核心代价
    */
@@ -606,7 +748,69 @@ export interface VoiceCloneProfile {
 }
 
 /**
- * 配音选择器共用的预置声线和克隆声线摘要
+ * 文生音色设计（MiniMax POST /v1/voice_design）产物的本地元数据与 7 天留存状态
+ */
+export interface VoiceDesignProfile {
+  /**
+   * 对应 MiniMax 开放平台的唯一 voice_id（如 ttv-voice-... 或自定义标识）
+   */
+  remoteVoiceId: string;
+  /**
+   * 正向声学人设描述 Prompt（本地永久保留，过期后可一键原 Prompt 重建）
+   */
+  prompt: string;
+  /**
+   * 试镜台词文本（上限 500 字符，用于生成 trial_audio）
+   */
+  previewText: string;
+  /**
+   * 试听音频时长（秒）
+   */
+  previewDurationSec: number;
+  /**
+   * 试听音频地址（直接播放接口返回的 trial_audio，不误调 t2a_v2）
+   */
+  previewAudioUrl?: string;
+  /**
+   * 是否开启 AIGC 隐性水印（aigc_watermark）
+   */
+  aigcWatermark: boolean;
+  /**
+   * 云端留存状态：draft_trial 7 天临时试听，activated 首次正式合成后长期保留，expired 已过期
+   */
+  activationStatus: VoiceCloneActivationStatus;
+  /**
+   * 7 天临时试听过期时间戳（毫秒），转为长期保留后为空
+   */
+  expiresAtMs?: number;
+  /**
+   * 若在小说阶段或详情页创建，记录关联的小说与角色信息
+   */
+  linkedNovelId?: string;
+  /**
+   * 关联小说书名快照
+   */
+  linkedNovelTitle?: string;
+  /**
+   * 关联小说角色标识
+   */
+  linkedCharacterId?: string;
+  /**
+   * 关联小说角色名称快照
+   */
+  linkedCharacterName?: string;
+  /**
+   * 自定义头像地址
+   */
+  coverUrl?: string;
+  /**
+   * 最近更新时间文案
+   */
+  updatedAt: string;
+}
+
+/**
+ * 配音选择器共用的文生设计音色、MiniMax 内置系统音色与个人克隆音色摘要
  */
 export interface VoiceActorOption {
   /**
@@ -634,25 +838,129 @@ export interface VoiceActorOption {
    */
   style: string;
   /**
-   * 声线来源，preset 为预置，clone 为本地克隆
+   * 声线来源：design 为我的设计音色，preset 为 MiniMax 内置系统音色，clone 为参考干声克隆
    */
-  source: 'preset' | 'clone';
+  source: 'design' | 'preset' | 'clone';
   /**
-   * 个人克隆音色专属元数据，系统预置声库为空
+   * 语种分类（用于「内置声音」默认优先展示中文自然演播声线）
+   */
+  language?: 'zh' | 'en';
+  /**
+   * 演播定位（natural 为自然演播声线，broadcast 为传统播报腔）
+   */
+  voiceCategory?: 'natural' | 'broadcast';
+  /**
+   * MiniMax 内置系统音色对应的远端 voice_id（来自 /v1/get_voice）
+   */
+  remoteVoiceId?: string;
+  /**
+   * 文生音色设计专属元数据（source === 'design'）
+   */
+  designMeta?: VoiceDesignProfile;
+  /**
+   * 个人克隆音色专属元数据（source === 'clone'）
    */
   cloneMeta?: VoiceCloneProfile;
 }
 
 /**
- * 某个克隆音色在本地剧目中的角色绑定引用
+ * 新建文生音色设计表单提交载荷（严格对齐 MiniMax POST /v1/voice_design）
+ */
+export interface CreateDesignedVoiceInput {
+  /**
+   * 音色展示名称（仅本地入库）
+   */
+  label: string;
+  /**
+   * 正向声学人设描述（对应 API 参数 prompt）
+   */
+  prompt: string;
+  /**
+   * 试镜台词文本（对应 API 参数 preview_text，上限 500 字符）
+   */
+  previewText: string;
+  /**
+   * 可选自定义 voice_id（留空时由 MiniMax 自动生成 ttv-voice-...）
+   */
+  customVoiceId?: string;
+  /**
+   * 是否写入 AIGC 隐性水印（aigc_watermark，默认 false）
+   */
+  aigcWatermark?: boolean;
+  /**
+   * 声线性别（本地分类标签）
+   */
+  gender: CharacterGender;
+  /**
+   * 声线年龄段（本地分类标签）
+   */
+  ageGroup: CharacterAgeGroup;
+  /**
+   * 试听时长（秒）
+   */
+  previewDurationSec?: number;
+  /**
+   * 可选关联的小说与角色（建书阶段或小说详情页创建时自动回填并建立绑定）
+   */
+  linkedNovelId?: string;
+  /**
+   * 关联小说书名
+   */
+  linkedNovelTitle?: string;
+  /**
+   * 关联小说角色标识
+   */
+  linkedCharacterId?: string;
+  /**
+   * 关联小说角色名
+   */
+  linkedCharacterName?: string;
+}
+
+/**
+ * 编辑已设计的音色档案可更新字段
+ */
+export interface UpdateDesignedVoiceInput {
+  /**
+   * 更新后的音色名称
+   */
+  label?: string;
+  /**
+   * 更新后的性别
+   */
+  gender?: CharacterGender;
+  /**
+   * 更新后的年龄段
+   */
+  ageGroup?: CharacterAgeGroup;
+  /**
+   * 更新后的风格摘要
+   */
+  style?: string;
+  /**
+   * 更新后的声学人设 Prompt
+   */
+  prompt?: string;
+  /**
+   * 更新后的头像
+   */
+  coverUrl?: string;
+}
+
+/**
+ * 某个个人音色在本地剧目或小说中的角色绑定引用
  */
 export interface VoiceBindingRef {
   /**
-   * 引用该音色的剧目标识
+   * 引用方类型（默认 drama，向下兼容）
+   */
+  targetType?: 'drama' | 'novel';
+  /**
+   * 引用该音色的剧目或小说标识
    */
   dramaId: string;
   /**
-   * 引用该音色的剧目名称
+   * 引用该音色的剧目或小说名称
    */
   dramaTitle: string;
   /**

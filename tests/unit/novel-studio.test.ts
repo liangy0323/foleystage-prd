@@ -5,12 +5,14 @@ import { renderToString } from 'vue/server-renderer';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import {
+  buildChapterScriptFromProse,
   buildCreationRecordSummary,
   buildNovelBookMarkdown,
   buildOpeningTryPack,
   buildRealignOutlineDiff,
   countNovelChars,
   detectChapterOutlineDrift,
+  evaluateBookDimensions,
   formatChapterHeading,
   formatNovelExportText,
   formatNovelPlanExportText,
@@ -272,7 +274,7 @@ describe('原创小说大纲真源、调序、定稿去重与建剧联动', () =
     expect(store.getDramaById(linkedDrama.id)).toBeDefined();
   });
 
-  it('通过 /dramas/create?novelId=... 跳转建剧时自动预选小说并生成防剧透档案', async () => {
+  it('通过 /dramas/create?novelId=... 跳转建剧时自动预选小说、生成防剧透档案并继承小说已绑角色音色', async () => {
     const pinia = createPinia();
     const store = useAppStore(pinia);
     const targetNovel = store.novels[1];
@@ -292,6 +294,9 @@ describe('原创小说大纲真源、调序、定稿去重与建剧联动', () =
         expect(draft.title.value).toBe(targetNovel.title);
         draft.handleNextStep();
         expect(draft.worldBible.value).not.toContain(targetNovel.endingAnchor ?? '___');
+        // 《渡口两文钱》的「姐姐（我）」在小说阶段已绑定设计音色 voice-design-sister，建剧自动继承。
+        const sisterCast = draft.characters.value.find((c) => c.name.includes('姐姐'));
+        expect(sisterCast?.voiceId).toBe('voice-design-sister');
         return () => null;
       },
     });
@@ -300,13 +305,13 @@ describe('原创小说大纲真源、调序、定稿去重与建剧联动', () =
     await renderToString(app);
   });
 
-  it('方案 A 两步开书从 Step 1 进入 Step 2 不抛克隆异常，且返回换核再切回保留手改大纲', async () => {
+  it('PRD 2.0 三阶段开书支持 10 维度 book.md 共创、原生联网文风检索、软校验与可选角色音色跳过', async () => {
     const pinia = createPinia();
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/novels/create', name: 'novel-create', component: { template: '<div />' } },
-        { path: '/novels/:novelId', name: 'novel-editor', component: { template: '<div />' } },
+        { path: '/novels/:novelId', name: 'novel-detail', component: { template: '<div />' } },
       ],
     });
     await router.push({ name: 'novel-create' });
@@ -324,28 +329,72 @@ describe('原创小说大纲真源、调序、定稿去重与建剧联动', () =
     await renderToString(app);
 
     if (!draftApi) throw new Error('未能初始化 useNovelCreate');
-    draftApi.handleApplySample(draftApi.samples[0]!);
-    draftApi.runGenerateCores(false);
-    await new Promise((resolve) => setTimeout(resolve, 400));
-
-    expect(draftApi.candidates.value.length).toBe(3);
-    draftApi.handleNextStep();
-    expect(draftApi.step.value).toBe(2);
-    expect(draftApi.draftChapters.value.length).toBe(6);
-
-    const firstId = draftApi.draftChapters.value[0]!.id;
-    draftApi.handleUpdateDraftChapter(firstId, { title: '手改首章' });
-    draftApi.handlePreviousStep();
     expect(draftApi.step.value).toBe(1);
+    draftApi.handleApplySample(draftApi.samples[0]!);
+    draftApi.handleStartIdeation();
+    expect(draftApi.step.value).toBe(2);
+    expect(draftApi.previewTab.value).toBe('preview');
+    expect(draftApi.ideationRound.value).toBe(1);
+    expect(draftApi.readyDimensionCount.value).toBe(10);
 
-    // 切到第 2 个故事核进入 Step 2，再退回切回第 1 个故事核，手改章名仍完整保留。
-    draftApi.handleCycleCandidate();
-    draftApi.handleNextStep();
-    expect(draftApi.draftChapters.value[0]?.title).not.toBe('手改首章');
-    draftApi.handlePreviousStep();
-    draftApi.handleCycleCandidate();
-    draftApi.handleCycleCandidate();
-    draftApi.handleNextStep();
-    expect(draftApi.draftChapters.value[0]?.title).toBe('手改首章');
+    // 验证原文编辑与 book.md 结构化字段同步
+    draftApi.bookMarkdown.value = draftApi.bookMarkdown.value.replace('《渡口两文钱》', '《雨夜渡口》');
+    expect(draftApi.draftTitle.value).toBe('雨夜渡口');
+
+    // 清空书名与暗线，验证下一步自动生成暂定书名并弹出两层软校验（不阻断放行）
+    draftApi.draftTitle.value = '';
+    draftApi.draftSubplot.value = '';
+    const checks = evaluateBookDimensions({
+      theme: draftApi.draftTheme.value,
+      premise: draftApi.draftPremise.value,
+      subplot: '',
+      pov: draftApi.pov.value,
+      endingAnchor: draftApi.draftEnding.value,
+      characters: draftApi.draftCharacters.value,
+      chapters: draftApi.draftChapters.value,
+      threads: draftApi.draftThreads.value,
+      styleGuide: draftApi.draftStyleGuide.value,
+      uniqueDetails: draftApi.draftUniqueDetails.value,
+    });
+    expect(checks.find((item) => item.key === 'subplot')?.status).toBe('missing');
+
+    draftApi.handleProceedFromOutline();
+    expect(draftApi.draftTitle.value).toContain('暂定');
+    expect(draftApi.isCheckDialogOpen.value).toBe(true);
+    draftApi.handleSkipChecksAndContinue();
+    expect(draftApi.step.value).toBe(3);
+
+    // 跳过阶段 3 直接建书后进入小说详情页
+    await draftApi.finalizeNovelAndEnterDetail(true);
+    expect(router.currentRoute.value.name).toBe('novel-detail');
+  });
+
+  it('单集定稿自动生成符合 MiniMax Speech 2.8 规范的剧本，且改剧本绝不反向修改原文', () => {
+    setActivePinia(createPinia());
+    const store = useAppStore();
+    const novel = store.novels[0];
+    if (!novel) throw new Error('缺少示例小说《雨夜刀声》');
+    const draftChapter = novel.chapters[2];
+    if (!draftChapter) throw new Error('缺少第 3 章草稿');
+
+    const originalProse = draftChapter.content;
+    expect(getChapterDisplayStatus({ content: '', status: 'draft' }).label).toBe('未开始');
+    expect(getChapterDisplayStatus(draftChapter).code).toBe('draft');
+
+    store.finalizeNovelChapter(novel.id, draftChapter.id);
+    expect(draftChapter.status).toBe('final');
+    expect(draftChapter.script?.cues.length).toBeGreaterThan(0);
+
+    const generated = buildChapterScriptFromProse(draftChapter, novel);
+    expect(generated.cues.every((cue) => cue.emotion !== ('whisper' as string))).toBe(true);
+
+    // 单独修改剧本，验证原文一字未动
+    const editedScript = {
+      ...draftChapter.script!,
+      cues: draftChapter.script!.cues.map((cue, idx) => (idx === 0 ? { ...cue, sfxCue: '远处闷雷轻滚' } : cue)),
+    };
+    store.updateChapterScript(novel.id, draftChapter.id, editedScript);
+    expect(draftChapter.script?.cues[0]?.sfxCue).toBe('远处闷雷轻滚');
+    expect(draftChapter.content).toBe(originalProse);
   });
 });

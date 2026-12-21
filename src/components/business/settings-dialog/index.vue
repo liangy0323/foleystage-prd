@@ -195,10 +195,11 @@
               <section class="settings-card" aria-label="MiniMax 语音与克隆引擎配置">
                 <div class="settings-card__head">
                   <div>
-                    <h4 class="settings-card__title">配音与声音克隆引擎（MiniMax）</h4>
+                    <h4 class="settings-card__title">配音与音色设计引擎（MiniMax）</h4>
                     <p class="settings-card__desc">
-                      V1 配音与音色克隆统一直连 MiniMax
-                      国内官方站（api.minimaxi.com/v1），单一密钥即可覆盖全部演播与复刻能力。
+                      V1 配音、文生音色设计与参考干声克隆统一直连 MiniMax
+                      国内官方站（api.minimaxi.com/v1），单一密钥覆盖全部演播、设计与复刻能力；连通测试调用零计费只读接口
+                      /v1/get_voice。
                     </p>
                   </div>
                   <span
@@ -294,7 +295,7 @@
                 </div>
               </section>
 
-              <section class="settings-card" aria-label="全局代理与联网检索">
+              <section class="settings-card" aria-label="全局代理与联网检索策略">
                 <div class="settings-form">
                   <div class="settings-form__row">
                     <label class="settings-field">
@@ -310,14 +311,12 @@
 
                   <div class="settings-switch-row">
                     <div>
-                      <strong>新建有声剧默认开启 Agent 联网立意检索</strong>
-                      <p>未关联本地小说时，自动检索作品时代背景与核心人物并生成导演档案草稿。</p>
+                      <strong>Agent 原生联网检索（永久内置开启）</strong>
+                      <p>
+                        创作构思与立意调研默认 100% 启用原生联网工具，参考文风技法与查证背景无需手动开关，避免闭门造车。
+                      </p>
                     </div>
-                    <base-switch
-                      :model-value="enableWebResearch"
-                      aria-label="新建有声剧默认开启 Agent 联网立意检索"
-                      @update:model-value="handleWebResearchToggle"
-                    />
+                    <span class="settings-badge settings-badge--success">已内置开启</span>
                   </div>
                 </div>
               </section>
@@ -518,7 +517,6 @@ const {
   llmProviders,
   minimaxTts,
   globalProxyUrl,
-  enableWebResearch,
   exportConfig,
   cacheBytes,
   lastCacheClearedAt,
@@ -532,7 +530,6 @@ const {
   updateLlmProvider,
   updateMiniMaxTts,
   updateGlobalProxy,
-  setWebResearchEnabled,
   updateWorkspaceRoot,
   resetWorkspaceRoot,
   updateExportConfig,
@@ -644,10 +641,6 @@ const handleMiniMaxProxyModeChange = (value: ProxyMode | null): void => {
 
 const handleGlobalProxyChange = (value: string | number): void => {
   updateGlobalProxy(String(value));
-};
-
-const handleWebResearchToggle = (enabled: boolean): void => {
-  setWebResearchEnabled(enabled);
 };
 
 const handleTestLlm = async (): Promise<void> => {

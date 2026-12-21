@@ -1,0 +1,354 @@
+<template>
+  <base-dialog v-model="isOpen" :title="dialogTitle" :width="560" align-center destroy-on-close @closed="handleReset">
+    <div class="asset-import">
+      <div v-if="!props.lockKind" class="asset-import__mode">
+        <base-segmented v-model="kind" :options="kindOptions" size="sm" />
+        <span class="asset-import__path">
+          归档目录：<code>{{ kind === 'sfx' ? '工作根目录\\assets\\sfx\\' : '工作根目录\\assets\\bgm\\' }}</code>
+        </span>
+      </div>
+
+      <div
+        class="asset-dropzone"
+        :class="{ 'asset-dropzone--over': isDragging, 'asset-dropzone--filled': Boolean(pickedFileName) }"
+        @dragover.prevent="isDragging = true"
+        @dragleave.prevent="isDragging = false"
+        @drop.prevent="handleDrop"
+      >
+        <input
+          ref="fileInputRef"
+          type="file"
+          hidden
+          accept=".ogg,.wav,.mp3,.m4a,.flac,audio/*"
+          @change="handleFileChange"
+        />
+        <div class="asset-dropzone__icon">
+          <base-icon :icon="pickedFileName ? 'CheckCircle2' : 'Upload'" :size="20" aria-hidden="true" />
+        </div>
+        <div class="asset-dropzone__text">
+          <strong>{{ pickedFileName || '拖入或选择本地音频文件（OGG / WAV / MP3 / M4A / FLAC）' }}</strong>
+          <span v-if="pickedFileName" class="u-tabular">
+            {{ pickedFormat }} · {{ pickedSizeLabel }} · 时长约 {{ formatDur(pickedDurationSec) }}
+          </span>
+          <span v-else>导入后仅保存在本机工作目录，不上传任何云端服务器，跨全部作品永久复用</span>
+        </div>
+        <base-button variant="secondary" size="sm" @click="fileInputRef?.click()">
+          {{ pickedFileName ? '重新选择' : '选择文件' }}
+        </base-button>
+      </div>
+
+      <div class="asset-field">
+        <label class="asset-field__label" for="asset-import-name">
+          {{ kind === 'sfx' ? '音效名称' : '配乐名称' }} <span class="asset-field__req">*</span>
+        </label>
+        <base-input
+          id="asset-import-name"
+          v-model="assetName"
+          clearable
+          :placeholder="kind === 'sfx' ? '例如：瓷碗 · 落地摔碎' : '例如：雨巷残灯（钢琴循环）'"
+        />
+      </div>
+
+      <template v-if="kind === 'sfx'">
+        <div class="asset-import__grid">
+          <div class="asset-field">
+            <label class="asset-field__label">所属 11 大类</label>
+            <base-select v-model="sfxCategory" :options="sfxCategoryOptions" :dropdown-min-width="140" />
+          </div>
+
+          <div class="asset-field">
+            <label class="asset-field__label">播放模式</label>
+            <div class="asset-field__switch-row">
+              <base-switch v-model="isLoop" aria-label="设为循环音效" />
+              <span>{{ isLoop ? '循环铺底（自动无缝循环）' : '单次触发（动作/拟音落点）' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="asset-field">
+          <label class="asset-field__label" for="asset-import-kw">匹配关键词（逗号或空格分隔）</label>
+          <base-input
+            id="asset-import-kw"
+            v-model="keywordsText"
+            clearable
+            placeholder="例如：瓷碗摔碎, 摔碗, 碎裂（AI 拆剧本写出这些词将自动命中）"
+          />
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="asset-import__grid">
+          <div class="asset-field">
+            <label class="asset-field__label">情绪分类（12 情绪）</label>
+            <base-select v-model="bgmMood" :options="bgmMoodOptions" :dropdown-min-width="140" />
+          </div>
+
+          <div class="asset-field">
+            <label class="asset-field__label">循环铺底</label>
+            <div class="asset-field__switch-row">
+              <base-switch v-model="isLoop" aria-label="允许循环铺底" />
+              <span>{{ isLoop ? '适合段落循环铺底' : '单次播放' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="asset-field">
+          <label class="asset-field__label" for="asset-import-scene">适用场景说明</label>
+          <base-input
+            id="asset-import-scene"
+            v-model="sceneHint"
+            clearable
+            placeholder="例如：深夜对峙、线索浮现或破案试探段落"
+          />
+        </div>
+      </template>
+    </div>
+
+    <template #footer="{ close }">
+      <div class="asset-import__foot">
+        <span class="asset-import__hint">
+          {{ pickedFileName ? '支持立刻在右下角全局播放器真实试听' : '未选真实文件也可直接登记名称体验完整入库流程' }}
+        </span>
+        <div class="asset-import__actions">
+          <base-button variant="secondary" @click="close">取消</base-button>
+          <base-button variant="primary" :disabled="!assetName.trim()" @click="handleSubmit">
+            <base-icon icon="Check" :size="14" aria-hidden="true" />
+            <span>确认入库到本地素材</span>
+          </base-button>
+        </div>
+      </div>
+    </template>
+  </base-dialog>
+</template>
+
+<script setup lang="ts">
+import { toast } from '@/composables';
+import { BGM_MOODS, SFX_CATEGORIES, useAssetsStore } from '@/stores';
+import type {
+  AssetLibraryTab,
+  BgmAssetItem,
+  BgmMood,
+  SegmentedOption,
+  SelectOption,
+  SfxAssetItem,
+  SfxCategory,
+} from '@/types';
+
+const isOpen = defineModel<boolean>({ default: false });
+
+interface Props {
+  /**
+   * 初始导入类型
+   */
+  initialKind?: AssetLibraryTab;
+  /**
+   * 是否锁定类型不允许切换
+   */
+  lockKind?: boolean;
+  /**
+   * 从待补素材呼出时预填名称
+   */
+  prefillName?: string;
+  /**
+   * 从待补素材呼出时预填关键词
+   */
+  prefillKeyword?: string;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  initialKind: 'sfx',
+  lockKind: false,
+  prefillName: '',
+  prefillKeyword: '',
+});
+
+interface Emits {
+  'imported-sfx': [item: SfxAssetItem];
+  'imported-bgm': [item: BgmAssetItem];
+}
+
+const emits = defineEmits<Emits>();
+const assetsStore = useAssetsStore();
+
+const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef');
+const kind = ref<AssetLibraryTab>(props.initialKind);
+const isDragging = ref(false);
+const assetName = ref('');
+const sfxCategory = ref<SfxCategory>('日常');
+const bgmMood = ref<BgmMood>('悬疑');
+const keywordsText = ref('');
+const sceneHint = ref('');
+const isLoop = ref(false);
+
+const pickedFileName = ref('');
+const pickedFormat = ref('');
+const pickedSizeLabel = ref('');
+const pickedDurationSec = ref(0);
+const pickedAudioUrl = ref<string | undefined>(undefined);
+
+const kindOptions: readonly SegmentedOption<AssetLibraryTab>[] = [
+  { value: 'sfx', label: '导入音效' },
+  { value: 'bgm', label: '导入背景音乐' },
+];
+
+const sfxCategoryOptions: readonly SelectOption[] = SFX_CATEGORIES.map((c) => ({ value: c, label: c }));
+const bgmMoodOptions: readonly SelectOption[] = BGM_MOODS.map((m) => ({ value: m, label: m }));
+
+const dialogTitle = computed(() => (kind.value === 'sfx' ? '导入本地音效素材' : '导入本地背景音乐'));
+
+const formatSize = (bytes: number): string =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(2)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+const formatDur = (sec: number): string => {
+  if (!sec || sec <= 0) return '3.0s';
+  if (sec >= 60) {
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+  return `${sec.toFixed(1)}s`;
+};
+
+const guessCategoryFromName = (name: string): SfxCategory => {
+  if (/雨|雷|风|雪|晴/.test(name)) return '天气';
+  if (/火|街|海|溪|夜|市集|车流|森林/.test(name)) return '环境';
+  if (/鸟|猫|狗|马|鹰|狼/.test(name)) return '动物';
+  if (/步|跑|走|鞋|阶/.test(name)) return '脚步';
+  if (/门|窗|锁|闩/.test(name)) return '门窗';
+  if (/刀|剑|拳|打|箭|枪/.test(name)) return '打斗';
+  if (/心跳|呼吸|叹|笑|哭/.test(name)) return '人物';
+  if (/转场|重音|掠过|冲击/.test(name)) return '转场';
+  if (/车|汽|火车|鸣笛|警笛/.test(name)) return '交通';
+  if (/衣|布|袖|领/.test(name)) return '衣料';
+  return '日常';
+};
+
+const acceptAudioFile = (file: File): void => {
+  if (!/\.(ogg|wav|mp3|m4a|flac|aac|opus)$/i.test(file.name) && !file.type.startsWith('audio/')) {
+    toast.warning('请选择常见音频文件（OGG / WAV / MP3 / M4A / FLAC）');
+    return;
+  }
+  if (pickedAudioUrl.value?.startsWith('blob:')) {
+    URL.revokeObjectURL(pickedAudioUrl.value);
+  }
+  const objectUrl = URL.createObjectURL(file);
+  pickedAudioUrl.value = objectUrl;
+  pickedFileName.value = file.name;
+  pickedSizeLabel.value = formatSize(file.size);
+  const ext = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
+  pickedFormat.value = `${ext} 本地`;
+  pickedDurationSec.value = kind.value === 'sfx' ? 3.5 : 85;
+
+  const baseName = file.name
+    .replace(/\.[^.]+$/, '')
+    .replace(/_爱给网_aigei_com/gi, '')
+    .trim();
+  if (!assetName.value.trim() && baseName) {
+    assetName.value = baseName;
+  }
+  if (kind.value === 'sfx' && !props.prefillKeyword) {
+    sfxCategory.value = guessCategoryFromName(assetName.value || baseName);
+  }
+
+  if (typeof Audio !== 'undefined') {
+    const probe = new Audio(objectUrl);
+    probe.addEventListener(
+      'loadedmetadata',
+      () => {
+        if (Number.isFinite(probe.duration) && probe.duration > 0) {
+          pickedDurationSec.value = Number(probe.duration.toFixed(1));
+        }
+      },
+      { once: true }
+    );
+  }
+};
+
+const handleFileChange = (event: Event): void => {
+  const input = event.currentTarget as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (file) acceptAudioFile(file);
+};
+
+const handleDrop = (event: DragEvent): void => {
+  isDragging.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  if (file) acceptAudioFile(file);
+};
+
+const handleSubmit = (): void => {
+  const name = assetName.value.trim();
+  if (!name) {
+    toast.warning('请填写素材名称');
+    return;
+  }
+
+  const parsedKeywords = keywordsText.value
+    .split(/[,，、\s]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+
+  if (kind.value === 'sfx') {
+    const created = assetsStore.importSfxAsset({
+      name,
+      category: sfxCategory.value,
+      keywords: parsedKeywords,
+      loop: isLoop.value,
+      durationSec: pickedDurationSec.value || (isLoop.value ? 12 : 2.8),
+      fileName: pickedFileName.value || `${sfxCategory.value}_${name}.ogg`,
+      format: pickedFormat.value || '本地音频',
+      sizeLabel: pickedSizeLabel.value || '本地归档',
+      audioUrl: pickedAudioUrl.value,
+    });
+    // 移交 objectUrl 所有权给 store，关闭弹窗时不再回收
+    pickedAudioUrl.value = undefined;
+    toast.success(`已将音效「${created.name}」归档至本地素材库`);
+    emits('imported-sfx', created);
+    isOpen.value = false;
+    return;
+  }
+
+  const created = assetsStore.importBgmAsset({
+    name,
+    mood: bgmMood.value,
+    sceneHint: sceneHint.value,
+    keywords: parsedKeywords,
+    loop: isLoop.value,
+    durationSec: pickedDurationSec.value || 88,
+    fileName: pickedFileName.value || `${bgmMood.value}_${name}.m4a`,
+    format: pickedFormat.value || '本地音频',
+    sizeLabel: pickedSizeLabel.value || '本地归档',
+    audioUrl: pickedAudioUrl.value,
+  });
+  pickedAudioUrl.value = undefined;
+  toast.success(`已将配乐「${created.name}」归档至本地素材库`);
+  emits('imported-bgm', created);
+  isOpen.value = false;
+};
+
+const handleReset = (): void => {
+  if (pickedAudioUrl.value?.startsWith('blob:')) {
+    URL.revokeObjectURL(pickedAudioUrl.value);
+  }
+  pickedAudioUrl.value = undefined;
+  pickedFileName.value = '';
+  pickedFormat.value = '';
+  pickedSizeLabel.value = '';
+  pickedDurationSec.value = 0;
+  isDragging.value = false;
+};
+
+watch(isOpen, (nowOpen) => {
+  if (!nowOpen) return;
+  kind.value = props.initialKind;
+  assetName.value = props.prefillName;
+  keywordsText.value = props.prefillKeyword;
+  sceneHint.value = '';
+  isLoop.value = props.initialKind === 'bgm';
+  sfxCategory.value = props.prefillName ? guessCategoryFromName(props.prefillName) : '日常';
+  bgmMood.value = '悬疑';
+});
+</script>
+
+<style lang="scss" src="./index.scss" scoped></style>

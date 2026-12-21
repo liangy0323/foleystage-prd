@@ -5,13 +5,6 @@
     </base-button>
 
     <div :id="menuId" ref="menu" class="novel-actions__menu" popover="auto">
-      <button type="button" @click="handleConvertToDrama">
-        <base-icon icon="Headphones" :size="14" aria-hidden="true" />
-        {{ linkedDramas.length > 0 ? '再建一部有声剧' : '转为有声剧' }}
-      </button>
-      <button v-if="linkedDramas[0]" type="button" @click="handleOpenLinkedDrama">
-        <base-icon icon="ArrowUpRight" :size="14" aria-hidden="true" />打开关联有声剧
-      </button>
       <button type="button" @click="handleExport('md')">
         <base-icon icon="Download" :size="14" aria-hidden="true" />导出 Markdown
       </button>
@@ -70,24 +63,31 @@ interface Props {
    * 所属原创小说
    */
   novel: NovelProject;
+  /**
+   * 是否在详情页使用（删除后可通知父页跳回列表）
+   */
+  detail?: boolean;
 }
 
 /**
- * 向上通知的导出动作
+ * 向上通知的导出与删除动作
  */
 interface Emits {
   /**
    * 触发本地稿件导出
    */
   export: [novel: NovelProject, format: 'txt' | 'md'];
+  /**
+   * 作品删除完成
+   */
+  removed: [];
 }
 
 const props = defineProps<Props>();
 const emits = defineEmits<Emits>();
 
-const router = useRouter();
 const appStore = useAppStore();
-const { getNovelById, getDramasLinkedToNovel, updateNovelInfo, deleteNovel } = appStore;
+const { getNovelById, updateNovelInfo, deleteNovel } = appStore;
 const { loadCover, cancelCover } = useCoverImage();
 
 const menuId = useId();
@@ -95,21 +95,6 @@ const menu = useTemplateRef<HTMLElement>('menu');
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput');
 const isRenaming = ref(false);
 const draftTitle = ref('');
-
-const linkedDramas = computed(() => getDramasLinkedToNovel(props.novel.id));
-
-const handleConvertToDrama = (): void => {
-  menu.value?.hidePopover();
-  void router.push({ name: 'drama-create', query: { novelId: props.novel.id } });
-};
-
-const handleOpenLinkedDrama = (): void => {
-  menu.value?.hidePopover();
-  const drama = linkedDramas.value[0];
-  if (drama) {
-    void router.push({ name: 'drama-detail', params: { dramaId: drama.id } });
-  }
-};
 
 const handleExport = (format: 'txt' | 'md'): void => {
   menu.value?.hidePopover();
@@ -157,19 +142,16 @@ const handleReadCover = async (): Promise<void> => {
 const handleRemove = async (): Promise<void> => {
   menu.value?.hidePopover();
   const target = props.novel;
-  const dramaHint =
-    linkedDramas.value.length > 0
-      ? `已有 ${linkedDramas.value.length} 部关联有声剧，删除原小说不会影响已创建的剧集单向快照。`
-      : '删除后仅移除当前本地原稿。';
   const confirmed = await confirmDialog({
     title: '删除原创小说',
-    message: `确定删除《${target.title}》吗？${dramaHint}`,
+    message: `确定删除《${target.title}》吗？删除后仅移除当前本地原稿，不影响已有声剧的单向快照。`,
     type: 'danger',
     confirmText: '确认删除',
   });
   if (!confirmed || props.novel !== target || getNovelById(target.id) !== target) return;
   deleteNovel(target.id);
   toast.success(`已删除《${target.title}》`);
+  emits('removed');
 };
 </script>
 

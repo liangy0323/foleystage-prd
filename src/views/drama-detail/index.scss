@@ -139,7 +139,7 @@
 
 .cast-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.85fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.85fr);
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
@@ -147,48 +147,32 @@
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
 
-  @media (max-width: 1020px) {
+  @container (max-width: 960px) {
     grid-template-columns: minmax(0, 1fr);
   }
 
   &__identity {
-    display: flex;
+    display: grid;
+    grid-template-columns: 8px 136px 84px 72px 80px minmax(130px, 1fr);
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
     min-width: 0;
+
+    @container (max-width: 680px) {
+      grid-template-columns: 8px minmax(110px, 1fr) 84px 72px 80px;
+    }
   }
 
   &__dot {
     width: 8px;
     height: 8px;
     border-radius: var(--radius-circle);
-    flex-shrink: 0;
-  }
-
-  &__name {
-    width: 150px;
-    flex-shrink: 0;
-  }
-
-  &__role {
-    width: 84px;
-    flex-shrink: 0;
-  }
-
-  &__gender {
-    width: 72px;
-    flex-shrink: 0;
-  }
-
-  &__age {
-    width: 80px;
-    flex-shrink: 0;
   }
 
   &__persona {
-    flex: 1;
-    min-width: 180px;
+    @container (max-width: 680px) {
+      grid-column: 2 / -1;
+    }
   }
 
   &__voice {
@@ -198,7 +182,7 @@
     min-width: 0;
   }
 
-  &__play {
+  &__voice &__play {
     width: 32px;
     padding: 0;
   }

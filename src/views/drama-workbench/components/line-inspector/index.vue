@@ -180,10 +180,22 @@
         </summary>
 
         <div v-if="props.line.sfxPins.length > 0" class="line-inspector__sfx-list">
-          <div v-for="pin in props.line.sfxPins" :key="pin.id" class="line-inspector__sfx-item">
+          <div
+            v-for="pin in props.line.sfxPins"
+            :key="pin.id"
+            class="line-inspector__sfx-item"
+            :class="{ 'line-inspector__sfx-item--missing': isPinMissing(pin) }"
+          >
             <button type="button" class="line-inspector__sfx-main" @click="emits('auditionSfx', props.line.id, pin.id)">
-              <base-icon :icon="pin.icon" :size="14" class="line-inspector__sfx-icon" aria-hidden="true" />
+              <base-icon
+                :icon="isPinMissing(pin) ? 'AlertTriangle' : pin.icon"
+                :size="14"
+                class="line-inspector__sfx-icon"
+                :class="{ 'line-inspector__sfx-icon--warn': isPinMissing(pin) }"
+                aria-hidden="true"
+              />
               <span class="line-inspector__sfx-name">{{ pin.name }}</span>
+              <span v-if="isPinMissing(pin)" class="line-inspector__sfx-miss">待补</span>
             </button>
 
             <div class="line-inspector__sfx-controls">
@@ -218,6 +230,14 @@
         </div>
 
         <div class="line-inspector__sfx-presets">
+          <button
+            type="button"
+            class="line-inspector__preset-chip line-inspector__preset-chip--lib"
+            @click="emits('openSfxPicker', props.line.id)"
+          >
+            <base-icon icon="Music" :size="12" aria-hidden="true" />
+            <span>从素材库选择…</span>
+          </button>
           <button
             v-for="preset in SFX_LIBRARY_PRESETS"
             :key="preset.name"
@@ -275,15 +295,20 @@
 import VoiceTrigger from '@/components/business/voice-trigger/index.vue';
 import { EMOTION_PRESETS, formatClockPrecise, SFX_LIBRARY_PRESETS } from '../../mock-episode-script';
 import { costLabel, countChars } from '@/engine/episode-production';
+import { useAssetsStore } from '@/stores';
 import type {
   AuditionMode,
   ReviewStatus,
   LinePatch,
   DramaCharacter,
   ScriptLine,
+  ScriptSfxPin,
   SelectOption,
   SelectValue,
 } from '@/types';
+
+const assetsStore = useAssetsStore();
+const isPinMissing = (pin: ScriptSfxPin): boolean => !assetsStore.matchSfxAsset(pin.name, pin.assetId);
 const mode = defineModel<AuditionMode>('mode', { required: true });
 const loop = defineModel<boolean>('loop', { required: true });
 const autoNext = defineModel<boolean>('autoNext', { required: true });
@@ -344,6 +369,10 @@ interface Emits {
    * 插入预置音效
    */
   addSfxPreset: [lineId: string, presetName: string];
+  /**
+   * 打开统一素材库选择音效
+   */
+  openSfxPicker: [lineId: string];
   /**
    * 移除音效
    */

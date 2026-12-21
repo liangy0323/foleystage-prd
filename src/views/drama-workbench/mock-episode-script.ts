@@ -1,4 +1,6 @@
 import type {
+  BgmAssetItem,
+  SfxAssetItem,
   SfxPresetItem,
   RawSeedLine,
   DirectorDraftDiff,
@@ -7,6 +9,8 @@ import type {
   DramaEpisode,
   EpisodeBgmSegment,
   EpisodeWorkbenchState,
+  MiniMaxScriptEmotion,
+  NovelChapterScript,
   ScriptLine,
   ScriptSfxPin,
 } from '@/types';
@@ -338,7 +342,7 @@ const guessEmotionFromText = (text: string): string => {
 
 const guessSfxFromText = (text: string, lineId: string): ScriptSfxPin[] => {
   const pins: ScriptSfxPin[] = [];
-  if (/推门|门被|木门/.test(text)) {
+  if (/推门|门被|木门|吱呀/.test(text)) {
     pins.push({
       id: `${lineId}-sfx-door`,
       name: '推门',
@@ -346,6 +350,18 @@ const guessSfxFromText = (text: string, lineId: string): ScriptSfxPin[] => {
       offsetSec: 0.2,
       durationSec: 1.4,
       volume: 0.84,
+      assetId: 'sfx-067-01',
+    });
+  }
+  if (/敲门|叩门|咚咚/.test(text)) {
+    pins.push({
+      id: `${lineId}-sfx-knock`,
+      name: '木门 · 敲门三声',
+      icon: 'DoorOpen',
+      offsetSec: 0.1,
+      durationSec: 1.2,
+      volume: 0.84,
+      assetId: 'sfx-016-01',
     });
   }
   if (/雷|闷雷|电闪/.test(text)) {
@@ -356,6 +372,7 @@ const guessSfxFromText = (text: string, lineId: string): ScriptSfxPin[] => {
       offsetSec: 0.4,
       durationSec: 2.8,
       volume: 0.88,
+      assetId: 'sfx-068-01',
     });
   }
   if (/出鞘|拔刀|剑锋/.test(text)) {
@@ -366,9 +383,10 @@ const guessSfxFromText = (text: string, lineId: string): ScriptSfxPin[] => {
       offsetSec: 0.3,
       durationSec: 1.2,
       volume: 0.86,
+      assetId: 'sfx-005-01',
     });
   }
-  if (/脚步|走近|石阶|木杖/.test(text)) {
+  if (/脚步|走近|石阶|木杖|石板/.test(text)) {
     pins.push({
       id: `${lineId}-sfx-step`,
       name: '脚步',
@@ -376,6 +394,62 @@ const guessSfxFromText = (text: string, lineId: string): ScriptSfxPin[] => {
       offsetSec: 0.1,
       durationSec: 1.5,
       volume: 0.8,
+      assetId: 'sfx-066-01',
+    });
+  }
+  if (/倒茶|斟酒|茶壶/.test(text)) {
+    pins.push({
+      id: `${lineId}-sfx-tea`,
+      name: '茶水 · 倾倒入杯',
+      icon: 'Bell',
+      offsetSec: 0.2,
+      durationSec: 2.1,
+      volume: 0.82,
+      assetId: 'sfx-007-01',
+    });
+  }
+  if (/瓷碗|摔碗|碗碎|茶盏碎/.test(text)) {
+    pins.push({
+      id: `${lineId}-sfx-bowl`,
+      name: '瓷碗摔碎',
+      icon: 'AlertTriangle',
+      offsetSec: 0.3,
+      durationSec: 1.8,
+      volume: 0.86,
+      enKeyword: 'ceramic bowl shatter smash',
+    });
+  }
+  if (/火车|汽笛|鸣笛/.test(text)) {
+    pins.push({
+      id: `${lineId}-sfx-train`,
+      name: '火车鸣笛',
+      icon: 'Compass',
+      offsetSec: 0.4,
+      durationSec: 3.4,
+      volume: 0.85,
+      enKeyword: 'train horn whistle distant',
+    });
+  }
+  if (/警笛|警车/.test(text)) {
+    pins.push({
+      id: `${lineId}-sfx-siren`,
+      name: '远处警笛',
+      icon: 'Bell',
+      offsetSec: 0.3,
+      durationSec: 3.0,
+      volume: 0.82,
+      enKeyword: 'police siren distant',
+    });
+  }
+  if (/算盘|拨珠/.test(text)) {
+    pins.push({
+      id: `${lineId}-sfx-abacus`,
+      name: '拨动算盘',
+      icon: 'AudioWaveform',
+      offsetSec: 0.2,
+      durationSec: 1.6,
+      volume: 0.8,
+      enKeyword: 'abacus wooden beads click',
     });
   }
   return pins;
@@ -529,6 +603,117 @@ export const parseSourceTextToWorkbenchState = (
   };
 };
 
+const MINIMAX_EMOTION_LABEL_MAP: Readonly<Record<MiniMaxScriptEmotion, string>> = {
+  calm: '平静',
+  fluent: '自然',
+  happy: '轻笑',
+  sad: '低沉',
+  angry: '冷冽',
+  fearful: '紧张',
+  disgusted: '冷笑',
+  surprised: '惊讶',
+  neutral: '平静',
+};
+
+/**
+ * 将原创小说定稿时已生成的表演剧本直接转为导演台可执行画本，无需重复拆本。
+ */
+export const buildWorkbenchStateFromChapterScript = (
+  episode: DramaEpisode,
+  chapterScript: NovelChapterScript,
+  characters: readonly DramaCharacter[]
+): EpisodeWorkbenchState => {
+  const narrator = characters.find((c) => c.roleType === 'narrator') ?? characters[0];
+  const nonNarrators = characters.filter((c) => c.id !== narrator?.id);
+
+  const lines: ScriptLine[] = chapterScript.cues.map((cue, idx) => {
+    const order = idx + 1;
+    const lineId = `${episode.id}-line-${order}`;
+    const matchedChar =
+      characters.find((c) => c.name === cue.speakerName) ??
+      (cue.speakerName.includes('旁白')
+        ? narrator
+        : (nonNarrators[idx % Math.max(1, nonNarrators.length)] ?? narrator));
+    const speakerId = matchedChar?.id ?? narrator?.id ?? 'narrator';
+    const baseDurationSec = Number(Math.max(1.8, Math.min(9.5, cue.text.length * 0.24)).toFixed(1));
+    const sfxPins: ScriptSfxPin[] = cue.sfxCue?.trim()
+      ? [
+          {
+            id: `${lineId}-sfx-inherited`,
+            name: cue.sfxCue.trim().slice(0, 12),
+            icon: 'AudioWaveform',
+            offsetSec: 0.2,
+            durationSec: 1.6,
+            volume: 0.84,
+          },
+        ]
+      : guessSfxFromText(cue.text, lineId);
+
+    return {
+      id: lineId,
+      order,
+      speakerId,
+      emotion: MINIMAX_EMOTION_LABEL_MAP[cue.emotion] ?? '平静',
+      text: cue.text,
+      speed: 1,
+      baseDurationSec,
+      durationSec: baseDurationSec,
+      gapSec: cue.speakerName.includes('旁白') ? 0.55 : 0.45,
+      startSec: 0,
+      takes: [{ version: 1, label: '继承剧本初版', durationSec: baseDurationSec, createdAt: '刚刚' }],
+      activeTakeVersion: 1,
+      audioState: 'pending',
+      sfxPins,
+    };
+  });
+
+  recalculateTimeline(lines);
+
+  const bgmSegments: EpisodeBgmSegment[] = [
+    {
+      id: 'bgm-inherited-1',
+      name: chapterScript.overallBgm?.trim().slice(0, 18) || '氛围 · 叙事铺底',
+      mood: '铺垫',
+      fromLineOrder: 1,
+      toLineOrder: null,
+      color: '#60a5fa',
+      volume: 0.44,
+    },
+  ];
+
+  const sfxCount = lines.reduce((sum, item) => sum + item.sfxPins.length, 0);
+
+  return {
+    isParsed: true,
+    lines,
+    ambient: {
+      id: 'amb-inherited',
+      name: /雨/.test(episode.sourceText) ? '细雨环境 · 全集底噪' : '室内环境声 · 全集底噪',
+      icon: 'CloudRain',
+      volume: 0.34,
+      enabled: true,
+    },
+    bgmSegments,
+    messages: [
+      {
+        id: `msg-inherit-${Date.now()}`,
+        role: 'assistant',
+        content: `已直接继承原创小说定稿剧本（共 ${lines.length} 句表演台词、${sfxCount} 处音效锚点，符合 MiniMax Speech 2.8 规范），无需重复拆本；你可以直接试听、微调戏感或开始合成。`,
+        traces: [
+          { tool: '剧本继承', summary: `同步原小说定稿剧本 ${lines.length} 条台词与情绪标记` },
+          { tool: '角色对齐', summary: `绑定本剧 ${characters.length} 位角色与对应音色` },
+          { tool: '声场预置', summary: `载入 ${sfxCount} 处音效落点与 BGM 闪避包络` },
+        ],
+        createdAt: '刚刚',
+      },
+    ],
+    versions: [
+      { id: 'v1', label: 'v1', note: '继承原创小说定稿剧本', createdAt: '刚刚', lines: structuredClone(lines) },
+    ],
+    activeVersionId: 'v1',
+  };
+};
+
 /**
  * 为尚未拆解的章节创建空画本，各单集不共享数组。
  */
@@ -676,5 +861,177 @@ export const buildDirectorDraftFromPrompt = (
       status: 'pending',
       changes,
     },
+  };
+};
+
+/**
+ * 外部剧本模式一键填入的体验范例（同时包含已匹配内置音效与待补音效，便于完整体验预览闭环）
+ */
+export const EXTERNAL_SCRIPT_SAMPLE_TEXT = `雨下到三更，木门被缓缓推开，一阵湿冷的穿堂风卷进客栈大堂。
+掌柜手里的瓷碗啪地一声摔碎在青石板上，碎片滚到台阶边。
+“客官这么晚敲门，是打尖，还是来讨旧账的？”
+门外的人迈步踏上石阶，鞋底沾着泥水，只冷笑了一声。
+“账簿都在你柜台底下压着，不如翻出来咱们当面对清楚。”
+话音未落，远天恰巧滚过一声闷雷，屋里烛火猛地晃了一晃。`;
+
+/**
+ * 在外部剧本预览页中按自然语言指令就地微调剧本草案（不触发合成扣费），返回实际变更说明。
+ */
+export const applyScriptPreviewAiInstruction = (
+  state: EpisodeWorkbenchState,
+  characters: readonly DramaCharacter[],
+  instruction: string,
+  sfxCatalog: readonly SfxAssetItem[],
+  bgmCatalog: readonly BgmAssetItem[]
+): { reply: string; changedCount: number } => {
+  const prompt = instruction.trim();
+  const summaries: string[] = [];
+  if (!prompt || state.lines.length === 0) {
+    return { reply: '请告诉我具体想调整哪一句的说话人、情绪、气口停顿、音效或背景音乐。', changedCount: 0 };
+  }
+
+  const numMatch = prompt.match(/第\s*(\d+)\s*句/);
+  const targetLine = numMatch
+    ? state.lines.find((line) => line.order === Number(numMatch[1]))
+    : /最后一句|结尾|高潮/.test(prompt)
+      ? state.lines.at(-1)
+      : state.lines[0];
+
+  // 1. 全集气口收紧 / 放缓
+  if (/气口.*(收紧|紧凑|短)|节奏.*紧凑/.test(prompt)) {
+    state.lines.forEach((line) => {
+      line.gapSec = Number(Math.max(0.2, line.gapSec * 0.8).toFixed(2));
+    });
+    summaries.push('已将全集对话气口整体收紧 20%');
+  } else if (/气口.*(放慢|拉长|留白)|节奏.*慢/.test(prompt)) {
+    state.lines.forEach((line) => {
+      line.gapSec = Number(Math.min(1.8, line.gapSec * 1.25).toFixed(2));
+    });
+    summaries.push('已为全集台词增加 25% 留白停顿');
+  }
+
+  // 2. 语速整体或单句调节
+  if (/语速.*(快|加快|提速)/.test(prompt)) {
+    const scope = numMatch && targetLine ? [targetLine] : state.lines;
+    scope.forEach((line) => {
+      line.speed = Number(Math.min(1.25, (line.speed || 1) + 0.08).toFixed(2));
+    });
+    summaries.push(numMatch && targetLine ? `第 ${targetLine.order} 句语速加快` : '全集语速微调加快');
+  } else if (/语速.*(慢|放缓)/.test(prompt)) {
+    const scope = numMatch && targetLine ? [targetLine] : state.lines;
+    scope.forEach((line) => {
+      line.speed = Number(Math.max(0.8, (line.speed || 1) - 0.08).toFixed(2));
+    });
+    summaries.push(numMatch && targetLine ? `第 ${targetLine.order} 句语速放缓` : '全集语速放缓');
+  }
+
+  // 3. 切换某句角色归属
+  if (targetLine && /改给|换成|改成.*说|说话人/.test(prompt)) {
+    const matchedChar = characters.find((c) => c.name && prompt.includes(c.name));
+    if (matchedChar && matchedChar.id !== targetLine.speakerId) {
+      targetLine.speakerId = matchedChar.id;
+      targetLine.confidence = undefined;
+      summaries.push(`第 ${targetLine.order} 句说话人已改为「${matchedChar.name}」`);
+    }
+  }
+
+  // 4. 情绪调整（支持针对旁白批量或单句）
+  const matchedEmotion = EMOTION_PRESETS.find((emo) => prompt.includes(emo));
+  if (matchedEmotion) {
+    if (/旁白/.test(prompt) && !numMatch) {
+      const narrator = characters.find((c) => c.roleType === 'narrator');
+      if (narrator) {
+        let count = 0;
+        state.lines.forEach((line) => {
+          if (line.speakerId === narrator.id) {
+            line.emotion = matchedEmotion;
+            count += 1;
+          }
+        });
+        if (count > 0) summaries.push(`全部 ${count} 句旁白情绪已调为「${matchedEmotion}」`);
+      }
+    } else if (targetLine) {
+      targetLine.emotion = matchedEmotion;
+      summaries.push(`第 ${targetLine.order} 句情绪已调为「${matchedEmotion}」`);
+    }
+  }
+
+  // 5. 背景音乐切换
+  if (/bgm|背景音乐|配乐/i.test(prompt)) {
+    const matchedBgm = bgmCatalog.find((b) => prompt.includes(b.mood) || prompt.includes(b.name));
+    if (matchedBgm && state.bgmSegments.length > 0) {
+      const segIdx = /第\s*2\s*段|后半/.test(prompt) && state.bgmSegments.length > 1 ? 1 : 0;
+      const seg = state.bgmSegments[segIdx];
+      if (seg) {
+        seg.name = matchedBgm.name;
+        seg.mood = matchedBgm.mood;
+        seg.assetId = matchedBgm.id;
+        summaries.push(`第 ${segIdx + 1} 段背景音乐已切换为「${matchedBgm.name}（${matchedBgm.mood}）」`);
+      }
+    }
+  }
+
+  // 6. 增删音效
+  if (targetLine && /去掉.*音效|删除.*音效|移除.*音效/.test(prompt)) {
+    if (targetLine.sfxPins.length > 0) {
+      const count = targetLine.sfxPins.length;
+      targetLine.sfxPins = [];
+      summaries.push(`已移除第 ${targetLine.order} 句的 ${count} 处音效`);
+    }
+  } else if (
+    targetLine &&
+    /加|补|插入|加上/.test(prompt) &&
+    /音效|雷|门|脚步|心跳|刀|剑|雨|火|瓷碗|警笛|火车/.test(prompt)
+  ) {
+    const matchedAsset = sfxCatalog.find(
+      (asset) =>
+        prompt.includes(asset.name) ||
+        prompt.includes(asset.object) ||
+        asset.keywords.some((kw) => kw.length >= 2 && prompt.includes(kw))
+    );
+    if (matchedAsset) {
+      targetLine.sfxPins.push({
+        id: `sfx-prev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: matchedAsset.name,
+        icon: matchedAsset.icon,
+        offsetSec: Number((targetLine.durationSec * 0.6).toFixed(1)),
+        durationSec: matchedAsset.durationSec,
+        volume: 0.85,
+        assetId: matchedAsset.id,
+      });
+      summaries.push(`已在第 ${targetLine.order} 句挂载本地库音效「${matchedAsset.name}」`);
+    } else {
+      const customName = /瓷碗/.test(prompt)
+        ? '瓷碗摔碎'
+        : /火车|汽笛/.test(prompt)
+          ? '火车鸣笛'
+          : /警笛/.test(prompt)
+            ? '远处警笛'
+            : '定制环境音效';
+      targetLine.sfxPins.push({
+        id: `sfx-prev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: customName,
+        icon: 'AlertTriangle',
+        offsetSec: Number((targetLine.durationSec * 0.6).toFixed(1)),
+        durationSec: 2.0,
+        volume: 0.85,
+      });
+      summaries.push(`已在第 ${targetLine.order} 句加入「${customName}」（当前未命中本地库，已标黄「待补素材」）`);
+    }
+  }
+
+  // 兜底：若指令偏泛化，默认强化戏剧节奏
+  if (summaries.length === 0 && targetLine) {
+    targetLine.emotion = targetLine.emotion === '紧张' ? '凝重' : '紧张';
+    targetLine.gapSec = Number(Math.max(0.3, targetLine.gapSec - 0.1).toFixed(2));
+    summaries.push(
+      `已润色第 ${targetLine.order} 句表演张力（情绪 →「${targetLine.emotion}」，气口收紧至 ${targetLine.gapSec}s）`
+    );
+  }
+
+  recalculateTimeline(state.lines);
+  return {
+    reply: `${summaries.join('；')}。你可以继续输入微调，满意后点击右下角「确认剧本，进入合成」。`,
+    changedCount: summaries.length,
   };
 };

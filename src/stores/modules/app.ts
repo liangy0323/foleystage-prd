@@ -1,9 +1,15 @@
 import { DEFAULT_WORKSPACE_ROOT } from '@/constants';
 import { useDramaDrafts } from './drama-drafts';
 import { useNovelDrafts } from './novel-drafts';
-import { formatChapterHeading, renderNovelBookMarkdown, stripChapterIndexPrefix } from '@/engine/novel-quality';
+import {
+  buildChapterScriptFromProse,
+  formatChapterHeading,
+  renderNovelBookMarkdown,
+  stripChapterIndexPrefix,
+} from '@/engine/novel-quality';
 import type {
   CreateClonedVoiceInput,
+  CreateDesignedVoiceInput,
   CreateDramaInput,
   CreateNovelInput,
   DramaCharacterDraft,
@@ -11,11 +17,13 @@ import type {
   DramaProject,
   EpisodeWorkbenchState,
   NovelChapter,
+  NovelChapterScript,
   NovelConfirmedFact,
   NovelOutlineRole,
   NovelProject,
   NovelSceneCard,
   UpdateClonedVoiceInput,
+  UpdateDesignedVoiceInput,
   UpdateNovelInput,
   VoiceActorOption,
   VoiceBindingRef,
@@ -36,6 +44,79 @@ const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 const createInitialVoiceActors = (): VoiceActorOption[] => [
   {
+    id: 'voice-design-innkeeper',
+    label: '微哑带笑掌柜女声（设计）',
+    provider: TTS_PROVIDER,
+    gender: 'female',
+    ageGroup: 'middle',
+    style: '三十多岁江湖女掌柜，嗓音微哑温润，尾音带三分笑意与试探感',
+    source: 'design',
+    language: 'zh',
+    designMeta: {
+      remoteVoiceId: 'ttv-voice-20261218-rb04',
+      prompt:
+        '35岁中国女性，江湖客栈女掌柜，嗓音微哑温润有厚度，语速从容不急，尾音带三分笑意与若有似无的试探感，近场自然聊天质感，吐字清晰松弛。',
+      previewText: '哟，二位大人还在忙活呢？外头雨越下越大，我顺手温了壶老酒……顺道打听一句，那具无名尸，可认出是谁了？',
+      previewDurationSec: 11,
+      aigcWatermark: false,
+      activationStatus: 'activated',
+      linkedNovelId: 'novel-rainy-blade',
+      linkedNovelTitle: '雨夜刀声',
+      linkedCharacterId: 'nc-4',
+      linkedCharacterName: '老板娘',
+      updatedAt: '昨天',
+    },
+  },
+  {
+    id: 'voice-design-sister',
+    label: '冷静隐忍孤女声线（设计）',
+    provider: TTS_PROVIDER,
+    gender: 'female',
+    ageGroup: 'young',
+    style: '二十出头清冷克制女声，短句干脆，压低气声时有紧绷张力',
+    source: 'design',
+    language: 'zh',
+    designMeta: {
+      remoteVoiceId: 'ttv-voice-20261220-dk01',
+      prompt:
+        '22岁中国女性，外柔内狠的逃亡孤女，中低音区清亮克制，语速偏稳，短句落地干脆，收尾利落不拖音，贴近麦克风自然对白感。',
+      previewText: '您上个月来吃过他的丧席，还问我？两文渡钱就在案上，劳烦老周早些开牌放行。',
+      previewDurationSec: 8,
+      aigcWatermark: false,
+      activationStatus: 'draft_trial',
+      expiresAtMs: Date.now() + FIVE_DAYS_MS,
+      linkedNovelId: 'novel-ferry-two-coins',
+      linkedNovelTitle: '渡口两文钱',
+      linkedCharacterId: 'nc-dk-1',
+      linkedCharacterName: '姐姐（我）',
+      updatedAt: '2 小时前',
+    },
+  },
+  {
+    id: 'voice-design-ferry-oldman',
+    label: '油滑渡口老船头（设计）',
+    provider: TTS_PROVIDER,
+    gender: 'male',
+    ageGroup: 'elder',
+    style: '五十多岁江湖摆渡人，略带沙哑烟嗓，说话慢半拍爱留余地',
+    source: 'design',
+    language: 'zh',
+    designMeta: {
+      remoteVoiceId: 'ttv-voice-20261210-dk02',
+      prompt:
+        '55岁中国男性，守渡二十年的老船头，声音略带沙哑颗粒感，语气圆滑不紧不慢，习惯拉长句中气口试探对方，生活化自然口语感。',
+      previewText: '活人两文，死人免钱。小姑娘，这雨越下越大……里头那个，多大了？',
+      previewDurationSec: 7,
+      aigcWatermark: false,
+      activationStatus: 'expired',
+      linkedNovelId: 'novel-ferry-two-coins',
+      linkedNovelTitle: '渡口两文钱',
+      linkedCharacterId: 'nc-dk-2',
+      linkedCharacterName: '老周',
+      updatedAt: '8 天前',
+    },
+  },
+  {
     id: 'voice-narrator-deep',
     label: '演播男声 · 低沉稳重',
     provider: TTS_PROVIDER,
@@ -43,6 +124,9 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'middle',
     style: '长篇叙事、沉稳克制、停顿考究',
     source: 'preset',
+    language: 'zh',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'Chinese (Mandarin)_Sincere_Adult',
   },
   {
     id: 'voice-narrator-warm',
@@ -52,6 +136,9 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'young',
     style: '娓娓道来、细腻克制、适合志怪与情感线',
     source: 'preset',
+    language: 'zh',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'Chinese (Mandarin)_Lyrical_Voice',
   },
   {
     id: 'voice-male-lead-cold',
@@ -61,6 +148,7 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'young',
     style: '冷峻少言、带三分讽意与气息感',
     source: 'clone',
+    language: 'zh',
     cloneMeta: {
       remoteVoiceId: 'fs_clone_m8k2p1_a4f9',
       model: 'speech-2.8-hd',
@@ -85,6 +173,7 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'young',
     style: '书卷清朗、咬字柔和，适合古风文士或内心独白',
     source: 'clone',
+    language: 'zh',
     cloneMeta: {
       remoteVoiceId: 'fs_clone_m9n4q7_c2e1',
       model: 'speech-2.8-hd',
@@ -110,6 +199,7 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'elder',
     style: '烟嗓沧桑、节奏沉缓，适合客栈掌柜与隐世高人',
     source: 'clone',
+    language: 'zh',
     cloneMeta: {
       remoteVoiceId: 'fs_clone_l7p3x9_9b04',
       model: 'speech-2.8-turbo',
@@ -134,6 +224,9 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'middle',
     style: '语速利落、警觉坚定',
     source: 'preset',
+    language: 'zh',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'Chinese (Mandarin)_Stubborn_Friend',
   },
   {
     id: 'voice-female-lead-clear',
@@ -143,6 +236,9 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'young',
     style: '清亮干脆、情绪张力强，适合女一重场戏',
     source: 'preset',
+    language: 'zh',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'Chinese (Mandarin)_Crisp_Girl',
   },
   {
     id: 'voice-female-soft',
@@ -152,6 +248,9 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'middle',
     style: '带笑意与试探尾音、层次细腻',
     source: 'preset',
+    language: 'zh',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'Chinese (Mandarin)_Warm_Bestie',
   },
   {
     id: 'voice-youth-bright',
@@ -161,6 +260,9 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'youth',
     style: '轻快灵动、适合少年配角或灵宠',
     source: 'preset',
+    language: 'zh',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'Chinese (Mandarin)_Straightforward_Boy',
   },
   {
     id: 'voice-elder-gravel',
@@ -170,14 +272,48 @@ const createInitialVoiceActors = (): VoiceActorOption[] => [
     ageGroup: 'elder',
     style: '历经世事、适合幕后老江湖与高人',
     source: 'preset',
+    language: 'zh',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'Chinese (Mandarin)_Humorous_Elder',
+  },
+  {
+    id: 'voice-preset-broadcast-news',
+    label: '标准新闻播报男声 · 宏亮',
+    provider: TTS_PROVIDER,
+    gender: 'male',
+    ageGroup: 'middle',
+    style: '传统电台播报腔，适合片头通告或剧内广播',
+    source: 'preset',
+    language: 'zh',
+    voiceCategory: 'broadcast',
+    remoteVoiceId: 'Chinese (Mandarin)_News_Anchor',
+  },
+  {
+    id: 'voice-preset-en-narrator',
+    label: 'English Deep Narrator · Calm',
+    provider: TTS_PROVIDER,
+    gender: 'male',
+    ageGroup: 'middle',
+    style: '英文低沉叙事声线，适合外语插白或译制片段',
+    source: 'preset',
+    language: 'en',
+    voiceCategory: 'natural',
+    remoteVoiceId: 'English_Deep-Voiced_Gentleman',
   },
 ];
 
 const createSeedNovel = (raw: Omit<NovelProject, 'worldBible'>): NovelProject => {
   const novel: NovelProject = {
     ...raw,
+    stage: raw.stage ?? 'writing',
     worldBible: '',
   };
+  for (const ch of novel.chapters) {
+    if (ch.status === 'final' && ch.content.trim() && !ch.script) {
+      ch.script = buildChapterScriptFromProse(ch, novel);
+      ch.scriptGeneratedFromContent = ch.content;
+    }
+  }
   novel.worldBible = renderNovelBookMarkdown(novel);
   return novel;
 };
@@ -189,7 +325,11 @@ const initialNovels: NovelProject[] = [
     genre: '武侠悬疑',
     mode: 'original',
     pov: 'third_limited',
+    theme: '旧账翻开时，真正困住人的从不是当年那把刀，而是活下来的人各自守着的谎。',
     premise: '暴雨孤庙里，失踪三年的旧案幸存者拿着沾血名册，等来了曾亲手签发通缉令的捕头。',
+    subplot: '荒庙老板娘看似打圆场递酒，实则是当年洛阳火场负责封门的知情人，一直在等名册落地。',
+    styleGuide:
+      '明末冷峻武侠短篇风格；短句为主、少心理总结、用雨水/刀鞘/酒壶动作交代潜台词，忌现代网络口语与大段说教。',
     cost: '沈青梧必须亲手断掉赖以立身的旧刀，才能换来无辜证人脱罪。',
     endingAnchor: '沈青梧烧毁名册保住证人，陆昭凭残印重启洛阳旧案。',
     uniqueDetails: ['破庙檐角残瓦滴水砸青石的节拍', '烧刀子凉透后的辛辣回苦', '木杖敲石阶的笃笃声'],
@@ -239,6 +379,8 @@ const initialNovels: NovelProject[] = [
         persona: '克制沉稳、镜头感强',
         voiceHabits: '短句为主，重环境声留白',
         relations: '全知视角',
+        voiceId: 'voice-narrator-deep',
+        voiceLabel: '演播男声 · 低沉稳重',
       },
       {
         id: 'nc-2',
@@ -247,6 +389,8 @@ const initialNovels: NovelProject[] = [
         persona: '冷峻少言、带三分讽意',
         voiceHabits: '句尾短促，常以反问逼退对手',
         relations: '旧案幸存者，与陆昭亦敌亦友',
+        voiceId: 'voice-male-lead-cold',
+        voiceLabel: '清冷青年音 · 微哑（克隆）',
       },
       {
         id: 'nc-3',
@@ -255,6 +399,8 @@ const initialNovels: NovelProject[] = [
         persona: '警觉干练、说话干脆',
         voiceHabits: '语速利落，先下判断再留后手',
         relations: '追查旧刀下落的捕头',
+        voiceId: 'voice-male-lead-firm',
+        voiceLabel: '沉着青年男声 · 干练',
       },
       {
         id: 'nc-4',
@@ -263,6 +409,8 @@ const initialNovels: NovelProject[] = [
         persona: '圆滑试探、话里有话',
         voiceHabits: '语气温润带笑，实则套话试底',
         relations: '荒庙客栈掌柜，暗藏线索',
+        voiceId: 'voice-design-innkeeper',
+        voiceLabel: '微哑带笑掌柜女声（设计）',
       },
     ],
     chapters: [
@@ -345,7 +493,10 @@ const initialNovels: NovelProject[] = [
     genre: '古风悬疑',
     mode: 'original',
     pov: 'first',
+    theme: '规矩从来不是护着老实人的，绝境里只有敢把旁观者拖下水，才换得来半夜生路。',
     premise: '渡口收钱，活人两文，死人免钱。姐姐把活着的弟弟藏进薄棺想混过夜渡，却被渡头老周一句反问逼入死角。',
+    subplot: '老周抽屉里早藏着三张经手倒卖的假死籍，他看似拿捏姐弟，其实更怕官差查到自己头上。',
+    styleGuide: '第一人称冷峻志怪悬疑；句式短促利落，借铜钱、江风、铁尺敲棺等听觉细节推高紧迫感，严禁直白心理独白。',
     cost: '为替老周保命销册，姐姐必须冒名顶替死籍，从此再不能回乡认祖。',
     endingAnchor: '弟弟随船安然过江，渡口天亮后账簿上只多出一笔无名两文钱。',
     uniqueDetails: ['活人两文，死人免钱的渡口旧规', '老周紧张时会把收进抽屉的铜钱反复数两遍'],
@@ -387,6 +538,8 @@ const initialNovels: NovelProject[] = [
         persona: '外表温顺克制，遇险时敢反客为主拖人下水',
         voiceHabits: '短句冷静，绝不主动解释多余细节',
         relations: '冒死带弟弟逃亡的孤女',
+        voiceId: 'voice-design-sister',
+        voiceLabel: '冷静隐忍孤女声线（设计）',
       },
       {
         id: 'nc-dk-2',
@@ -695,7 +848,7 @@ export const useAppStore = defineStore('app', () => {
   };
 
   /**
-   * 查询所有正在绑定该音色的剧目与角色引用，供列表统计与删除前风险提示
+   * 查询所有正在绑定该音色的剧目与原创小说角色引用，供列表统计与删除前风险提示
    */
   const getVoiceBindings = (voiceId: string): VoiceBindingRef[] => {
     const refs: VoiceBindingRef[] = [];
@@ -703,8 +856,22 @@ export const useAppStore = defineStore('app', () => {
       for (const character of drama.characters) {
         if (character.voiceId === voiceId) {
           refs.push({
+            targetType: 'drama',
             dramaId: drama.id,
             dramaTitle: drama.title,
+            characterId: character.id,
+            characterName: character.name,
+          });
+        }
+      }
+    }
+    for (const novel of novels.value) {
+      for (const character of novel.characters) {
+        if (character.voiceId === voiceId) {
+          refs.push({
+            targetType: 'novel',
+            dramaId: novel.id,
+            dramaTitle: novel.title,
             characterId: character.id,
             characterName: character.name,
           });
@@ -843,6 +1010,160 @@ export const useAppStore = defineStore('app', () => {
     voiceActors.value.unshift(...sampleClones);
   };
 
+  /**
+   * 新增文生音色设计（MiniMax POST /v1/voice_design），支持直接与小说角色建立绑定并同步进入全局声库
+   */
+  const createDesignedVoice = (input: CreateDesignedVoiceInput): VoiceActorOption => {
+    const now = Date.now();
+    const cleanPrompt = input.prompt.trim();
+    const cleanPreview = input.previewText.trim().slice(0, 500);
+    const remoteVoiceId =
+      input.customVoiceId?.trim() || `ttv-voice-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const voice: VoiceActorOption = {
+      id: `voice-design-${now.toString(36)}`,
+      label: input.label.trim() || '未命名设计音色',
+      provider: TTS_PROVIDER,
+      gender: input.gender,
+      ageGroup: input.ageGroup,
+      style: cleanPrompt.slice(0, 60) || '文生定制角色音色',
+      source: 'design',
+      language: 'zh',
+      designMeta: {
+        remoteVoiceId,
+        prompt: cleanPrompt,
+        previewText: cleanPreview,
+        previewDurationSec: Math.max(4, Math.min(20, input.previewDurationSec ?? Math.ceil(cleanPreview.length / 5))),
+        aigcWatermark: Boolean(input.aigcWatermark),
+        activationStatus: 'draft_trial',
+        expiresAtMs: now + VOICE_CLONE_TRIAL_TTL_MS,
+        linkedNovelId: input.linkedNovelId,
+        linkedNovelTitle: input.linkedNovelTitle,
+        linkedCharacterId: input.linkedCharacterId,
+        linkedCharacterName: input.linkedCharacterName,
+        updatedAt: '刚刚设计',
+      },
+    };
+    voiceActors.value.unshift(voice);
+    if (input.linkedNovelId && input.linkedCharacterId) {
+      bindNovelCharacterVoice(input.linkedNovelId, input.linkedCharacterId, voice.id);
+    }
+    return voice;
+  };
+
+  /**
+   * 更新我的设计音色资料，改名时同步刷新已绑定剧目与小说角色快照
+   */
+  const updateDesignedVoice = (voiceId: string, patch: UpdateDesignedVoiceInput): void => {
+    const voice = getVoiceActorById(voiceId);
+    if (!voice || voice.source !== 'design' || !voice.designMeta) return;
+    const previousCover = voice.designMeta.coverUrl;
+    if (patch.label !== undefined && patch.label.trim()) {
+      const nextLabel = patch.label.trim();
+      voice.label = nextLabel;
+      for (const drama of dramas.value) {
+        for (const character of drama.characters) {
+          if (character.voiceId === voiceId) character.voiceLabel = nextLabel;
+        }
+      }
+      for (const novel of novels.value) {
+        let touched = false;
+        for (const character of novel.characters) {
+          if (character.voiceId === voiceId) {
+            character.voiceLabel = nextLabel;
+            touched = true;
+          }
+        }
+        if (touched) syncNovelWorldBibleProjection(novel);
+      }
+    }
+    if (patch.gender !== undefined) voice.gender = patch.gender;
+    if (patch.ageGroup !== undefined) voice.ageGroup = patch.ageGroup;
+    if (patch.prompt !== undefined && patch.prompt.trim()) {
+      voice.designMeta.prompt = patch.prompt.trim();
+      if (patch.style === undefined) voice.style = patch.prompt.trim().slice(0, 60);
+    }
+    if (patch.style !== undefined) voice.style = patch.style.trim();
+    if ('coverUrl' in patch) {
+      voice.designMeta.coverUrl = patch.coverUrl;
+      if (previousCover !== patch.coverUrl) releaseVoiceBlobUrl(previousCover);
+    }
+    voice.designMeta.updatedAt = '刚刚更新';
+  };
+
+  /**
+   * 基于本地永久留存的声学人设 Prompt 重新调用 voice_design 重建已过期音色
+   */
+  const redesignVoice = (voiceId: string): VoiceActorOption | undefined => {
+    const voice = getVoiceActorById(voiceId);
+    if (!voice?.designMeta) return undefined;
+    voice.designMeta.remoteVoiceId = `ttv-voice-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    voice.designMeta.activationStatus = 'draft_trial';
+    voice.designMeta.expiresAtMs = Date.now() + VOICE_CLONE_TRIAL_TTL_MS;
+    voice.designMeta.updatedAt = '刚刚重新生成';
+    return voice;
+  };
+
+  /**
+   * 删除我的设计音色，同时解绑全部受影响的剧目与小说角色
+   */
+  const deleteDesignedVoice = (voiceId: string): void => {
+    const voice = getVoiceActorById(voiceId);
+    if (!voice || voice.source !== 'design') return;
+    releaseVoiceBlobUrl(voice.designMeta?.coverUrl);
+    releaseVoiceBlobUrl(voice.designMeta?.previewAudioUrl);
+    for (const drama of dramas.value) {
+      for (const character of drama.characters) {
+        if (character.voiceId === voiceId) {
+          character.voiceId = '';
+          character.voiceLabel = '暂未绑定音色';
+          character.ttsEngine = '';
+        }
+      }
+    }
+    for (const novel of novels.value) {
+      let touched = false;
+      for (const character of novel.characters) {
+        if (character.voiceId === voiceId) {
+          character.voiceId = undefined;
+          character.voiceLabel = undefined;
+          touched = true;
+        }
+      }
+      if (touched) syncNovelWorldBibleProjection(novel);
+    }
+    voiceActors.value = voiceActors.value.filter((item) => item.id !== voiceId);
+  };
+
+  /**
+   * 恢复示例设计音色，供原型空态预览复原
+   */
+  const restoreSampleDesignedVoices = (): void => {
+    if (voiceActors.value.some((item) => item.source === 'design')) return;
+    const sampleDesigns = createInitialVoiceActors().filter((item) => item.source === 'design');
+    voiceActors.value.unshift(...sampleDesigns);
+  };
+
+  /**
+   * 为原创小说中的指定角色绑定或更换音色，同步更新 book.md 档案并在后续建剧时自动继承
+   */
+  const bindNovelCharacterVoice = (novelId: string, characterId: string, voiceId: string): void => {
+    const novel = getNovelById(novelId);
+    const char = novel?.characters.find((item) => item.id === characterId);
+    if (!novel || !char) return;
+    if (!voiceId) {
+      char.voiceId = undefined;
+      char.voiceLabel = undefined;
+    } else {
+      const voice = getVoiceActorById(voiceId);
+      if (!voice) return;
+      char.voiceId = voice.id;
+      char.voiceLabel = voice.label;
+    }
+    syncNovelWorldBibleProjection(novel);
+    novel.updatedAt = '刚刚更新';
+    markEdit(novelId);
+  };
+
   const toggleSidebar = (): void => {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
   };
@@ -974,8 +1295,12 @@ export const useAppStore = defineStore('app', () => {
       coverUrl: input.coverUrl,
       genre: input.genre.trim() || '悬疑故事',
       mode: input.mode ?? 'original',
+      stage: input.stage ?? 'writing',
       pov: input.pov ?? 'third_limited',
+      theme: input.theme?.trim() || undefined,
       premise: input.premise?.trim() || undefined,
+      subplot: input.subplot?.trim() || undefined,
+      styleGuide: input.styleGuide?.trim() || undefined,
       cost: input.cost?.trim() || undefined,
       endingAnchor: input.endingAnchor?.trim() || undefined,
       uniqueDetails: input.uniqueDetails?.map((item) => item.trim()).filter(Boolean) ?? [],
@@ -1010,8 +1335,12 @@ export const useAppStore = defineStore('app', () => {
     const previousCover = novel.coverUrl;
     if (patch.title !== undefined && patch.title.trim()) novel.title = patch.title.trim();
     if (patch.genre !== undefined && patch.genre.trim()) novel.genre = patch.genre.trim();
+    if (patch.stage !== undefined) novel.stage = patch.stage;
     if (patch.pov !== undefined) novel.pov = patch.pov;
+    if (patch.theme !== undefined) novel.theme = patch.theme.trim() || undefined;
     if (patch.premise !== undefined) novel.premise = patch.premise.trim() || undefined;
+    if (patch.subplot !== undefined) novel.subplot = patch.subplot.trim() || undefined;
+    if (patch.styleGuide !== undefined) novel.styleGuide = patch.styleGuide.trim() || undefined;
     if (patch.cost !== undefined) novel.cost = patch.cost.trim() || undefined;
     if (patch.endingAnchor !== undefined) novel.endingAnchor = patch.endingAnchor.trim() || undefined;
     if (patch.authorNotes !== undefined) novel.authorNotes = patch.authorNotes.trim() || undefined;
@@ -1296,6 +1625,8 @@ export const useAppStore = defineStore('app', () => {
     );
     chapter.finalizedContent = chapter.content;
     chapter.outlineStale = false;
+    chapter.script = buildChapterScriptFromProse(chapter, novel);
+    chapter.scriptGeneratedFromContent = chapter.content;
 
     const normalizedFact =
       typeof factInput === 'string'
@@ -1347,6 +1678,35 @@ export const useAppStore = defineStore('app', () => {
       { source: 'human', summary: `回退至 v${target.revision}`, saveVersion: true }
     );
     return true;
+  };
+
+  /**
+   * 基于当前原文重新生成单集有声剧剧本（用于左侧「重写剧本」或正文改动后再次定稿）
+   */
+  const regenerateChapterScript = (novelId: string, chapterId: string): NovelChapterScript | undefined => {
+    const novel = getNovelById(novelId);
+    const chapter = novel?.chapters.find((item) => item.id === chapterId);
+    if (!novel || !chapter || !chapter.content.trim()) return undefined;
+    const nextScript = buildChapterScriptFromProse(chapter, novel);
+    chapter.script = nextScript;
+    chapter.scriptGeneratedFromContent = chapter.content;
+    chapter.updatedAt = '刚刚更新剧本';
+    novel.updatedAt = '刚刚更新';
+    markEdit(novelId, 'chapters', chapterId);
+    return nextScript;
+  };
+
+  /**
+   * 仅更新单集有声剧剧本（严格作用域隔离：绝不改动章节原文 content）
+   */
+  const updateChapterScript = (novelId: string, chapterId: string, nextScript: NovelChapterScript): void => {
+    const novel = getNovelById(novelId);
+    const chapter = novel?.chapters.find((item) => item.id === chapterId);
+    if (!novel || !chapter) return;
+    chapter.script = { ...nextScript, updatedAt: '刚刚调整' };
+    chapter.updatedAt = '刚刚调整剧本';
+    novel.updatedAt = '刚刚更新';
+    markEdit(novelId, 'chapters', chapterId);
   };
 
   /**
@@ -1629,6 +1989,12 @@ export const useAppStore = defineStore('app', () => {
     recloneVoice,
     deleteClonedVoice,
     restoreSampleClonedVoices,
+    createDesignedVoice,
+    updateDesignedVoice,
+    redesignVoice,
+    deleteDesignedVoice,
+    restoreSampleDesignedVoices,
+    bindNovelCharacterVoice,
     getNovelById,
     getDramaById,
     getEpisodeById,
@@ -1646,6 +2012,8 @@ export const useAppStore = defineStore('app', () => {
     updateNovelChapter,
     finalizeNovelChapter,
     restoreChapterVersion,
+    regenerateChapterScript,
+    updateChapterScript,
     recordNovelAiDecision,
     createDramaWithCast,
     updateDramaInfo,

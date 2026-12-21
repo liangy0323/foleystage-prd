@@ -1,5 +1,106 @@
 @use '../../assets/styles/modules/drama' as drama;
 
+.novel-ideas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-xl);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  &__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+
+  &__hint {
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+  }
+
+  &__list {
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+}
+
+.novel-idea-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-field);
+  border: 1px solid var(--border-subtle);
+
+  &__body {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  &__top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__title {
+    font-size: var(--font-size-base);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  &__tag {
+    padding: 1px 7px;
+    border-radius: var(--radius-xs);
+    font-size: var(--font-size-xs);
+    color: var(--color-novel);
+    background-color: var(--bg-novel);
+  }
+
+  &__meta {
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+  }
+
+  &__summary {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  &__resume {
+    @include drama.entry;
+  }
+}
+
 .novel-hub {
   flex: 1;
   display: flex;
@@ -129,21 +230,6 @@
     }
   }
 
-  &__link-tag {
-    flex: none;
-    margin-right: 8px;
-    padding: 3px 8px;
-    border-radius: var(--radius-xs);
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-    background: var(--bg-subtle);
-
-    &--linked {
-      color: var(--color-primary);
-      background: var(--color-primary-soft);
-    }
-  }
-
   &__action {
     @include drama.entry;
 
@@ -156,10 +242,6 @@
   .novel-row {
     gap: 10px;
 
-    &__link-tag {
-      margin-right: 2px;
-    }
-
     &__meta span:last-child {
       display: none;
     }
@@ -168,10 +250,6 @@
 
 @container (max-width: 620px) {
   .novel-row {
-    &__link-tag {
-      display: none;
-    }
-
     &__meta span:nth-child(n + 3) {
       display: none;
     }

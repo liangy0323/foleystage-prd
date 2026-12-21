@@ -6,6 +6,7 @@ import type {
   NovelConfirmedFact,
   NovelLintIssue,
   NovelOutlineRole,
+  NovelPov,
   NovelProject,
   NovelSceneCard,
   NovelThreadLink,
@@ -75,13 +76,13 @@ export const formatChapterHeading = (index: number, title: string): string => {
 };
 
 /**
- * 判断章节对外展示的状态标识：未写 / 草稿 / 定稿 / 定稿后有修改
+ * 判断章节对外展示的状态标识：未开始 / 草稿 / 定稿 / 定稿后有修改
  */
 export const getChapterDisplayStatus = (
   chapter: Pick<NovelChapter, 'content' | 'status' | 'finalizedContent'>
 ): { code: 'empty' | 'draft' | 'final' | 'final-edited'; label: string } => {
   if (!chapter.content.trim()) {
-    return { code: 'empty', label: '未写' };
+    return { code: 'empty', label: '未开始' };
   }
   if (chapter.status === 'final') {
     if (chapter.finalizedContent !== undefined && chapter.finalizedContent !== chapter.content) {
@@ -466,13 +467,16 @@ export const runNovelChapterLint = (
 };
 
 /**
- * 组装可读的本地 book.md 档案（由结构化字段 + 自由笔记单向投影，不含可手改分章大纲）
+ * 组装可读的本地 book.md 档案（覆盖 PRD 2.0 全部 10 个核心维度 + 已定事实 + 自由笔记）
  */
 export const buildNovelBookMarkdown = (input: {
   title: string;
   genre: string;
   pov?: 'third_limited' | 'first';
+  theme?: string;
   premise?: string;
+  subplot?: string;
+  styleGuide?: string;
   cost?: string;
   endingAnchor?: string;
   uniqueDetails?: readonly string[];
@@ -482,14 +486,15 @@ export const buildNovelBookMarkdown = (input: {
   threads?: readonly NovelThreadLink[];
   openThreads?: readonly string[];
   authorNotes?: string;
-  chapters?: readonly NovelChapter[];
+  chapters?: readonly Pick<NovelChapter, 'id' | 'index' | 'title' | 'sceneCard' | 'role' | 'isKeyTurn'>[];
 }): string => {
   const povLabel = input.pov === 'first' ? '第一人称' : '第三人称有限视角';
   const details = (input.uniqueDetails ?? []).map((item) => item.trim()).filter(Boolean);
   const chars = input.characters ?? [];
+  const chapters = input.chapters ?? [];
 
   const chapterIndexMap = new Map<string, number>();
-  for (const ch of input.chapters ?? []) {
+  for (const ch of chapters) {
     chapterIndexMap.set(ch.id, ch.index);
   }
 
@@ -508,7 +513,7 @@ export const buildNovelBookMarkdown = (input: {
       factLines.push(`- ${item}`);
     }
   } else {
-    factLines.push('- 暂无已定稿事实；章节定稿并确认正文原句后将在此增量记录');
+    factLines.push('- 暂无已定稿事实；章节定稿后将自动同步关键剧情锚点');
   }
 
   const threadLines: string[] = [];
@@ -516,7 +521,7 @@ export const buildNovelBookMarkdown = (input: {
     for (const link of input.threads) {
       const setupNo = chapterIndexMap.get(link.setupChapterId);
       const payoffNo = link.payoffChapterId ? chapterIndexMap.get(link.payoffChapterId) : undefined;
-      const span = setupNo ? `（埋于第 ${setupNo} 章${payoffNo ? ` → 预计第 ${payoffNo} 章回应` : ''}）` : '';
+      const span = setupNo ? `（埋于第 ${setupNo} 章${payoffNo ? ` → 预计第 ${payoffNo} 章回收` : ''}）` : '';
       threadLines.push(`- [${link.resolved ? 'x' : ' '}] ${link.label}${span}`);
     }
   } else if (input.openThreads && input.openThreads.length > 0) {
@@ -524,8 +529,18 @@ export const buildNovelBookMarkdown = (input: {
       threadLines.push(`- [ ] ${item}`);
     }
   } else {
-    threadLines.push('- [ ] 暂未登记特定伏笔（可在全书大纲视图按需标记）');
+    threadLines.push('- [ ] 待补（可在构思对话或大纲页随时登记伏笔与回收章）');
   }
+
+  const outlineLines: string[] =
+    chapters.length > 0
+      ? chapters.map((ch) => {
+          const turn = ch.sceneCard?.turn?.trim();
+          const hook = ch.sceneCard?.exitHook?.trim();
+          const summary = turn || hook || '待补本章核心事件';
+          return `- **${formatChapterHeading(ch.index, ch.title)}**：${summary}${hook && turn ? `（钩子：${hook}）` : ''}`;
+        })
+      : ['- 待补（推荐规划 6–8 章紧凑故事脉络）'];
 
   const lines: string[] = [
     `# 《${input.title.trim() || '未命名原创小说'}》故事档案（book.md）`,
@@ -533,37 +548,125 @@ export const buildNovelBookMarkdown = (input: {
     `- 题材：${input.genre || '悬疑故事'}`,
     `- 叙事视角：${povLabel}`,
     '',
-    '## 故事核、代价与暂定结局',
-    input.premise?.trim() || '待补充一句核心冲突。',
-    '',
+    '## 1. 立意与核心骨架',
+    `- 立意：${input.theme?.trim() || '待补（一句话核心表达）'}`,
+    `- 主线：${input.premise?.trim() || '待补（主角核心目标与阻力）'}`,
+    `- 暗线：${input.subplot?.trim() || '待补（表面事件背后的真相或双线交汇）'}`,
     `- 主角代价：${input.cost?.trim() || '待定'}`,
-    `- 暂定结局：${input.endingAnchor?.trim() || '待定（写作过程中可随时修订）'}`,
+    `- 暂定结局：${input.endingAnchor?.trim() || '待定（标防剧透，写作过程中可随时修订）'}`,
     '',
-    '## 作者独有素材（生成时须保留，不得平均化改写）',
-    ...(details.length > 0
-      ? details.map((item) => `- ${item}`)
-      : ['- （暂未填写，可在写作中随时补充亲历细节或行业门道）']),
-    '',
-    '## 核心人物与说话风格',
+    '## 2. 角色清单、性格与口癖',
     ...(chars.length > 0
       ? chars.map(
           (ch) =>
-            `- **${ch.name}**：${ch.persona}${ch.voiceHabits ? `；口癖与声线：${ch.voiceHabits}` : ''}${ch.relations ? `（${ch.relations}）` : ''}`
+            `- **${ch.name}**：${ch.persona}${ch.voiceHabits ? `；口癖与声线：${ch.voiceHabits}` : ''}${ch.relations ? `（${ch.relations}）` : ''}${ch.voiceLabel ? `｜已绑音色：${ch.voiceLabel}` : ''}`
         )
       : ['- **旁白**：克制沉稳、镜头感强']),
     '',
-    '## 已定事实（含正文原句依据与人物认知括注）',
-    ...factLines,
+    '## 3. 章节大纲（脉络）',
+    ...outlineLines,
     '',
-    '## 未回收线索与伏笔',
+    '## 4. 伏笔设计',
     ...threadLines,
+    '',
+    '## 5. 文风设计',
+    input.styleGuide?.trim() || '待补（基调、句式长短、描写密度与禁忌词；可在对话中让 Agent 联网参考风格技法）',
+    '',
+    '## 6. 声音 / 场景锚点（有声剧同源）',
+    ...(details.length > 0
+      ? details.map((item) => `- ${item}`)
+      : ['- 待补（2–4 个贯穿全书的标志性听觉意象，如雨声、铜钱声、木杖敲石阶声）']),
+    '',
+    '## 7. 已定事实（正文依据）',
+    ...factLines,
   ];
 
   if (input.authorNotes?.trim()) {
-    lines.push('', '## 作者自由设定与笔记', input.authorNotes.trim());
+    lines.push('', '## 8. 作者自由设定与笔记', input.authorNotes.trim());
   }
 
   return lines.join('\n');
+};
+
+/**
+ * 从用户手工编辑的 book.md 原文中解析核心结构化字段，保持原文编辑与 10 维度校验/落库同步。
+ */
+export const parseBookMarkdownPatch = (
+  raw: string
+): Partial<{
+  title: string;
+  pov: NovelPov;
+  theme: string;
+  premise: string;
+  subplot: string;
+  cost: string;
+  endingAnchor: string;
+  styleGuide: string;
+  uniqueDetails: string[];
+  authorNotes: string;
+}> => {
+  const patch: Partial<{
+    title: string;
+    pov: NovelPov;
+    theme: string;
+    premise: string;
+    subplot: string;
+    cost: string;
+    endingAnchor: string;
+    styleGuide: string;
+    uniqueDetails: string[];
+    authorNotes: string;
+  }> = {};
+
+  const titleMatch = raw.match(/^#\s*《([^》\n]+)》/m);
+  if (titleMatch?.[1]?.trim()) {
+    patch.title = titleMatch[1].trim();
+  }
+
+  const povMatch = raw.match(/^-\s*叙事视角：([^\n]+)$/m);
+  if (povMatch?.[1]) {
+    patch.pov = povMatch[1].includes('第一人称') ? 'first' : 'third_limited';
+  }
+
+  const pickBullet = (label: string): string | undefined => {
+    const matched = raw.match(new RegExp(`^-\\s*${label}：(.*)$`, 'm'));
+    if (!matched) return undefined;
+    const value = matched[1]?.trim() ?? '';
+    return /^(?:待补|待定)/.test(value) ? '' : value;
+  };
+
+  const theme = pickBullet('立意');
+  if (theme !== undefined) patch.theme = theme;
+  const premise = pickBullet('主线');
+  if (premise !== undefined) patch.premise = premise;
+  const subplot = pickBullet('暗线');
+  if (subplot !== undefined) patch.subplot = subplot;
+  const cost = pickBullet('主角代价');
+  if (cost !== undefined) patch.cost = cost;
+  const endingAnchor = pickBullet('暂定结局');
+  if (endingAnchor !== undefined) patch.endingAnchor = endingAnchor;
+
+  const styleSection = raw.match(/##\s*5\.\s*文风设计\s*\r?\n([\s\S]*?)(?:\r?\n##\s|$)/);
+  if (styleSection) {
+    const value = styleSection[1]?.trim() ?? '';
+    patch.styleGuide = value.startsWith('待补') ? '' : value;
+  }
+
+  const detailsSection = raw.match(/##\s*6\.\s*声音\s*\/\s*场景锚点[^\r\n]*\r?\n([\s\S]*?)(?:\r?\n##\s|$)/);
+  if (detailsSection) {
+    const items = (detailsSection[1] ?? '')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^-\s*/, '').trim())
+      .filter((line) => line.length > 0 && !line.startsWith('待补'));
+    patch.uniqueDetails = items;
+  }
+
+  const notesSection = raw.match(/##\s*8\.\s*作者自由设定与笔记\s*\r?\n([\s\S]*?)$/);
+  if (notesSection) {
+    patch.authorNotes = notesSection[1]?.trim() ?? '';
+  }
+
+  return patch;
 };
 
 /**
@@ -574,7 +677,10 @@ export const renderNovelBookMarkdown = (novel: NovelProject): string =>
     title: novel.title,
     genre: novel.genre,
     pov: novel.pov,
+    theme: novel.theme,
     premise: novel.premise,
+    subplot: novel.subplot,
+    styleGuide: novel.styleGuide,
     cost: novel.cost,
     endingAnchor: novel.endingAnchor,
     uniqueDetails: novel.uniqueDetails,

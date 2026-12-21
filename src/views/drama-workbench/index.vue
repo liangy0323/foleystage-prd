@@ -176,6 +176,7 @@
               @switch-take="handleSwitchTake"
               @pick-character-voice="handleOpenVoicePicker"
               @add-sfx-preset="handleAddSfxPreset"
+              @open-sfx-picker="handleOpenSfxPicker"
               @remove-sfx="handleRemoveSfx"
               @shift-sfx-offset="handleShiftSfxOffset"
               @audition-sfx="handleAuditionSfx"
@@ -220,6 +221,7 @@
         @select-line-from-timeline="handleSelectLineFromTimeline"
         @audition-sfx="handleAuditionSfx"
         @toggle-ambient="handleToggleAmbient"
+        @pick-bgm="handleOpenBgmPicker"
       />
 
       <!-- 原文对照与重拉抽屉 -->
@@ -265,6 +267,23 @@
         :character-name="voicePickingCharacter?.name ?? ''"
         @select="handleVoiceSelected"
       />
+
+      <!-- 通用素材选择弹框（复用「素材」音效 / 背景音乐库） -->
+      <asset-picker-dialog
+        v-model="isAssetPickerOpen"
+        :mode="assetPickerMode"
+        @select-sfx="handleAssetSfxSelected"
+        @select-bgm="handleAssetBgmSelected"
+      />
+
+      <!-- 缺失音效补齐弹框 -->
+      <missing-sfx-dialog
+        v-model="isMissingSfxOpen"
+        :pin-name="missingSfxTarget?.pin.name ?? ''"
+        :en-keyword="missingSfxTarget?.pin.enKeyword"
+        @resolve="handleResolveMissingSfx"
+        @remove="handleRemoveMissingSfx"
+      />
     </div>
 
     <!-- 异常路由兜底 -->
@@ -280,6 +299,8 @@
 import { useAppStore } from '@/stores';
 import { handleOptionNavigation } from '@/utils';
 import { formatClock } from './mock-episode-script';
+import AssetPickerDialog from '@/components/business/asset-picker-dialog/index.vue';
+import MissingSfxDialog from '@/components/business/missing-sfx-dialog/index.vue';
 import VoicePickerDialog from '@/components/business/voice-picker-dialog/index.vue';
 import AiDirectorPanel from './components/ai-director-panel/index.vue';
 import SynthesisDialog from './components/synthesis-dialog/index.vue';
@@ -340,6 +361,10 @@ const {
   isSourceDrawerOpen,
   isExportDialogOpen,
   isVoicePickerOpen,
+  isAssetPickerOpen,
+  assetPickerMode,
+  isMissingSfxOpen,
+  missingSfxTarget,
   isDuckingEnvelopeVisible,
   rightTabOptions,
   flaggedLines,
@@ -367,6 +392,12 @@ const {
   handleInsertLine,
   handleDeleteLine,
   handleAddSfxPreset,
+  handleOpenSfxPicker,
+  handleOpenBgmPicker,
+  handleAssetSfxSelected,
+  handleAssetBgmSelected,
+  handleResolveMissingSfx,
+  handleRemoveMissingSfx,
   handleRemoveSfx,
   handleShiftSfxOffset,
   handleToggleAmbient,

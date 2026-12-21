@@ -31,8 +31,8 @@ export const useNovelList = () => {
   const router = useRouter();
   const route = useRoute();
   const appStore = useAppStore();
-  const { novels, lastEdit, lastEditedUnit } = storeToRefs(appStore);
-  const { getDramasLinkedToNovel, restoreSampleNovels } = appStore;
+  const { novels, lastEdit } = storeToRefs(appStore);
+  const { deleteNovel, restoreSampleNovels } = appStore;
 
   const isPreviewEmpty = ref(false);
   const keyword = ref('');
@@ -49,11 +49,31 @@ export const useNovelList = () => {
     { immediate: true }
   );
 
+  const ideatingNovels = computed(() =>
+    [...novels.value]
+      .filter((novel) => novel.stage === 'ideating')
+      .sort((a, b) => (lastEdit.value[b.id] ?? 0) - (lastEdit.value[a.id] ?? 0))
+  );
+
+  const writingNovels = computed(() => novels.value.filter((novel) => novel.stage !== 'ideating'));
+
   const isEmpty = computed(() => isPreviewEmpty.value || novels.value.length === 0);
+
+  const ideatingRows = computed(() =>
+    ideatingNovels.value.map((novel) => ({
+      novel,
+      summary: novel.premise?.trim() || novel.theme?.trim() || '灵感构思草稿，点击继续与 AI 共创 book.md',
+      metaLabel: `${novel.characters.length} 角色 · ${novel.updatedAt}`,
+      resumeRoute: {
+        name: 'novel-create',
+        query: { draftId: novel.id },
+      },
+    }))
+  );
 
   const genreOptions = computed<SelectOption[]>(() => {
     const unique = new Set<string>(['武侠悬疑', '古风悬疑', '都市奇谈', '科幻短篇']);
-    for (const novel of novels.value) {
+    for (const novel of writingNovels.value) {
       if (novel.genre.trim()) unique.add(novel.genre.trim());
     }
     return [{ value: 'all', label: '全部题材' }, ...[...unique].map((genre) => ({ value: genre, label: genre }))];
@@ -63,39 +83,48 @@ export const useNovelList = () => {
     const query = keyword.value.trim().toLowerCase();
     const activeGenre = typeof genreFilter.value === 'string' ? genreFilter.value : 'all';
 
-    return [...novels.value]
+    return [...writingNovels.value]
       .sort((a, b) => (lastEdit.value[b.id] ?? 0) - (lastEdit.value[a.id] ?? 0))
       .filter((novel) => {
         if (activeGenre !== 'all' && novel.genre !== activeGenre) return false;
         if (!query) return true;
-        return [novel.title, novel.genre, novel.premise ?? '', ...novel.chapters.map((chapter) => chapter.title)].some(
-          (text) => text.toLowerCase().includes(query)
-        );
+        return [
+          novel.title,
+          novel.genre,
+          novel.theme ?? '',
+          novel.premise ?? '',
+          ...novel.chapters.map((chapter) => chapter.title),
+        ].some((text) => text.toLowerCase().includes(query));
       })
       .map((novel) => {
         const totalWords = novel.chapters.reduce((sum, chapter) => sum + countNovelChars(chapter.content), 0);
+        const writtenCount = novel.chapters.filter((chapter) => chapter.content.trim().length > 0).length;
         const finalCount = novel.chapters.filter((chapter) => chapter.status === 'final').length;
-        const latestChapter =
-          novel.chapters.find((chapter) => chapter.id === lastEditedUnit.value[novel.id]) ??
-          [...novel.chapters].reverse().find((chapter) => chapter.content.trim().length > 0) ??
-          novel.chapters[0];
-        const linkedDramas = getDramasLinkedToNovel(novel.id);
+        const latestChapter = novel.chapters.at(-1);
         return {
           novel,
           totalWords,
           wordCountLabel: formatNovelWordCount(totalWords),
+          writtenCount,
           finalCount,
           latestChapter,
           latestChapterHeading: latestChapter ? formatChapterHeading(latestChapter.index, latestChapter.title) : '',
-          linkedDramas,
+          detailRoute: {
+            name: 'novel-detail',
+            params: { novelId: novel.id },
+          },
           editorRoute: {
             name: 'novel-editor',
             params: { novelId: novel.id },
-            query: latestChapter ? { chapter: latestChapter.id } : undefined,
           },
         };
       });
   });
+
+  const handleDeleteIdeating = (novel: NovelProject): void => {
+    deleteNovel(novel.id);
+    toast.success(`已删除构思草稿《${novel.title}》`);
+  };
 
   const handleResetFilters = (): void => {
     keyword.value = '';
@@ -121,6 +150,8 @@ export const useNovelList = () => {
 
   return {
     novels,
+    writingNovels,
+    ideatingRows,
     isPreviewEmpty,
     isEmpty,
     keyword,
@@ -130,6 +161,7 @@ export const useNovelList = () => {
     handleResetFilters,
     handleRestoreNovels,
     handleCreateNovel,
+    handleDeleteIdeating,
     handleExportNovel,
   };
 };

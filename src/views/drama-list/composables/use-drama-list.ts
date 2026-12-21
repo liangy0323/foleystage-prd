@@ -1,7 +1,7 @@
 import type { EntryCardId, EntryCardItem, RecentWorkCard } from '@/types';
 import dramaArt from '@/assets/images/home/studio-drama.svg';
 import originalArt from '@/assets/images/home/studio-original.svg';
-import voiceCloneArt from '@/assets/images/home/studio-voice-clone.svg';
+import voiceDesignArt from '@/assets/images/home/studio-voice-design.svg';
 import { formatChapterHeading } from '@/engine/novel-quality';
 import { useAppStore } from '@/stores';
 import { studioAvatars } from '@/utils';
@@ -25,7 +25,8 @@ export const useDramaList = () => {
   };
 
   const recent = computed<RecentWorkCard[]>(() => {
-    const novel = latest(novels.value);
+    const writingNovels = novels.value.filter((item) => item.stage !== 'ideating');
+    const novel = latest(writingNovels);
     const drama = latest(dramas.value);
     const items: RecentWorkCard[] = [];
 
@@ -49,13 +50,15 @@ export const useDramaList = () => {
 
     if (novel) {
       const latestChapter =
-        novel.chapters.find((chapter) => chapter.id === lastEditedUnit.value[novel.id]) ??
-        [...novel.chapters].reverse().find((chapter) => chapter.content.trim().length > 0) ??
-        novel.chapters[0];
+        novel.chapters.find((chapter) => chapter.id === lastEditedUnit.value[novel.id]) ?? novel.chapters.at(-1);
+      const detailRoute = {
+        name: 'novel-detail',
+        params: { novelId: novel.id },
+      };
       const editorRoute = {
         name: 'novel-editor',
         params: { novelId: novel.id },
-        query: { chapter: latestChapter?.id },
+        query: latestChapter ? { chapter: latestChapter.id } : undefined,
       };
       items.push({
         id: novel.id,
@@ -65,7 +68,7 @@ export const useDramaList = () => {
         coverUrl: novel.coverUrl,
         updatedAt: novel.updatedAt,
         latestUnit: latestChapter ? formatChapterHeading(latestChapter.index, latestChapter.title) : '暂未新建章节',
-        route: editorRoute,
+        route: detailRoute,
         quickRoute: editorRoute,
         quickLabel: '继续写作',
       });
@@ -83,7 +86,7 @@ export const useDramaList = () => {
           name: 'voice-clone',
           art: studioAvatars.voice,
           label: '我的个人音色',
-          value: voiceActors.value.filter((actor) => actor.source === 'clone').length,
+          value: voiceActors.value.filter((actor) => actor.source === 'design' || actor.source === 'clone').length,
           unit: '个',
         },
       ] as const
@@ -106,10 +109,10 @@ export const useDramaList = () => {
     },
     {
       id: 'voice-clone',
-      art: voiceCloneArt,
-      title: '音色克隆',
-      desc: '录一段声音，复刻专属音色',
-      cta: '开始克隆',
+      art: voiceDesignArt,
+      title: '音色设计',
+      desc: '文字捏出专属声线，或录制干声复刻',
+      cta: '开始设计',
     },
   ];
 
@@ -119,7 +122,7 @@ export const useDramaList = () => {
       return;
     }
     if (cardId === 'voice-clone') {
-      void router.push({ name: 'voice-clone-create' });
+      void router.push({ name: 'voice-clone', query: { action: 'design' } });
       return;
     }
     void router.push({ name: 'novel-create' });

@@ -18,7 +18,7 @@
       v-if="isEmpty"
       class="novel-hub__empty"
       title="还没有本地原创小说"
-      description="从一句灵感出发，写完一本紧凑好听的中短篇原创故事，完成后可一键转为多角色有声剧"
+      description="从一句灵感出发，写完一本紧凑好听的中短篇原创故事与表演剧本"
     >
       <base-button variant="primary" @click="handleCreateNovel">
         <base-icon icon="Plus" :size="15" aria-hidden="true" />新建原创小说
@@ -26,6 +26,45 @@
     </base-empty>
 
     <section v-else class="novel-hub" aria-label="本地原创小说列表">
+      <div v-if="ideatingRows.length > 0" class="novel-ideas" aria-label="构思中的灵感">
+        <div class="novel-ideas__head">
+          <span class="novel-ideas__title">
+            <base-icon icon="Sparkles" :size="14" aria-hidden="true" />
+            <span>构思中的灵感（{{ ideatingRows.length }}）</span>
+          </span>
+          <span class="novel-ideas__hint">点进去接着聊大纲，建书完成后会自动进入下方正式书架</span>
+        </div>
+
+        <ul class="novel-ideas__list">
+          <li v-for="item in ideatingRows" :key="item.novel.id" class="novel-idea-item">
+            <div class="novel-idea-item__body">
+              <div class="novel-idea-item__top">
+                <strong class="novel-idea-item__title">{{ item.novel.title }}</strong>
+                <span class="novel-idea-item__tag">{{ item.novel.genre }}</span>
+                <span class="novel-idea-item__meta u-tabular">{{ item.metaLabel }}</span>
+              </div>
+              <p class="novel-idea-item__summary">{{ item.summary }}</p>
+            </div>
+
+            <div class="novel-idea-item__actions">
+              <router-link class="novel-idea-item__resume" :to="item.resumeRoute">
+                <span>继续聊</span>
+                <base-icon icon="ArrowRight" :size="13" aria-hidden="true" />
+              </router-link>
+              <base-button
+                size="xs"
+                variant="icon"
+                title="删除构思草稿"
+                aria-label="删除构思草稿"
+                @click="handleDeleteIdeating(item.novel)"
+              >
+                <base-icon icon="Trash2" :size="13" aria-hidden="true" />
+              </base-button>
+            </div>
+          </li>
+        </ul>
+      </div>
+
       <div class="novel-hub__tools">
         <base-input
           v-model="keyword"
@@ -53,7 +92,15 @@
 
       <ul v-else class="novel-hub__list">
         <li
-          v-for="{ novel, wordCountLabel, finalCount, latestChapterHeading, linkedDramas, editorRoute } in rows"
+          v-for="{
+            novel,
+            wordCountLabel,
+            writtenCount,
+            finalCount,
+            latestChapterHeading,
+            detailRoute,
+            editorRoute,
+          } in rows"
           :key="novel.id"
           class="novel-row"
         >
@@ -61,7 +108,7 @@
 
           <div class="novel-row__body">
             <div class="novel-row__head">
-              <router-link class="novel-row__title" :to="editorRoute" :title="novel.title">
+              <router-link class="novel-row__title" :to="detailRoute" :title="novel.title">
                 {{ novel.title }}
               </router-link>
               <span class="novel-row__genre">{{ novel.genre }}</span>
@@ -71,19 +118,11 @@
               <span class="novel-row__chapter" :title="latestChapterHeading">
                 {{ latestChapterHeading || '尚未新建章节' }}
               </span>
-              <span>{{ novel.chapters.length }} 章（定稿 {{ finalCount }}）</span>
+              <span>已写 {{ writtenCount }}/{{ novel.chapters.length }} 章（定稿 {{ finalCount }}）</span>
               <span>{{ wordCountLabel }}</span>
               <span>{{ novel.updatedAt }}</span>
             </div>
           </div>
-
-          <span
-            class="novel-row__link-tag"
-            :class="{ 'novel-row__link-tag--linked': linkedDramas.length > 0 }"
-            :title="linkedDramas.length > 0 ? `已关联《${linkedDramas[0]?.title}》等有声剧` : '尚未转为有声剧'"
-          >
-            {{ linkedDramas.length > 0 ? `已转 ${linkedDramas.length} 部剧` : '待转有声剧' }}
-          </span>
 
           <router-link class="novel-row__action" :to="editorRoute">
             继续写作<base-icon icon="ArrowRight" :size="14" aria-hidden="true" />
@@ -103,6 +142,7 @@ import { projectAvatar } from '@/utils';
 
 const {
   novels,
+  ideatingRows,
   isPreviewEmpty,
   isEmpty,
   keyword,
@@ -112,6 +152,7 @@ const {
   handleResetFilters,
   handleRestoreNovels,
   handleCreateNovel,
+  handleDeleteIdeating,
   handleExportNovel,
 } = useNovelList();
 </script>

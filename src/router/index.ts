@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router';
 
+import { assetRoutes } from './modules/assets';
 import { dramaRoutes } from './modules/drama';
 import { homeRoute } from './modules/home';
 import { novelRoutes } from './modules/novel';
@@ -17,7 +18,7 @@ declare module 'vue-router' {
     /**
      * 子页可指定要高亮的侧栏入口，默认使用当前路由名
      */
-    sidebar?: 'home' | 'dramas' | 'voice-clone' | 'novels';
+    sidebar?: 'home' | 'dramas' | 'voice-clone' | 'novels' | 'assets';
   }
 }
 
@@ -33,6 +34,7 @@ const routes: RouteRecordRaw[] = [
       ...dramaRoutes,
       ...voiceCloneRoutes,
       ...novelRoutes,
+      ...assetRoutes,
       { path: ':pathMatch(.*)*', redirect: { name: 'home' } },
     ],
   },

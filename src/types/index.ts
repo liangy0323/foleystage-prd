@@ -1,3 +1,4 @@
+export * from './modules/assets';
 export * from './modules/audio-recorder';
 export * from './modules/novel-studio';
 export * from './modules/settings';

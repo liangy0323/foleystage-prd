@@ -590,6 +590,20 @@
     &:hover {
       background-color: var(--color-primary-soft-hover);
     }
+
+    &--missing {
+      background-color: var(--color-warning-soft);
+      border-color: var(--color-warning-border);
+      color: var(--color-warning);
+
+      &:hover {
+        background-color: var(--bg-review-hover);
+      }
+    }
+  }
+
+  &__sfx-miss {
+    font-weight: 600;
   }
 
   &__sfx-offset {

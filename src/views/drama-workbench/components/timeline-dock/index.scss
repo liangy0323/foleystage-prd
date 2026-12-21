@@ -436,6 +436,13 @@
 
   &__bgm-seg {
     color: var(--wave-bgm);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) ease;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--color-primary-border);
+    }
   }
 
   &__duck-svg {

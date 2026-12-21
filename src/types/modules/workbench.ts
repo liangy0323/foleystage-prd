@@ -61,6 +61,14 @@ export interface ScriptSfxPin {
    * 混音音量系数
    */
   volume: number;
+  /**
+   * 已命中的本地素材库音效标识，缺失时为空
+   */
+  assetId?: string;
+  /**
+   * 未命中素材库时的英文检索提示（Freesound.org）
+   */
+  enKeyword?: string;
 }
 
 /**
@@ -204,6 +212,10 @@ export interface EpisodeBgmSegment {
    * 混音音量系数
    */
   volume: number;
+  /**
+   * 关联的本地素材库背景音乐标识
+   */
+  assetId?: string;
 }
 
 /**

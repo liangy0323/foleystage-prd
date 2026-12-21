@@ -12,9 +12,18 @@ import {
 import { useEditHistory } from './use-edit-history';
 import type { LineFilter, LinePatch, ReviewStatus } from '@/types';
 import { useEpisodePlayback } from './use-episode-playback';
-import { confirmDialog, toast } from '@/composables';
-import { useAppStore } from '@/stores';
-import type { EpisodeWorkbenchState, ScriptLine, SegmentedOption, VoiceActorOption } from '@/types';
+import { confirmDialog, toast, useAudioPlayer } from '@/composables';
+import { useAppStore, useAssetsStore } from '@/stores';
+import type {
+  AssetLibraryTab,
+  BgmAssetItem,
+  EpisodeWorkbenchState,
+  ScriptLine,
+  ScriptSfxPin,
+  SegmentedOption,
+  SfxAssetItem,
+  VoiceActorOption,
+} from '@/types';
 import type ScriptStage from '../components/script-stage/index.vue';
 import {
   buildDirectorDraftFromPrompt,
@@ -33,6 +42,8 @@ export const useDramaWorkbench = () => {
   const route = useRoute();
   const router = useRouter();
   const appStore = useAppStore();
+  const assetsStore = useAssetsStore();
+  const audioPlayer = useAudioPlayer();
   const {
     openSettings: handleOpenSettings,
     getDramaById,
@@ -91,6 +102,13 @@ export const useDramaWorkbench = () => {
   const isVoicePickerOpen = ref(false);
   const voicePickingCharId = ref('');
 
+  const isAssetPickerOpen = ref(false);
+  const assetPickerMode = ref<AssetLibraryTab>('sfx');
+  const pickingAssetLineId = ref('');
+  const pickingBgmSegmentId = ref('');
+  const isMissingSfxOpen = ref(false);
+  const missingSfxTarget = ref<{ lineId: string; pin: ScriptSfxPin } | null>(null);
+
   const isDuckingEnvelopeVisible = ref(true);
   let parseTimerA: ReturnType<typeof setTimeout> | undefined;
   let parseTimerB: ReturnType<typeof setTimeout> | undefined;
@@ -103,7 +121,9 @@ export const useDramaWorkbench = () => {
     return synthIds.value.length ? lines.filter((l) => synthIds.value.includes(l.id)) : lines;
   });
   const issues = computed(() =>
-    wbState.value ? checkEpisode(wbState.value, drama.value?.characters ?? [], SFX_LIBRARY_PRESETS) : []
+    wbState.value
+      ? checkEpisode(wbState.value, drama.value?.characters ?? [], [...SFX_LIBRARY_PRESETS, ...assetsStore.sfxItems])
+      : []
   );
   const busy = computed(() => isParsing.value || isSynthesizing.value);
 
@@ -186,6 +206,9 @@ export const useDramaWorkbench = () => {
     isExportDialogOpen.value = false;
     isVoicePickerOpen.value = false;
     voicePickingCharId.value = '';
+    isAssetPickerOpen.value = false;
+    isMissingSfxOpen.value = false;
+    missingSfxTarget.value = null;
     isTriageMode.value = false;
     triageIndex.value = 0;
     filterMode.value = 'all';
@@ -360,10 +383,82 @@ export const useDramaWorkbench = () => {
     const pin = target?.sfxPins.find((item) => item.id === sfxId);
     if (!target || !pin) return;
     selectedLineId.value = lineId;
+
+    const matchedAsset = assetsStore.matchSfxAsset(pin.name, pin.assetId);
+    if (!matchedAsset) {
+      missingSfxTarget.value = { lineId, pin };
+      isMissingSfxOpen.value = true;
+      return;
+    }
+
+    if (matchedAsset.audioUrl) {
+      audioPlayer.playTrack(assetsStore.toSfxPlayerTrack(matchedAsset));
+      return;
+    }
     const start = Math.max(0, target.startSec + pin.offsetSec - 0.5);
     const end = Math.min(totalDurationSec.value, start + pin.durationSec + 1);
     startPlayback(start, end);
     toast.info(`就地试听音效「${pin.name}」· 锚定第 ${target.order} 句 +${pin.offsetSec.toFixed(1)}s`);
+  };
+
+  const handleOpenSfxPicker = (lineId: string): void => {
+    pickingAssetLineId.value = lineId;
+    assetPickerMode.value = 'sfx';
+    isAssetPickerOpen.value = true;
+  };
+
+  const handleOpenBgmPicker = (segmentId: string): void => {
+    pickingBgmSegmentId.value = segmentId;
+    assetPickerMode.value = 'bgm';
+    isAssetPickerOpen.value = true;
+  };
+
+  const handleAssetSfxSelected = (asset: SfxAssetItem): void => {
+    const target = wbState.value?.lines.find((item) => item.id === pickingAssetLineId.value);
+    if (!target) return;
+    target.sfxPins.push({
+      id: `sfx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: asset.name,
+      icon: asset.icon,
+      offsetSec: Number((target.durationSec * 0.5).toFixed(1)),
+      durationSec: asset.durationSec,
+      volume: 0.85,
+      assetId: asset.id,
+    });
+    syncEpisodeSummaryToStore();
+    toast.success(`已为第 ${target.order} 句添加本地库音效「${asset.name}」`);
+  };
+
+  const handleAssetBgmSelected = (asset: BgmAssetItem): void => {
+    const seg = wbState.value?.bgmSegments.find((item) => item.id === pickingBgmSegmentId.value);
+    if (!seg) return;
+    seg.name = asset.name;
+    seg.mood = asset.mood;
+    seg.assetId = asset.id;
+    syncEpisodeSummaryToStore();
+    toast.success(`背景音乐已更换为「${asset.name}（${asset.mood}）」`);
+  };
+
+  const handleResolveMissingSfx = (asset: SfxAssetItem): void => {
+    const ctx = missingSfxTarget.value;
+    if (!ctx || !wbState.value) return;
+    const line = wbState.value.lines.find((item) => item.id === ctx.lineId);
+    const pin = line?.sfxPins.find((item) => item.id === ctx.pin.id);
+    if (!pin) return;
+    pin.name = asset.name;
+    pin.icon = asset.icon;
+    pin.durationSec = asset.durationSec;
+    pin.assetId = asset.id;
+    syncEpisodeSummaryToStore();
+    toast.success(`已补齐音效「${asset.name}」，已同步至本地素材库`);
+  };
+
+  const handleRemoveMissingSfx = (): void => {
+    const ctx = missingSfxTarget.value;
+    if (!ctx) return;
+    handleRemoveSfx(ctx.lineId, ctx.pin.id);
+    syncEpisodeSummaryToStore();
+    toast.info(`已移除音效落点「${ctx.pin.name}」`);
   };
 
   const handleBatchSynthesize = (ids: string[] = [], single = false) => {
@@ -753,7 +848,14 @@ export const useDramaWorkbench = () => {
       )
     )
       return;
-    if (isSourceDrawerOpen.value || isExportDialogOpen.value || isVoicePickerOpen.value) return;
+    if (
+      isSourceDrawerOpen.value ||
+      isExportDialogOpen.value ||
+      isVoicePickerOpen.value ||
+      isAssetPickerOpen.value ||
+      isMissingSfxOpen.value
+    )
+      return;
     event.preventDefault();
     handleTogglePlay();
   };
@@ -816,6 +918,10 @@ export const useDramaWorkbench = () => {
     isSourceDrawerOpen,
     isExportDialogOpen,
     isVoicePickerOpen,
+    isAssetPickerOpen,
+    assetPickerMode,
+    isMissingSfxOpen,
+    missingSfxTarget,
     isDuckingEnvelopeVisible,
     rightTabOptions,
     flaggedLines,
@@ -843,6 +949,12 @@ export const useDramaWorkbench = () => {
     handleInsertLine,
     handleDeleteLine,
     handleAddSfxPreset,
+    handleOpenSfxPicker,
+    handleOpenBgmPicker,
+    handleAssetSfxSelected,
+    handleAssetBgmSelected,
+    handleResolveMissingSfx,
+    handleRemoveMissingSfx,
     handleRemoveSfx,
     handleShiftSfxOffset,
     handleToggleAmbient,

@@ -4,8 +4,8 @@
       <button
         type="button"
         class="app-sidebar__brand"
-        aria-label="回到创作平台"
-        title="回到创作平台"
+        aria-label="回到工作台"
+        title="回到工作台"
         @click="router.push({ name: 'home' })"
       >
         <img :src="foleyLogo" alt="" class="app-sidebar__logo" />
@@ -133,10 +133,11 @@ const route = useRoute();
 const router = useRouter();
 const isRecentVisible = ref(true);
 const menu = [
-  { kind: 'home', label: '创作平台', icon: 'LayoutGrid' },
+  { kind: 'home', label: '工作台', icon: 'LayoutGrid' },
   { kind: 'dramas', label: '有声剧', icon: 'Headphones' },
-  { kind: 'voice-clone', label: '音色克隆', icon: 'AudioLines' },
-  { kind: 'novels', label: '小说创作', icon: 'BookOpenText' },
+  { kind: 'voice-clone', label: '音色设计', icon: 'AudioLines' },
+  { kind: 'novels', label: '原创小说', icon: 'BookOpenText' },
+  { kind: 'assets', label: '素材', icon: 'Music' },
 ] as const;
 
 const currentIndex = computed(() => menu.findIndex((item) => item.kind === (route.meta.sidebar ?? route.name)));

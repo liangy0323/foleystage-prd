@@ -113,21 +113,26 @@ export const auditionRanges = (lines: readonly ScriptLine[], id: string, mode: A
 export const checkEpisode = (
   state: EpisodeWorkbenchState,
   cast: readonly DramaCharacter[],
-  presets: readonly { name: string }[]
+  presets: readonly { id?: string; name: string; keywords?: readonly string[] }[]
 ) => {
   const items: { label: string; id: string; count: number; blocking: boolean; filter: LineFilter }[] = [];
   const add = (label: string, match: (line: ScriptLine) => boolean, filter: LineFilter = 'all', blocking = true) => {
     const hits = state.lines.filter(match);
     if (hits.length) items.push({ label, id: hits[0].id, count: hits.length, blocking, filter });
   };
+  const hasMatchedPreset = (pin: ScriptLine['sfxPins'][number]): boolean =>
+    presets.some(
+      (p) =>
+        (pin.assetId && p.id === pin.assetId) ||
+        p.name === pin.name ||
+        Boolean(p.keywords?.some((kw) => kw === pin.name))
+    );
   add('台词为空', (l) => !l.text.trim());
   add('未绑定音色', (l) => !cast.some((c) => c.id === l.speakerId && c.voiceId));
   add('待合成', (l) => l.audioState === 'pending', 'pending');
   add('修改后待重算', (l) => l.audioState === 'stale', 'pending');
   add('合成失败', (l) => l.audioState === 'failed', 'failed');
-  add('音效素材缺失', (l) =>
-    l.sfxPins.some((pin) => !presets.some((p) => p.name === pin.name) || pin.durationSec <= 0)
-  );
+  add('音效素材缺失', (l) => l.sfxPins.some((pin) => !hasMatchedPreset(pin) || pin.durationSec <= 0));
   if (
     state.bgmSegments.some(
       (b) =>

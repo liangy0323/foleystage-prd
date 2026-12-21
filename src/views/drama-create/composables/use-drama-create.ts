@@ -1,17 +1,23 @@
 import { ROLE_COLORS } from '@/constants';
 import { toast, useAudioPlayer, useCoverImage } from '@/composables';
 import { renderDramaSafeWorldBible } from '@/engine/novel-quality';
-import { useAppStore, useSettingsStore } from '@/stores';
+import { useAppStore } from '@/stores';
 import { COVER_PRESETS, getMarkdownSummary, projectAvatar } from '@/utils';
 import type {
   CharacterAgeGroup,
   CharacterGender,
   DramaCharacterDraft,
   DramaRole,
+  SegmentedOption,
   SelectOption,
   SelectValue,
   VoiceActorOption,
 } from '@/types';
+
+/**
+ * 新建有声剧的来源模式：引用本地原创小说，或使用创作者自备外部剧本
+ */
+export type DramaCreateSource = 'novel' | 'script';
 
 /**
  * 管理新剧的两步草稿、角色匹配与提交。
@@ -20,10 +26,14 @@ export const useDramaCreate = () => {
   const router = useRouter();
   const route = useRoute();
   const appStore = useAppStore();
-  const settingsStore = useSettingsStore();
   const { novels } = storeToRefs(appStore);
   const { getNovelById, buildDramaPaths, getVoiceActorById, createDramaWithCast } = appStore;
   const { currentTrack, playTrack, isTrackPlaying } = useAudioPlayer();
+
+  const sourceTabOptions: readonly SegmentedOption<DramaCreateSource>[] = [
+    { value: 'novel', label: '原创小说', icon: 'BookOpenText' },
+    { value: 'script', label: '我有剧本', icon: 'FileText' },
+  ];
 
   const roleTypeOptions: readonly SelectOption[] = [
     { value: 'narrator', label: '旁白' },
@@ -44,14 +54,18 @@ export const useDramaCreate = () => {
     { value: 'elder', label: '老年' },
   ];
 
+  const writableNovels = computed(() => novels.value.filter((item) => item.stage !== 'ideating'));
+
+  const createSource = ref<DramaCreateSource>(writableNovels.value.length > 0 ? 'novel' : 'script');
   const step = ref<1 | 2>(1);
   const title = ref('');
   const author = ref('');
   const linkedNovelId = ref<SelectValue>(null);
-  const isWebResearchEnabled = ref(settingsStore.enableWebResearch);
+  const isWebResearchEnabled = ref(true);
   const chosenCover = ref('');
   const { loadCover, cancelCover, isCoverLoading } = useCoverImage();
   const hasTitleError = ref(false);
+  const hasNovelError = ref(false);
 
   const isResearching = ref(false);
   const bibleSourceTag = ref('待补充');
@@ -66,8 +80,43 @@ export const useDramaCreate = () => {
   let autoFilledTitleFromNovel = '';
   let castSeedSignature = '';
 
+  const hasUsableVoice = (voiceId?: string): boolean => {
+    if (!voiceId) return false;
+    const voice = getVoiceActorById(voiceId);
+    if (!voice) return false;
+    return voice.cloneMeta?.activationStatus !== 'expired' && voice.designMeta?.activationStatus !== 'expired';
+  };
+
   const selectedNovel = computed(() =>
-    typeof linkedNovelId.value === 'string' ? getNovelById(linkedNovelId.value) : undefined
+    createSource.value === 'novel' && typeof linkedNovelId.value === 'string'
+      ? getNovelById(linkedNovelId.value)
+      : undefined
+  );
+
+  const novelVoiceSummary = computed(() => {
+    const novel = selectedNovel.value;
+    if (!novel) {
+      return { total: 0, bound: 0, missing: 0, allBound: false, finalChapterCount: 0 };
+    }
+    const total = novel.characters.length;
+    const bound = novel.characters.filter((ch) => hasUsableVoice(ch.voiceId)).length;
+    const finalChapterCount = novel.chapters.filter(
+      (ch) => ch.status === 'final' && Boolean(ch.script && ch.script.cues.length > 0)
+    ).length;
+    return {
+      total,
+      bound,
+      missing: Math.max(0, total - bound),
+      allBound: total > 0 && bound === total,
+      finalChapterCount,
+    };
+  });
+
+  /**
+   * 原创小说模式且该书所有角色均已绑定可用音色时，第一步即可直接跳过第二步创建有声剧
+   */
+  const canSkipStepTwo = computed(
+    () => createSource.value === 'novel' && Boolean(selectedNovel.value) && novelVoiceSummary.value.allBound
   );
 
   // 关联小说时只继承默认封面，手动选择的本地图片或预设始终优先。
@@ -81,11 +130,19 @@ export const useDramaCreate = () => {
   const editingCharacter = computed(() => characters.value.find((item) => item.id === editingCharacterId.value));
 
   const novelOptions = computed<SelectOption[]>(() =>
-    novels.value.map((novel) => ({
-      value: novel.id,
-      label: novel.title,
-      description: `${novel.mode === 'original' ? '原创 · ' : ''}${novel.chapters.length} 章 · ${novel.characters.length} 人物卡`,
-    }))
+    writableNovels.value.map((novel) => {
+      const boundCount = novel.characters.filter((ch) => hasUsableVoice(ch.voiceId)).length;
+      const finalCount = novel.chapters.filter((ch) => ch.status === 'final').length;
+      const voiceNote =
+        novel.characters.length > 0 && boundCount === novel.characters.length
+          ? `角色音色已齐备（${boundCount}/${novel.characters.length}）`
+          : `已绑音色 ${boundCount}/${novel.characters.length}`;
+      return {
+        value: novel.id,
+        label: novel.title,
+        description: `已定稿 ${finalCount}/${novel.chapters.length} 章 · ${voiceNote}`,
+      };
+    })
   );
 
   const previewPaths = computed(() => buildDramaPaths(title.value || '未命名有声剧', 'draft'));
@@ -161,15 +218,7 @@ export const useDramaCreate = () => {
       const roleType: DramaRole = isNarrator ? 'narrator' : idx <= 2 ? 'lead' : 'supporting';
       const gender: CharacterGender = isFemale ? 'female' : 'male';
       const ageGroup: CharacterAgeGroup = isNarrator ? 'middle' : 'young';
-      const defaultVoiceId = isNarrator
-        ? 'voice-narrator-deep'
-        : isFemale
-          ? idx <= 2
-            ? 'voice-female-lead-clear'
-            : 'voice-female-soft'
-          : idx === 1
-            ? 'voice-male-lead-cold'
-            : 'voice-male-lead-firm';
+      const boundVoice = ch.voiceId && hasUsableVoice(ch.voiceId) ? getVoiceActorById(ch.voiceId) : undefined;
       return {
         id: `draft-novel-${ch.id}-${idx}`,
         name: ch.name,
@@ -178,7 +227,7 @@ export const useDramaCreate = () => {
         ageGroup,
         color: ch.color || ROLE_COLORS[idx % ROLE_COLORS.length],
         persona: ch.persona,
-        voiceId: defaultVoiceId,
+        voiceId: boundVoice ? boundVoice.id : '',
       };
     });
   };
@@ -216,7 +265,22 @@ export const useDramaCreate = () => {
     };
   };
 
+  const handleSourceChange = (nextSource: DramaCreateSource | null): void => {
+    if (!nextSource) return;
+    createSource.value = nextSource;
+    hasTitleError.value = false;
+    hasNovelError.value = false;
+    if (nextSource === 'script') {
+      linkedNovelId.value = null;
+      if (autoFilledTitleFromNovel && title.value.trim() === autoFilledTitleFromNovel) {
+        title.value = '';
+      }
+      autoFilledTitleFromNovel = '';
+    }
+  };
+
   const handleNovelChange = (nextVal: SelectValue): void => {
+    hasNovelError.value = false;
     const novel = typeof nextVal === 'string' ? getNovelById(nextVal) : undefined;
     if (novel) {
       if (!title.value.trim() || title.value.trim() === autoFilledTitleFromNovel) {
@@ -232,9 +296,10 @@ export const useDramaCreate = () => {
     autoFilledTitleFromNovel = '';
   };
 
-  // 支持从小说列表或写作台「转为有声剧」携带 novelId 自动预选关联小说。
+  // 兼容携带 novelId 进入时自动切到「原创小说」并预选。
   const preselectedNovelId = typeof route.query.novelId === 'string' ? route.query.novelId : '';
   if (preselectedNovelId && getNovelById(preselectedNovelId)) {
+    createSource.value = 'novel';
     linkedNovelId.value = preselectedNovelId;
     handleNovelChange(preselectedNovelId);
   }
@@ -287,15 +352,56 @@ export const useDramaCreate = () => {
   const handlePreviousStep = (): void => {
     if (step.value === 2 && !isResearching.value) step.value = 1;
   };
+
+  const isSubmitting = ref(false);
+
+  const createDramaDirectlyFromNovel = async (): Promise<void> => {
+    const novel = selectedNovel.value;
+    if (!novel || isSubmitting.value) return;
+    isSubmitting.value = true;
+    try {
+      const inheritedCast = buildNovelCast();
+      const created = createDramaWithCast({
+        title: title.value.trim() || novel.title,
+        author: '',
+        linkedNovelId: novel.id,
+        coverUrl: coverPreviewUrl.value,
+        enableWebResearch: false,
+        worldBible: renderDramaSafeWorldBible(novel),
+        characters: inheritedCast,
+      });
+      chosenCover.value = '';
+      toast.success(`已创建《${created.title}》（已继承 ${inheritedCast.length} 位角色与音色）`);
+      await router.push({ name: 'drama-detail', params: { dramaId: created.id } });
+    } catch {
+      toast.error('未能进入剧目，请检查剧目列表');
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
   const handleNextStep = (): void => {
-    if (isResearching.value || isCoverLoading.value || step.value !== 1) return;
-    if (!title.value.trim()) {
-      hasTitleError.value = true;
+    if (isResearching.value || isCoverLoading.value || isSubmitting.value || step.value !== 1) return;
+
+    if (createSource.value === 'novel') {
+      if (!selectedNovel.value) {
+        hasNovelError.value = true;
+        return;
+      }
+      if (!title.value.trim()) {
+        hasTitleError.value = true;
+        return;
+      }
+      if (canSkipStepTwo.value) {
+        void createDramaDirectlyFromNovel();
+        return;
+      }
+      enterStepTwo('novel');
       return;
     }
 
-    if (selectedNovel.value) {
-      enterStepTwo('novel');
+    if (!title.value.trim()) {
+      hasTitleError.value = true;
       return;
     }
 
@@ -365,8 +471,8 @@ export const useDramaCreate = () => {
       id: voice.id,
       title: voice.label,
       subtitle: `${voice.provider} · ${voice.style}`,
-      badge: voice.source === 'clone' ? '本地克隆' : '预置声库',
-      duration: 12,
+      badge: voice.source === 'design' ? '我的音色' : voice.source === 'clone' ? '音色克隆' : '内置声音',
+      duration: voice.designMeta?.previewDurationSec ?? voice.cloneMeta?.previewDurationSec ?? 12,
     });
   };
 
@@ -374,7 +480,6 @@ export const useDramaCreate = () => {
     void router.push({ name: 'dramas' });
   };
 
-  const isSubmitting = ref(false);
   const handleSubmit = async (): Promise<void> => {
     if (isSubmitting.value || step.value !== 2) return;
     const validCharacters = characters.value.filter((item) => item.name.trim().length > 0);
@@ -412,9 +517,11 @@ export const useDramaCreate = () => {
   });
 
   return {
+    sourceTabOptions,
     roleTypeOptions,
     genderOptions,
     ageGroupOptions,
+    createSource,
     step,
     currentTrack,
     title,
@@ -423,13 +530,17 @@ export const useDramaCreate = () => {
     isWebResearchEnabled,
     coverPreviewUrl,
     hasTitleError,
+    hasNovelError,
     isResearching,
     bibleSourceTag,
     worldBible,
     isBibleOpen,
     characters,
     isVoicePickerOpen,
+    writableNovels,
     selectedNovel,
+    novelVoiceSummary,
+    canSkipStepTwo,
     editingCharacter,
     novelOptions,
     previewPaths,
@@ -439,6 +550,7 @@ export const useDramaCreate = () => {
     getBoundVoice,
     isCharacterVoicePlaying,
     getNamePlaceholder,
+    handleSourceChange,
     handleNovelChange,
     canResetCover,
     handleSelectPreset,

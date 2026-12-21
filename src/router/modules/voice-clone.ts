@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
- * 音色克隆工坊路由：个人音色列表与两步采集克隆向导
+ * 音色设计工坊路由：统一三 Tab 音色管理（我的音色 / 内置声音 / 音色克隆）与采集克隆向导
  */
 export const voiceCloneRoutes: RouteRecordRaw[] = [
   {
@@ -9,7 +9,7 @@ export const voiceCloneRoutes: RouteRecordRaw[] = [
     name: 'voice-clone',
     component: () => import('@/views/voice-clone/index.vue'),
     meta: {
-      title: '音色克隆',
+      title: '音色设计',
     },
   },
   {

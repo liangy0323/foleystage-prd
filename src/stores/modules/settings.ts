@@ -195,7 +195,8 @@ export const useSettingsStore = defineStore('settings', () => {
         }
       }
       if (typeof saved.globalProxyUrl === 'string') globalProxyUrl.value = saved.globalProxyUrl;
-      if (typeof saved.enableWebResearch === 'boolean') enableWebResearch.value = saved.enableWebResearch;
+      // PRD 2.0：Agent 联网检索永久 100% 开启，不作为可关闭项。
+      enableWebResearch.value = true;
       if (saved.exportConfig && typeof saved.exportConfig === 'object') {
         const ec = saved.exportConfig;
         if (
@@ -312,13 +313,13 @@ export const useSettingsStore = defineStore('settings', () => {
       },
       {
         id: 'tts',
-        title: 'MiniMax 配音与音色克隆',
+        title: 'MiniMax 配音与音色设计',
         status: isMiniMaxReady.value ? 'ready' : 'missing',
         statusLabel: isMiniMaxReady.value ? '已就绪 · MiniMax' : '待配置',
         detail: isMiniMaxReady.value
           ? `直连国内官方站 · 默认 ${minimaxTts.value.defaultModel === 'speech-2.8-hd' ? 'Speech 2.8 HD' : 'Speech 2.8 Turbo'}`
           : '尚未填写 MiniMax 国内官方站 API Key（api.minimaxi.com/v1）',
-        hint: 'V1 配音与声音克隆统一接入 MiniMax，一个 Key 覆盖全量演播与复刻能力。',
+        hint: 'V1 配音、文生音色设计与参考干声克隆统一接入 MiniMax，单一密钥覆盖全部语音能力。',
         targetTab: 'models',
         actionLabel: '去配置 MiniMax',
       },

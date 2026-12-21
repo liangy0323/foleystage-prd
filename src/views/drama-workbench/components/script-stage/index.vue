@@ -283,11 +283,18 @@
                     :key="pin.id"
                     type="button"
                     class="script-line__sfx-pin"
+                    :class="{ 'script-line__sfx-pin--missing': isPinMissing(pin) }"
+                    :title="
+                      isPinMissing(pin)
+                        ? `待补素材：点击前往爱给网 / Freesound 或导入本地音频`
+                        : `试听音效「${pin.name}」`
+                    "
                     @click.stop="emits('auditionSfx', line.id, pin.id)"
                   >
-                    <base-icon :icon="pin.icon" :size="13" aria-hidden="true" />
+                    <base-icon :icon="isPinMissing(pin) ? 'AlertTriangle' : pin.icon" :size="13" aria-hidden="true" />
                     <span>{{ pin.name }}</span>
-                    <span class="script-line__sfx-offset u-tabular">+{{ pin.offsetSec.toFixed(1) }}s</span>
+                    <span v-if="isPinMissing(pin)" class="script-line__sfx-miss">待补</span>
+                    <span v-else class="script-line__sfx-offset u-tabular">+{{ pin.offsetSec.toFixed(1) }}s</span>
                   </button>
                 </div>
 
@@ -368,7 +375,11 @@
 <script setup lang="ts">
 import BatchEdit from '../batch-edit/index.vue';
 import { matchesLine } from '@/engine/episode-production';
-import type { DramaCharacter, LineFilter, LinePatch, ScriptLine, SegmentedOption } from '@/types';
+import { useAssetsStore } from '@/stores';
+import type { DramaCharacter, LineFilter, LinePatch, ScriptLine, ScriptSfxPin, SegmentedOption } from '@/types';
+
+const assetsStore = useAssetsStore();
+const isPinMissing = (pin: ScriptSfxPin): boolean => !assetsStore.matchSfxAsset(pin.name, pin.assetId);
 
 /**
  * 父组件传入的展示与交互参数

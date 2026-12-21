@@ -579,3 +579,119 @@ export interface FullBookAuditReport {
     detail: string;
   }>;
 }
+
+/**
+ * PRD 2.0 底层 book.md 固定维护的 10 个核心维度标识
+ */
+export type NovelBookDimensionKey =
+  | 'theme'
+  | 'premise'
+  | 'subplot'
+  | 'povEnding'
+  | 'characters'
+  | 'characterVoice'
+  | 'chapters'
+  | 'threads'
+  | 'styleGuide'
+  | 'audioAnchors';
+
+/**
+ * 维度完整度第一层本地确定性检查结果
+ */
+export type NovelDimensionCheckStatus = 'ready' | 'thin' | 'missing';
+
+/**
+ * 单个维度的本地完整度检查条目（供阶段 2 → 阶段 3 软提醒弹框使用）
+ */
+export interface NovelDimensionCheckItem {
+  /**
+   * 维度稳定标识
+   */
+  key: NovelBookDimensionKey;
+  /**
+   * 维度中文名
+   */
+  label: string;
+  /**
+   * 归属层次
+   */
+  group: '核心骨架' | '人物与声线' | '节奏与质感' | '有声剧衔接';
+  /**
+   * 当前检查状态
+   */
+  status: NovelDimensionCheckStatus;
+  /**
+   * 缺失或偏单薄时的一句话创作影响提示
+   */
+  impact: string;
+}
+
+/**
+ * 新建小说阶段 2（左聊右 book.md 预览）中的单条对话消息
+ */
+export interface NovelIdeationMessage {
+  /**
+   * 消息唯一标识
+   */
+  id: string;
+  /**
+   * 角色：user 为创作者，assistant 为通用 Agent
+   */
+  role: 'user' | 'assistant';
+  /**
+   * 消息正文
+   */
+  content: string;
+  /**
+   * 若本轮触发原生工具调用（如联网文风检索、更新 book.md），展示轻量工具徽标
+   */
+  toolBadges?: string[];
+  /**
+   * 可选快捷回应按钮（例如明确确认「没问题，继续下一组」）
+   */
+  quickReplies?: Array<{
+    /**
+     * 快捷项标识
+     */
+    id: string;
+    /**
+     * 按钮显示文案
+     */
+    label: string;
+    /**
+     * 点击后发送的自然语言回复
+     */
+    replyText: string;
+  }>;
+}
+
+/**
+ * 单集写作台中间区双 Tab：prose 为小说原文，script 为有声剧剧本
+ */
+export type NovelEditorTab = 'prose' | 'script';
+
+/**
+ * 单集写作台右侧 AI 搭档对话消息（按 prose / script 严格分域隔离）
+ */
+export interface NovelEditorChatMessage {
+  /**
+   * 消息唯一标识
+   */
+  id: string;
+  /**
+   * 说话方
+   */
+  role: 'user' | 'assistant';
+  /**
+   * 所属作用域：prose 仅面向原文，script 仅面向剧本（绝不反向改原文）
+   */
+  scope: NovelEditorTab;
+  /**
+   * 消息正文
+   */
+  content: string;
+  /**
+   * 执行结果回执标签（如：已写入原文并留存快照 / 已调整第 2–3 条剧本 Cue）
+   */
+  effectBadge?: string;
+}
