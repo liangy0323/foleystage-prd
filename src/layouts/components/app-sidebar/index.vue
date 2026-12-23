@@ -76,14 +76,7 @@
     </base-scrollbar>
 
     <div class="app-sidebar__footer">
-      <button
-        type="button"
-        class="app-sidebar__item"
-        :aria-pressed="props.isSettingsOpen"
-        title="设置"
-        aria-label="设置"
-        @click="emits('open-settings')"
-      >
+      <button type="button" class="app-sidebar__item" title="设置" aria-label="设置" @click="emits('open-settings')">
         <base-icon class="app-sidebar__icon" icon="Settings" :size="19" aria-hidden="true" />
         <span v-if="!props.isCollapsed">设置</span>
       </button>
@@ -109,10 +102,6 @@ interface Props {
    * 侧栏是否已收起
    */
   isCollapsed: boolean;
-  /**
-   * 设置窗口是否正在显示
-   */
-  isSettingsOpen: boolean;
 }
 
 const props = defineProps<Props>();
@@ -136,7 +125,6 @@ const menu = [
   { kind: 'home', label: '工作台', icon: 'LayoutGrid' },
   { kind: 'dramas', label: '有声剧', icon: 'Headphones' },
   { kind: 'voice-clone', label: '音色设计', icon: 'AudioLines' },
-  { kind: 'novels', label: '原创小说', icon: 'BookOpenText' },
   { kind: 'assets', label: '素材', icon: 'Music' },
 ] as const;
 

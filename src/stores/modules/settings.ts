@@ -4,7 +4,8 @@ import type {
   ExportSettingsConfig,
   LlmProviderConfig,
   LlmProviderId,
-  MiniMaxTtsConfig,
+  LlmPresetId,
+  QwenTtsConfig,
   PersistedSettingsSnapshot,
   ProxyMode,
   SettingsTabId,
@@ -15,26 +16,13 @@ const SETTINGS_STORAGE_KEY = 'foleystage:settings:v1';
 const MINIMAX_CN_BASE_URL = 'https://api.minimaxi.com/v1';
 const INITIAL_CACHE_BYTES = 184_320_000;
 
-const createInitialLlmProviders = (): LlmProviderConfig[] => [
+const llmPresets: readonly (LlmProviderConfig & { id: LlmPresetId })[] = [
   {
     id: 'deepseek',
     label: 'DeepSeek',
     protocol: 'openai-chat',
     baseUrl: 'https://api.deepseek.com/v1',
     model: 'deepseek-chat',
-    apiKey: '',
-    requiresKey: true,
-    proxyMode: 'direct',
-    customProxyUrl: '',
-    lastTestStatus: 'idle',
-    lastTestMessage: '',
-  },
-  {
-    id: 'minimax',
-    label: 'MiniMax',
-    protocol: 'openai-chat',
-    baseUrl: MINIMAX_CN_BASE_URL,
-    model: 'MiniMax-M1',
     apiKey: '',
     requiresKey: true,
     proxyMode: 'direct',
@@ -56,11 +44,37 @@ const createInitialLlmProviders = (): LlmProviderConfig[] => [
     lastTestMessage: '',
   },
   {
+    id: 'doubao',
+    label: '豆包',
+    protocol: 'openai-chat',
+    baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+    model: 'doubao-seed-2-2-turbo-261215',
+    apiKey: '',
+    requiresKey: true,
+    proxyMode: 'direct',
+    customProxyUrl: '',
+    lastTestStatus: 'idle',
+    lastTestMessage: '',
+  },
+  {
     id: 'glm',
-    label: '智谱 GLM',
+    label: 'GLM',
     protocol: 'openai-chat',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     model: 'glm-4.5',
+    apiKey: '',
+    requiresKey: true,
+    proxyMode: 'direct',
+    customProxyUrl: '',
+    lastTestStatus: 'idle',
+    lastTestMessage: '',
+  },
+  {
+    id: 'minimax',
+    label: 'MiniMax',
+    protocol: 'openai-chat',
+    baseUrl: MINIMAX_CN_BASE_URL,
+    model: 'MiniMax-M1',
     apiKey: '',
     requiresKey: true,
     proxyMode: 'direct',
@@ -109,10 +123,9 @@ const createInitialLlmProviders = (): LlmProviderConfig[] => [
   },
 ];
 
-const createInitialMiniMaxTts = (): MiniMaxTtsConfig => ({
-  baseUrl: MINIMAX_CN_BASE_URL,
+const createInitialQwenTts = (): QwenTtsConfig => ({
+  workspaceId: '',
   apiKey: '',
-  defaultModel: 'speech-2.8-hd',
   proxyMode: 'direct',
   customProxyUrl: '',
   lastTestStatus: 'idle',
@@ -149,8 +162,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const appStore = useAppStore();
 
   const activeLlmProviderId = ref<LlmProviderId>('deepseek');
-  const llmProviders = ref<LlmProviderConfig[]>(createInitialLlmProviders());
-  const minimaxTts = ref<MiniMaxTtsConfig>(createInitialMiniMaxTts());
+  const llmProviders = ref<LlmProviderConfig[]>(llmPresets.map((preset) => ({ ...preset })));
+  const qwenTts = ref<QwenTtsConfig>(createInitialQwenTts());
   const globalProxyUrl = ref('http://127.0.0.1:7897');
   const enableWebResearch = ref(true);
   const exportConfig = ref<ExportSettingsConfig>(createInitialExportConfig());
@@ -170,10 +183,14 @@ export const useSettingsStore = defineStore('settings', () => {
       if (typeof saved.workspaceRoot === 'string' && saved.workspaceRoot.trim()) {
         appStore.setWorkspaceRoot(saved.workspaceRoot);
       }
-      if (saved.activeLlmProviderId && llmProviders.value.some((item) => item.id === saved.activeLlmProviderId)) {
-        activeLlmProviderId.value = saved.activeLlmProviderId;
-      }
       if (saved.llmProviders && typeof saved.llmProviders === 'object') {
+        // 先从干净预设还原新增模型，随后只读取白名单内的非敏感字段。
+        for (const [id, item] of Object.entries(saved.llmProviders)) {
+          const preset = llmPresets.find((entry) => entry.id === item?.presetId);
+          if (!preset || !item || !/^model-[\w-]+$/.test(id) || typeof item.label !== 'string' || !item.label.trim())
+            continue;
+          llmProviders.value.push({ ...preset, id: id as LlmProviderId, presetId: preset.id, label: item.label });
+        }
         for (const provider of llmProviders.value) {
           const patch = saved.llmProviders[provider.id];
           if (!patch) continue;
@@ -183,15 +200,16 @@ export const useSettingsStore = defineStore('settings', () => {
           if (typeof patch.customProxyUrl === 'string') provider.customProxyUrl = patch.customProxyUrl;
         }
       }
-      if (saved.minimaxTts && typeof saved.minimaxTts === 'object') {
-        if (saved.minimaxTts.defaultModel === 'speech-2.8-hd' || saved.minimaxTts.defaultModel === 'speech-2.8-turbo') {
-          minimaxTts.value.defaultModel = saved.minimaxTts.defaultModel;
+      if (saved.activeLlmProviderId && llmProviders.value.some((item) => item.id === saved.activeLlmProviderId)) {
+        activeLlmProviderId.value = saved.activeLlmProviderId;
+      }
+      if (saved.qwenTts && typeof saved.qwenTts === 'object') {
+        if (typeof saved.qwenTts.workspaceId === 'string') qwenTts.value.workspaceId = saved.qwenTts.workspaceId;
+        if (isValidProxyMode(saved.qwenTts.proxyMode)) {
+          qwenTts.value.proxyMode = saved.qwenTts.proxyMode;
         }
-        if (isValidProxyMode(saved.minimaxTts.proxyMode)) {
-          minimaxTts.value.proxyMode = saved.minimaxTts.proxyMode;
-        }
-        if (typeof saved.minimaxTts.customProxyUrl === 'string') {
-          minimaxTts.value.customProxyUrl = saved.minimaxTts.customProxyUrl;
+        if (typeof saved.qwenTts.customProxyUrl === 'string') {
+          qwenTts.value.customProxyUrl = saved.qwenTts.customProxyUrl;
         }
       }
       if (typeof saved.globalProxyUrl === 'string') globalProxyUrl.value = saved.globalProxyUrl;
@@ -228,11 +246,13 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   };
 
-  const persistNonSensitiveSettings = (): void => {
-    if (typeof window === 'undefined') return;
+  const persistNonSensitiveSettings = (speech = qwenTts.value): boolean => {
+    if (typeof window === 'undefined') return true;
     const llmSafe: PersistedSettingsSnapshot['llmProviders'] = {};
     for (const provider of llmProviders.value) {
       llmSafe[provider.id] = {
+        label: provider.label,
+        presetId: provider.presetId,
         baseUrl: provider.baseUrl,
         model: provider.model,
         proxyMode: provider.proxyMode,
@@ -243,10 +263,10 @@ export const useSettingsStore = defineStore('settings', () => {
       workspaceRoot: appStore.workspaceRoot,
       activeLlmProviderId: activeLlmProviderId.value,
       llmProviders: llmSafe,
-      minimaxTts: {
-        defaultModel: minimaxTts.value.defaultModel,
-        proxyMode: minimaxTts.value.proxyMode,
-        customProxyUrl: minimaxTts.value.customProxyUrl,
+      qwenTts: {
+        workspaceId: speech.workspaceId,
+        proxyMode: speech.proxyMode,
+        customProxyUrl: speech.customProxyUrl,
       },
       globalProxyUrl: globalProxyUrl.value,
       enableWebResearch: enableWebResearch.value,
@@ -257,8 +277,9 @@ export const useSettingsStore = defineStore('settings', () => {
     };
     try {
       window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+      return true;
     } catch {
-      // 浏览器受限存储环境下忽略静默落盘失败
+      return false;
     }
   };
 
@@ -268,6 +289,17 @@ export const useSettingsStore = defineStore('settings', () => {
     () => llmProviders.value.find((item) => item.id === activeLlmProviderId.value) ?? llmProviders.value[0]
   );
 
+  // 用户添加的模型排在预设之前，设置和导演台共用同一份选项。
+  const modelOptions = computed(() =>
+    [...llmProviders.value]
+      .sort((left, right) => Number(Boolean(right.presetId)) - Number(Boolean(left.presetId)))
+      .map(({ id, label, model }) => ({
+        value: id,
+        label,
+        description: model === label ? undefined : model,
+      }))
+  );
+
   const isLlmReady = computed(() => {
     const provider = activeLlmProvider.value;
     if (!provider) return false;
@@ -275,7 +307,7 @@ export const useSettingsStore = defineStore('settings', () => {
     return !provider.requiresKey || provider.apiKey.trim().length > 0;
   });
 
-  const isMiniMaxReady = computed(() => minimaxTts.value.apiKey.trim().length > 0);
+  const isQwenReady = computed(() => qwenTts.value.apiKey.trim().length > 0 && !!qwenTts.value.workspaceId.trim());
 
   const startupChecks = computed<StartupCheckItem[]>(() => {
     const root = appStore.workspaceRoot || DEFAULT_WORKSPACE_ROOT;
@@ -286,9 +318,9 @@ export const useSettingsStore = defineStore('settings', () => {
         title: '本地工作根目录',
         status: root.trim().length > 0 ? 'ready' : 'missing',
         statusLabel: '可读写',
-        detail: `${root}（含 novels / projects / voices / cache）`,
+        detail: `${root}（含 projects / voices / cache）`,
         hint: '所有工程、原稿、参考干声与成品音频均在本地目录闭环保存。',
-        targetTab: 'export',
+        targetTab: 'storage',
       },
       {
         id: 'audio',
@@ -307,21 +339,19 @@ export const useSettingsStore = defineStore('settings', () => {
         detail: isLlmReady.value
           ? `${llm.label} · ${llm.model}（${llm.proxyMode === 'direct' ? '直连' : llm.proxyMode === 'global' ? '走全局代理' : '独立代理'}）`
           : `当前默认 ${llm.label} 尚未填写 API Key`,
-        hint: '暂不配置也可纯手写原创小说与浏览示例；配置后解锁 AI 开书、拆本与导戏。',
+        hint: '可以先手写剧本和浏览示例。',
         targetTab: 'models',
         actionLabel: '去配置大模型',
       },
       {
         id: 'tts',
-        title: 'MiniMax 配音与音色设计',
-        status: isMiniMaxReady.value ? 'ready' : 'missing',
-        statusLabel: isMiniMaxReady.value ? '已就绪 · MiniMax' : '待配置',
-        detail: isMiniMaxReady.value
-          ? `直连国内官方站 · 默认 ${minimaxTts.value.defaultModel === 'speech-2.8-hd' ? 'Speech 2.8 HD' : 'Speech 2.8 Turbo'}`
-          : '尚未填写 MiniMax 国内官方站 API Key（api.minimaxi.com/v1）',
-        hint: 'V1 配音、文生音色设计与参考干声克隆统一接入 MiniMax，单一密钥覆盖全部语音能力。',
-        targetTab: 'models',
-        actionLabel: '去配置 MiniMax',
+        title: '百炼千问配音与音色设计',
+        status: isQwenReady.value ? 'ready' : 'missing',
+        statusLabel: isQwenReady.value ? '演示配置就绪' : '待配置',
+        detail: isQwenReady.value ? '百炼千问 · 模拟连接' : '尚未填写百炼演示密钥或业务空间',
+        hint: '网页仅作交互演示，无需输入真实密钥。',
+        targetTab: 'speech',
+        actionLabel: '配置语音',
       },
     ];
   });
@@ -341,6 +371,46 @@ export const useSettingsStore = defineStore('settings', () => {
     persistNonSensitiveSettings();
   };
 
+  const addLlmModel = (
+    presetId: LlmPresetId,
+    input: Pick<LlmProviderConfig, 'label' | 'model' | 'baseUrl' | 'apiKey' | 'proxyMode' | 'customProxyUrl'>
+  ): LlmProviderId => {
+    const preset = llmPresets.find((item) => item.id === presetId);
+    if (!preset) throw new Error('请选择模型服务商');
+    const model = input.model.trim();
+    const label = input.label.trim() || model;
+    if (!model) throw new Error('请填写模型 ID');
+    if (llmProviders.value.some((item) => item.label === label)) throw new Error('名称已存在，请使用不同的显示名称');
+    if (!isHttpUrl(input.baseUrl)) throw new Error('请填写有效的接口地址');
+    if (input.proxyMode === 'custom' && !isHttpUrl(input.customProxyUrl)) throw new Error('请填写有效的独立代理地址');
+    const id: LlmProviderId = `model-${crypto.randomUUID()}`;
+    const first = !llmProviders.value.some((item) => item.presetId);
+    llmProviders.value.push({
+      ...preset,
+      id,
+      presetId,
+      label,
+      model,
+      baseUrl: input.baseUrl.trim(),
+      apiKey: input.apiKey.trim(),
+      proxyMode: input.proxyMode,
+      customProxyUrl: input.customProxyUrl.trim(),
+    });
+    if (first) activeLlmProviderId.value = id;
+    persistNonSensitiveSettings();
+    return id;
+  };
+
+  const removeLlmModel = (id: LlmProviderId): void => {
+    const index = llmProviders.value.findIndex((item) => item.id === id && item.presetId);
+    if (index < 0) return;
+    llmProviders.value.splice(index, 1);
+    if (activeLlmProviderId.value === id) {
+      activeLlmProviderId.value = llmProviders.value.find((item) => item.presetId)?.id ?? 'deepseek';
+    }
+    persistNonSensitiveSettings();
+  };
+
   const updateLlmProvider = (
     id: LlmProviderId,
     patch: Partial<Pick<LlmProviderConfig, 'baseUrl' | 'model' | 'apiKey' | 'proxyMode' | 'customProxyUrl'>>
@@ -353,13 +423,21 @@ export const useSettingsStore = defineStore('settings', () => {
     persistNonSensitiveSettings();
   };
 
-  const updateMiniMaxTts = (
-    patch: Partial<Pick<MiniMaxTtsConfig, 'apiKey' | 'defaultModel' | 'proxyMode' | 'customProxyUrl'>>
+  const speechProxyError = (cfg: QwenTtsConfig): string => {
+    if (cfg.proxyMode === 'global' && !isHttpUrl(globalProxyUrl.value)) return '请在网络代理中填写有效的全局代理地址';
+    if (cfg.proxyMode === 'custom' && !isHttpUrl(cfg.customProxyUrl)) return '请填写有效的独立代理地址';
+    return '';
+  };
+
+  const updateQwenTts = (
+    patch: Partial<Pick<QwenTtsConfig, 'apiKey' | 'workspaceId' | 'proxyMode' | 'customProxyUrl'>>
   ): void => {
-    Object.assign(minimaxTts.value, patch);
-    minimaxTts.value.lastTestStatus = 'idle';
-    minimaxTts.value.lastTestMessage = '';
-    persistNonSensitiveSettings();
+    const next: QwenTtsConfig = { ...qwenTts.value, ...patch, lastTestStatus: 'idle', lastTestMessage: '' };
+    const error = speechProxyError(next);
+    if (error) throw new Error(error);
+    // 写入失败时保留原配置，让页面继续展示尚未提交的草稿。
+    if (!persistNonSensitiveSettings(next)) throw new Error('无法保存语音配置，请检查浏览器存储权限后重试');
+    qwenTts.value = next;
   };
 
   const updateGlobalProxy = (nextUrl: string): void => {
@@ -419,10 +497,11 @@ export const useSettingsStore = defineStore('settings', () => {
       current.lastTestStatus = 'ok';
       current.lastTestMessage = '演示配置已就绪（仅当前会话内存有效，不写入磁盘）';
     }
-    if (!minimaxTts.value.apiKey.trim()) {
-      minimaxTts.value.apiKey = 'mm-demo-cn-session';
-      minimaxTts.value.lastTestStatus = 'ok';
-      minimaxTts.value.lastTestMessage = 'MiniMax 国内官方站演示连接就绪（仅当前会话有效）';
+    if (!qwenTts.value.workspaceId) qwenTts.value.workspaceId = 'demo';
+    if (!qwenTts.value.apiKey.trim()) {
+      qwenTts.value.apiKey = 'qwen-demo-session';
+      qwenTts.value.lastTestStatus = 'ok';
+      qwenTts.value.lastTestMessage = '百炼千问演示连接就绪（仅当前会话有效）';
     }
     startupDismissed.value = true;
     persistNonSensitiveSettings();
@@ -472,32 +551,26 @@ export const useSettingsStore = defineStore('settings', () => {
     });
   };
 
-  const testMiniMaxConnection = (): Promise<boolean> => {
-    const cfg = minimaxTts.value;
-    if (!cfg.apiKey.trim()) {
+  const testQwenConnection = (cfg: QwenTtsConfig = qwenTts.value): Promise<boolean> => {
+    if (!cfg.apiKey.trim() || !cfg.workspaceId.trim()) {
       cfg.lastTestStatus = 'error';
-      cfg.lastTestMessage = '请先填写 MiniMax 国内官方站 API Key';
+      cfg.lastTestMessage = '请先填写演示密钥和业务空间';
       return Promise.resolve(false);
     }
-    if (cfg.proxyMode === 'global' && !isHttpUrl(globalProxyUrl.value)) {
+    const error = speechProxyError(cfg);
+    if (error) {
       cfg.lastTestStatus = 'error';
-      cfg.lastTestMessage = '已选择走全局代理，请先填写有效的全局代理地址';
-      return Promise.resolve(false);
-    }
-    if (cfg.proxyMode === 'custom' && !isHttpUrl(cfg.customProxyUrl)) {
-      cfg.lastTestStatus = 'error';
-      cfg.lastTestMessage = '请填写有效的独立代理地址';
+      cfg.lastTestMessage = error;
       return Promise.resolve(false);
     }
 
     cfg.lastTestStatus = 'testing';
-    cfg.lastTestMessage = '正在校验 MiniMax 国内官方站接口…';
+    cfg.lastTestMessage = '正在模拟语音检测…';
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         timers.delete(timer);
         cfg.lastTestStatus = 'ok';
-        const modelLabel = cfg.defaultModel === 'speech-2.8-hd' ? 'Speech 2.8 HD' : 'Speech 2.8 Turbo';
-        cfg.lastTestMessage = `MiniMax 连通检测通过（${modelLabel} · api.minimaxi.com/v1，延迟约 142ms）`;
+        cfg.lastTestMessage = '模拟配置有效，未请求云端';
         resolve(true);
       }, 280);
       timers.add(timer);
@@ -515,7 +588,7 @@ export const useSettingsStore = defineStore('settings', () => {
     activeLlmProviderId,
     activeLlmProvider,
     llmProviders,
-    minimaxTts,
+    qwenTts,
     globalProxyUrl,
     enableWebResearch,
     exportConfig,
@@ -524,16 +597,20 @@ export const useSettingsStore = defineStore('settings', () => {
     startupDismissed,
     isStartupCheckOpen,
     isLlmReady,
-    isMiniMaxReady,
+    isQwenReady,
     startupChecks,
     readyCheckCount,
     missingCheckCount,
     isAllEnvironmentReady,
     shouldPromptOnStartup,
     getLlmProvider,
+    llmPresets,
+    modelOptions,
+    addLlmModel,
+    removeLlmModel,
     setActiveLlmProvider,
     updateLlmProvider,
-    updateMiniMaxTts,
+    updateQwenTts,
     updateGlobalProxy,
     setWebResearchEnabled,
     updateWorkspaceRoot,
@@ -545,6 +622,6 @@ export const useSettingsStore = defineStore('settings', () => {
     jumpToSettingsFromCheck,
     applyDemoKeys,
     testLlmConnection,
-    testMiniMaxConnection,
+    testQwenConnection,
   };
 });

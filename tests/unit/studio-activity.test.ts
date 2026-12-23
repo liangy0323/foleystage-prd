@@ -1,8 +1,45 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { buildCalendar, localDateKey, sampleActivity } from '../../src/utils';
+import { createPinia } from 'pinia';
+import { useAppStore } from '@/stores';
+import { buildCalendar, localDateKey, recentWorks, sampleActivity } from '../../src/utils';
 
 const emptyDay = () => ({ chapters: 0, episodes: 0 });
+
+describe('首页最近创作', () => {
+  it('两个起点混排，取同日编辑时间最新的两部，同名或同来源不合并', () => {
+    const store = useAppStore(createPinia());
+    const [first, second] = store.dramas;
+    const time = new Date(2026, 11, 23, 10, 0).getTime();
+    const third = { ...second!, id: 'third', createdAt: time + 10 };
+    const works = [first!, second!, third];
+    const edits = { [first!.id]: time, [second!.id]: time + 20 };
+    const cards = recentWorks(works, edits, {});
+    expect(cards.map((item) => item.id)).toEqual([second!.id, third.id]);
+    expect(cards.map((item) => item.kind)).toEqual(['自带原稿', '自带原稿']);
+    expect(cards[0]!.quickRoute).toEqual(cards[0]!.route);
+    edits[first!.id] = time + 30;
+    expect(recentWorks(works, edits, {}).map((item) => item.id)).toEqual([first!.id, second!.id]);
+    expect(works[0]!.id).toBe(first!.id);
+  });
+  it('同一时刻用作品 ID 稳定排序，无作品时返回空列表', () => {
+    const store = useAppStore(createPinia());
+    const works = ['c', 'a', 'b'].map((id) => ({ ...store.dramas[0]!, id, createdAt: 1 }));
+    expect(recentWorks(works, {}, {}).map((item) => item.id)).toEqual(['a', 'b']);
+    expect(recentWorks([], {}, {})).toEqual([]);
+  });
+  it('继续制作与展示集保持一致，失效时按单集编辑时间回退', () => {
+    const work = useAppStore(createPinia()).dramas.find((item) => item.episodes.length)!;
+    const first = { ...work.episodes[0]!, editedAt: 300 };
+    const second = { ...first, id: 'ep2', title: '第二集', index: 2, editedAt: 200 };
+    const only = [{ ...work, episodes: [first, second] }];
+    const card = (id: string) => recentWorks(only, {}, { [work.id]: id })[0]!;
+    expect(card(second.id).latestUnit).toBe(second.title);
+    expect(card(second.id).quickRoute).toEqual({ name: 'episode', params: { dramaId: work.id, episodeId: second.id } });
+    expect(card('missing').latestUnit).toBe(first.title);
+    expect(card('missing').quickRoute).toEqual({ name: 'episode', params: { dramaId: work.id, episodeId: first.id } });
+  });
+});
 
 describe('首页创作热力图', () => {
   it('跨闰日时仍按本地日期连续排列 365 天，周一在第一行，截止今天', () => {
@@ -30,7 +67,7 @@ describe('首页创作热力图', () => {
       localDateKey(date) === localDateKey(today) ? { chapters: 5, episodes: 2 } : emptyDay()
     );
     expect(activeDays).toBe(1);
-    expect(days.at(-1)).toMatchObject({ level: 4, detail: '创作小说 5 章 · 制作有声剧 2 集' });
+    expect(days.at(-1)).toMatchObject({ level: 4, detail: '编写剧本 5 集 · 制作有声剧 2 集' });
     expect(days.at(-2)?.level).toBe(0);
   });
 

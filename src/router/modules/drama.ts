@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
- * 有声剧工坊路由：列表、两步建剧向导、剧目详情与单集导演台
+ * 两个创作入口共享作品、单集与导演台
  */
 export const dramaRoutes: RouteRecordRaw[] = [
   {
@@ -15,25 +15,32 @@ export const dramaRoutes: RouteRecordRaw[] = [
   {
     path: 'dramas/create',
     name: 'drama-create',
-    component: () => import('@/views/drama-create/index.vue'),
+    beforeEnter: ({ query }) => query.from === 'import' || { name: 'dramas' },
+    component: () => import('@/views/work-create/index.vue'),
     meta: {
       title: '新建有声剧',
       sidebar: 'dramas',
     },
   },
   {
+    path: 'drama/:dramaId/new',
+    name: 'episode-create',
+    component: () => import('@/views/work-create/index.vue'),
+    meta: { title: '添加单集', sidebar: 'dramas' },
+  },
+  {
     path: 'drama/:dramaId',
     name: 'drama-detail',
-    component: () => import('@/views/drama-detail/index.vue'),
+    component: () => import('@/views/work-space/index.vue'),
     meta: {
-      title: '有声剧详情',
+      title: '作品空间',
       sidebar: 'dramas',
     },
   },
   {
     path: 'drama/:dramaId/episode/:episodeId',
     name: 'episode',
-    component: () => import('@/views/drama-workbench/index.vue'),
+    component: () => import('@/views/episode-studio/index.vue'),
     meta: {
       title: '有声剧导演台',
       sidebar: 'dramas',

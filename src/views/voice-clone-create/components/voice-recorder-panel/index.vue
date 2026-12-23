@@ -122,6 +122,10 @@
 </template>
 
 <script setup lang="ts">
+import {
+  VOICE_CLONE_MIN_DURATION_SEC as MIN_RECORD_SEC,
+  VOICE_CLONE_MAX_DURATION_SEC as MAX_RECORD_SEC,
+} from '@/utils';
 import { toast } from '@/composables';
 import {
   DEFAULT_RECORD_SAMPLE_RATE,
@@ -176,8 +180,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emits = defineEmits<Emits>();
 
-const MIN_RECORD_SEC = 10;
-const MAX_RECORD_SEC = 90;
 const SIMULATED_DEFAULT_SEC = 16;
 
 const READING_PROMPTS = [
@@ -253,7 +255,7 @@ const statusText = computed(() => {
 const durationGuideText = computed(() => {
   if (recordMode.value === 'live') {
     if (!isMinDurationMet.value) {
-      return `还差 ${Math.max(1, MIN_RECORD_SEC - elapsedSec.value)} 秒达 10 秒最低时长`;
+      return `还差 ${Math.max(1, MIN_RECORD_SEC - elapsedSec.value)} 秒达 5 秒最低时长`;
     }
     return '已满足时长要求，可随时停止';
   }
@@ -358,7 +360,7 @@ const handleStartRecording = async (): Promise<void> => {
     silkWave?.setMode('recording');
     void refreshDevices();
     startTicker(() => {
-      toast.info('已达到 90 秒录制上限，自动停止并生成 WAV');
+      toast.info('已达到 60 秒录制上限，自动停止并生成 WAV');
       void finalizeLiveRecording();
     });
   } catch (error) {
@@ -385,7 +387,7 @@ const finalizeLiveRecording = async (): Promise<void> => {
       resetCaptureState();
       errorState.value = {
         tone: 'warning',
-        text: `本次有效录音仅 ${roundedSec} 秒，不足 MiniMax 要求的 10 秒最低时长，请重新录制`,
+        text: `本次有效录音仅 ${roundedSec} 秒，不足 5 秒最低时长，请重新录制`,
       };
       return;
     }

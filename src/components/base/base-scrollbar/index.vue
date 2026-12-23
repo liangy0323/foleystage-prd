@@ -120,6 +120,8 @@ interface Emits {
    * 滚动触及边缘
    */
   endReach: [direction: ScrollbarDirection];
+  /** 只在向下滚动到达底部时通知，加载策略由使用方决定。 */
+  reachBottom: [];
 }
 
 const emits = defineEmits<Emits>();
@@ -285,6 +287,7 @@ const handleScroll = (): void => {
 
   if (arrivedStates[activeDirection]) {
     emits('endReach', activeDirection);
+    if (activeDirection === 'bottom' && lastScrollTop > prevTop) emits('reachBottom');
   }
 };
 

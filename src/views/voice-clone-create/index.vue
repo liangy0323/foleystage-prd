@@ -59,7 +59,7 @@
       <div class="voice-card">
         <!-- 复刻过渡态 -->
         <section v-if="isCloning" class="voice-stage" role="status">
-          <base-spark-loading :size="36" label="正在通过 MiniMax 生成复刻音色" />
+          <base-spark-loading :size="36" label="正在模拟复刻音色" />
           <h2 class="voice-stage__title">正在复刻你的专属音色</h2>
           <p class="voice-stage__desc">{{ cloningStepText }}</p>
         </section>
@@ -68,7 +68,7 @@
         <section v-else-if="step === 1" class="voice-step-one" aria-label="第一步：采集声音">
           <div class="voice-step-one__intro">
             <h2 class="voice-step-one__title">录制或上传参考干声</h2>
-            <p class="voice-step-one__desc">准备 10 秒至 5 分钟清晰纯人声 · 支持 WAV / MP3 / M4A，建议安静无背景音乐</p>
+            <p class="voice-step-one__desc">准备 5 至 60 秒清晰纯人声 · 支持 WAV / MP3 / M4A，建议安静无背景音乐</p>
           </div>
 
           <voice-recorder-panel
@@ -136,6 +136,37 @@
             aria-label="上传参考干声文件"
             @change="handleSourceInputChange"
           />
+          <div class="voice-preview__editor">
+            <div class="voice-preview__presets">
+              <strong>试镜台词</strong>
+              <base-button
+                v-for="item in previewTemplates"
+                :key="item.label"
+                variant="ghost"
+                size="xs"
+                @click="handleApplyPreviewTemplate(item.text)"
+              >
+                {{ item.label }}
+              </base-button>
+            </div>
+
+            <textarea
+              v-model="previewText"
+              rows="2"
+              class="voice-preview__textarea"
+              :maxlength="previewMaxChars"
+              aria-label="自定义复刻试听台词"
+              placeholder="输入复刻音色的试镜台词"
+            />
+
+            <div class="voice-preview__editor-foot u-tabular">
+              <span>{{ previewCharCount }} / {{ previewMaxChars }}</span>
+
+              <label class="voice-profile__normalize"
+                >音量归一化 <base-switch v-model="needVolumeNormalization" aria-label="音量归一化"
+              /></label>
+            </div>
+          </div>
 
           <!-- 单行轻量授权确认，不做厚重卡片 -->
           <div class="voice-consent-row">
@@ -154,7 +185,7 @@
           </div>
         </section>
 
-        <!-- 第二步：先听效果，再起名字保存，所有技术参数默认藏进折叠区 -->
+        <!-- 第二步：先听效果，再起名字保存 -->
         <section v-else class="voice-step-two" aria-label="第二步：试听与保存">
           <!-- 复刻效果试听区 -->
           <div class="voice-preview">
@@ -176,51 +207,8 @@
                 </div>
                 <p class="voice-preview__text">{{ previewText.trim() }}</p>
               </div>
-
-              <base-button variant="ghost" size="xs" @click="isEditingPreview = !isEditingPreview">
-                <base-icon icon="Pencil" :size="12" aria-hidden="true" />
-                {{ isEditingPreview ? '收起' : '换句试听' }}
-              </base-button>
-            </div>
-
-            <!-- 默认收起，仅点击「换句试听」时轻量展开 -->
-            <div v-if="isEditingPreview" class="voice-preview__editor">
-              <div class="voice-preview__presets">
-                <base-button
-                  v-for="item in previewTemplates"
-                  :key="item.label"
-                  variant="ghost"
-                  size="xs"
-                  @click="handleApplyPreviewTemplate(item.text)"
-                >
-                  {{ item.label }}
-                </base-button>
-              </div>
-
-              <textarea
-                v-model="previewText"
-                rows="2"
-                class="voice-preview__textarea"
-                :maxlength="previewMaxChars"
-                aria-label="自定义复刻试听台词"
-                placeholder="输入想试听的台词，支持 (sighs) 语气词与 <#0.4#> 停顿"
-              />
-
-              <div class="voice-preview__editor-foot u-tabular">
-                <span>{{ previewCharCount }} / {{ previewMaxChars }}</span>
-                <base-button
-                  variant="secondary"
-                  size="xs"
-                  :loading="isRegeneratingPreview"
-                  @click="handleRegeneratePreview"
-                >
-                  重新生成试听
-                </base-button>
-              </div>
             </div>
           </div>
-
-          <!-- 极简音色信息：仅音色名称 + 性别/年龄段 -->
           <div class="voice-profile">
             <div class="voice-profile__field">
               <label for="voice-clone-name" class="voice-profile__label">
@@ -239,6 +227,15 @@
               <p v-if="hasLabelError" class="voice-error" role="alert">请填写音色名称</p>
             </div>
 
+            <div class="voice-profile__field">
+              <label for="voice-clone-style" class="voice-profile__label">风格与适用角色（选填）</label>
+              <base-input
+                id="voice-clone-style"
+                v-model="styleDesc"
+                placeholder="例如，声线沉稳温润，适合长篇旁白"
+                clearable
+              />
+            </div>
             <div class="voice-profile__traits">
               <div class="voice-profile__field">
                 <span class="voice-profile__label">声线性别</span>
@@ -251,105 +248,6 @@
               </div>
             </div>
           </div>
-
-          <!-- 所有低频技术参数默认折叠收纳，零打扰 -->
-          <details class="voice-advanced">
-            <summary class="voice-advanced__summary">
-              <base-icon icon="SlidersHorizontal" :size="15" aria-hidden="true" />
-              <strong>高级设置</strong>
-              <span class="voice-advanced__summary-hint">{{ advancedSummary }}</span>
-              <base-icon icon="ChevronDown" class="voice-advanced__arrow" :size="15" aria-hidden="true" />
-            </summary>
-
-            <div class="voice-advanced__detail">
-              <div class="voice-advanced__switches">
-                <div class="voice-advanced__switch-row">
-                  <div>
-                    <strong>智能降噪</strong>
-                    <p>清理室内底噪，推荐保持开启</p>
-                  </div>
-                  <base-switch v-model="needNoiseReduction" aria-label="开启智能降噪" />
-                </div>
-
-                <div class="voice-advanced__switch-row">
-                  <div>
-                    <strong>音量归一化</strong>
-                    <p>均衡参考干声响度，避免偏轻或爆音</p>
-                  </div>
-                  <base-switch v-model="needVolumeNormalization" aria-label="开启音量归一化" />
-                </div>
-
-                <div class="voice-advanced__switch-row">
-                  <div>
-                    <strong>AIGC 合规标识</strong>
-                    <p>在合成音频末尾写入平台合规音频标识</p>
-                  </div>
-                  <base-switch v-model="aigcWatermark" aria-label="开启 AIGC 合规标识" />
-                </div>
-              </div>
-
-              <div class="voice-advanced__model">
-                <span class="voice-profile__label">合成模型</span>
-                <base-select v-model="model" size="sm" :options="modelOptions" aria-label="MiniMax 合成模型" />
-              </div>
-
-              <div class="voice-prompt-box">
-                <div class="voice-prompt-box__head">
-                  <div>
-                    <strong>8 秒增强示例音频（可选）</strong>
-                    <p>补充一段 8 秒内清晰语音及逐字稿，可进一步提升还原度</p>
-                  </div>
-                  <div class="voice-prompt-box__actions">
-                    <base-button variant="secondary" size="xs" @click="handleOpenPromptPicker">
-                      <base-icon icon="Upload" :size="12" aria-hidden="true" />
-                      {{ promptAudio ? '更换音频' : '上传音频' }}
-                    </base-button>
-                    <base-button v-if="promptAudio" variant="ghost" size="xs" @click="handleClearPromptAudio">
-                      清除
-                    </base-button>
-                  </div>
-                </div>
-
-                <input
-                  ref="promptInput"
-                  type="file"
-                  hidden
-                  accept=".wav,.mp3,.m4a,audio/wav,audio/mpeg,audio/mp4,audio/x-m4a"
-                  aria-label="上传 8 秒内增强示例音频"
-                  @change="handlePromptInputChange"
-                />
-
-                <p v-if="promptAudio" class="voice-prompt-box__file u-tabular">
-                  已选：{{ promptAudio.name }}（{{ formatAudioDuration(promptAudio.durationSec) }} ·
-                  {{ formatFileSize(promptAudio.sizeBytes) }}）
-                </p>
-
-                <base-input
-                  v-model="promptText"
-                  size="sm"
-                  clearable
-                  aria-label="示例音频对应逐字稿"
-                  placeholder="上传增强音频后，填写对应的准确逐字稿"
-                  @input="promptAudioError = ''"
-                />
-                <p v-if="promptAudioError" class="voice-error" role="alert">{{ promptAudioError }}</p>
-              </div>
-
-              <div class="voice-advanced__foot">
-                <span class="voice-advanced__path u-tabular" :title="previewPaths.sourceAudioPath">
-                  Voice ID：{{ remoteVoiceId }} · 本地干声：{{ previewPaths.sourceAudioPath }}
-                </span>
-                <base-button
-                  variant="secondary"
-                  size="xs"
-                  :loading="isRegeneratingPreview"
-                  @click="handleRegeneratePreview"
-                >
-                  按新参数刷新试听
-                </base-button>
-              </div>
-            </div>
-          </details>
         </section>
       </div>
     </div>
@@ -358,23 +256,7 @@
       <footer class="create-footer">
         <div class="create-footer__actions">
           <div class="voice-footer-hint">
-            <template v-if="step === 1">
-              <base-icon icon="Info" :size="14" aria-hidden="true" />
-              <span>本地将保留原始参考干声副本，便于随时重新复刻</span>
-            </template>
-
-            <template v-else>
-              <span>保存后为 7 天临时试听音色，首次正式配音自动长期保留</span>
-              <button
-                type="button"
-                class="voice-footer-hint__help"
-                aria-label="了解试听中音色 7 天保留规则"
-                title="为什么只保留 7 天？"
-                @click="isTrialHelpOpen = true"
-              >
-                <base-icon icon="CircleHelp" :size="14" aria-hidden="true" />
-              </button>
-            </template>
+            <base-icon icon="Info" :size="14" aria-hidden="true" /><span>本地模拟复刻，不上传音频</span>
           </div>
 
           <div class="voice-footer-buttons">
@@ -386,12 +268,7 @@
             >
               取消
             </base-button>
-            <base-button
-              v-else
-              variant="secondary"
-              :disabled="isSubmitting || isRegeneratingPreview"
-              @click="handlePreviousStep"
-            >
+            <base-button v-else variant="secondary" :disabled="isSubmitting" @click="handlePreviousStep">
               上一步
             </base-button>
 
@@ -419,13 +296,10 @@
         </div>
       </footer>
     </template>
-
-    <voice-trial-help-dialog v-model="isTrialHelpOpen" />
   </base-page>
 </template>
 
 <script setup lang="ts">
-import VoiceTrialHelpDialog from '@/components/business/voice-trial-help-dialog/index.vue';
 import VoiceRecorderPanel from './components/voice-recorder-panel/index.vue';
 import { useVoiceCloneCreate } from './composables/use-voice-clone-create';
 import { formatAudioDuration, formatFileSize } from '@/utils';
@@ -435,7 +309,6 @@ const {
   previewMaxChars,
   genderOptions,
   ageGroupOptions,
-  modelOptions,
   currentTrack,
   step,
   isCloning,
@@ -449,22 +322,11 @@ const {
   gender,
   ageGroup,
   hasLabelError,
-  model,
-  needNoiseReduction,
+  styleDesc,
   needVolumeNormalization,
-  aigcWatermark,
   previewText,
   previewCharCount,
-  isEditingPreview,
-  isRegeneratingPreview,
-  promptAudio,
-  promptAudioError,
-  promptText,
-  remoteVoiceId,
-  previewPaths,
-  advancedSummary,
   isSubmitting,
-  isTrialHelpOpen,
   isSourcePlaying,
   isDemoPlaying,
   handleSelectSourceFile,
@@ -474,10 +336,7 @@ const {
   handleTogglePlaySource,
   handleNextStep,
   handlePreviousStep,
-  handleSelectPromptFile,
-  handleClearPromptAudio,
   handleApplyPreviewTemplate,
-  handleRegeneratePreview,
   handleTogglePlayDemo,
   handleSaveVoice,
   handleCancel,
@@ -485,14 +344,9 @@ const {
 
 const containerRef = useTemplateRef<HTMLElement>('containerRef');
 const sourceInput = useTemplateRef<HTMLInputElement>('sourceInput');
-const promptInput = useTemplateRef<HTMLInputElement>('promptInput');
 
 const handleOpenSourcePicker = (): void => {
   sourceInput.value?.click();
-};
-
-const handleOpenPromptPicker = (): void => {
-  promptInput.value?.click();
 };
 
 const handleSourceInputChange = (): void => {
@@ -501,14 +355,6 @@ const handleSourceInputChange = (): void => {
   if (!input || !file) return;
   input.value = '';
   void handleSelectSourceFile(file);
-};
-
-const handlePromptInputChange = (): void => {
-  const input = promptInput.value;
-  const file = input?.files?.[0];
-  if (!input || !file) return;
-  input.value = '';
-  void handleSelectPromptFile(file);
 };
 
 watch(

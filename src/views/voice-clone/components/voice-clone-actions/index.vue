@@ -6,23 +6,28 @@
 
     <div :id="menuId" ref="menu" class="voice-actions__menu" popover="auto">
       <button type="button" @click="handleEdit">
-        <base-icon icon="Pencil" :size="14" aria-hidden="true" />编辑资料
+        <base-icon icon="Pencil" :size="14" aria-hidden="true" />{{
+          props.voice.source === 'preset' ? '查看详情' : '编辑资料'
+        }}
       </button>
-      <button v-if="props.voice.cloneMeta?.remoteVoiceId" type="button" @click="handleCopyVoiceId">
+      <button v-if="remoteId" type="button" @click="handleCopyVoiceId">
         <base-icon icon="Copy" :size="14" aria-hidden="true" />复制 Voice ID
       </button>
-      <button type="button" @click="handleChooseCover">
-        <base-icon icon="Upload" :size="14" aria-hidden="true" />更换头像
-      </button>
-      <button v-if="props.voice.cloneMeta?.coverUrl" type="button" @click="handleSetCover(undefined)">
-        <base-icon icon="RotateCcw" :size="14" aria-hidden="true" />恢复默认头像
-      </button>
-      <button v-if="props.voice.cloneMeta?.activationStatus === 'expired'" type="button" @click="handleReclone">
-        <base-icon icon="RefreshCw" :size="14" aria-hidden="true" />重新复刻
-      </button>
-      <button type="button" class="voice-actions__delete" @click="handleRemove">
-        <base-icon icon="Trash2" :size="14" aria-hidden="true" />删除音色
-      </button>
+      <template v-if="props.voice.source !== 'preset'">
+        <button type="button" @click="handleChooseCover">
+          <base-icon icon="Upload" :size="14" aria-hidden="true" />更换头像
+        </button>
+        <button v-if="meta?.coverUrl" type="button" @click="handleSetCover(undefined)">
+          <base-icon icon="RotateCcw" :size="14" aria-hidden="true" />恢复默认头像
+        </button>
+
+        <button type="button" @click="handleAction('batch')">
+          <base-icon icon="ListChecks" :size="14" aria-hidden="true" />批量操作
+        </button>
+        <button type="button" class="voice-actions__delete" @click="handleAction('remove')">
+          <base-icon icon="Trash2" :size="14" aria-hidden="true" />删除音色
+        </button>
+      </template>
     </div>
 
     <input
@@ -37,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { confirmDialog, toast, useAudioPlayer, useCoverImage } from '@/composables';
+import { toast, useCoverImage } from '@/composables';
 import { useAppStore } from '@/stores';
 import type { VoiceActorOption } from '@/types';
 
@@ -46,7 +51,7 @@ import type { VoiceActorOption } from '@/types';
  */
 interface Props {
   /**
-   * 本次菜单所属的个人克隆音色
+   * 本次菜单所属的音色
    */
   voice: VoiceActorOption;
 }
@@ -61,17 +66,16 @@ interface Emits {
    * 打开音色详情与编辑弹窗
    */
   edit: [voice: VoiceActorOption];
-  /**
-   * 触发基于本地干声的重新复刻流程
-   */
-  reclone: [voice: VoiceActorOption];
+  batch: [];
+  remove: [voice: VoiceActorOption];
 }
 
 const emits = defineEmits<Emits>();
 
 const appStore = useAppStore();
-const { getVoiceActorById, getVoiceBindings, updateClonedVoice, deleteClonedVoice } = appStore;
-const player = useAudioPlayer();
+const { getVoiceActorById } = appStore;
+const meta = computed(() => props.voice.cloneMeta ?? props.voice.designMeta);
+const remoteId = computed(() => meta.value?.remoteVoiceId ?? props.voice.remoteVoiceId);
 const { loadCover, cancelCover } = useCoverImage();
 
 const menuId = useId();
@@ -83,20 +87,14 @@ const handleEdit = (): void => {
   emits('edit', props.voice);
 };
 
-const handleReclone = (): void => {
-  menu.value?.hidePopover();
-  emits('reclone', props.voice);
-};
-
 const handleCopyVoiceId = async (): Promise<void> => {
   menu.value?.hidePopover();
-  const remoteId = props.voice.cloneMeta?.remoteVoiceId;
-  if (!remoteId) return;
+  if (!remoteId.value) return;
   try {
-    await navigator.clipboard.writeText(remoteId);
-    toast.success(`已复制 Voice ID：${remoteId}`);
+    await navigator.clipboard.writeText(remoteId.value);
+    toast.success(`已复制 Voice ID：${remoteId.value}`);
   } catch {
-    toast.info(`Voice ID：${remoteId}`);
+    toast.info(`Voice ID：${remoteId.value}`);
   }
 };
 
@@ -108,7 +106,8 @@ const handleChooseCover = (): void => {
 const handleSetCover = (coverUrl?: string): void => {
   menu.value?.hidePopover();
   cancelCover();
-  updateClonedVoice(props.voice.id, { coverUrl });
+  const update = props.voice.source === 'design' ? appStore.updateDesignedVoice : appStore.updateClonedVoice;
+  update(props.voice.id, { coverUrl });
 };
 
 const handleReadCover = async (): Promise<void> => {
@@ -123,24 +122,10 @@ const handleReadCover = async (): Promise<void> => {
   else URL.revokeObjectURL(url);
 };
 
-const handleRemove = async (): Promise<void> => {
+const handleAction = (action: 'batch' | 'remove'): void => {
   menu.value?.hidePopover();
-  const target = props.voice;
-  const bindings = getVoiceBindings(target.id);
-  const bindingHint =
-    bindings.length > 0
-      ? `当前正被 ${bindings.map((item) => `《${item.dramaTitle}》·${item.characterName}`).join('、')} 使用，删除后这些角色将自动解除音色绑定。`
-      : '当前尚未绑定任何有声剧角色。';
-  const confirmed = await confirmDialog({
-    title: '删除克隆音色',
-    message: `确定删除「${target.label}」吗？${bindingHint}删除后 MiniMax 云端将同步移除且原 Voice ID 不可复用。`,
-    type: 'danger',
-    confirmText: '确认删除',
-  });
-  if (!confirmed || props.voice !== target || getVoiceActorById(target.id) !== target) return;
-  if (player.isTrackActive(target.id)) player.closePlayer();
-  deleteClonedVoice(target.id);
-  toast.success(`已删除音色「${target.label}」`);
+  if (action === 'batch') emits('batch');
+  else emits('remove', props.voice);
 };
 </script>
 

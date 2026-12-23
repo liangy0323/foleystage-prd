@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     BaseButton: typeof import('./src/components/base/base-button/index.vue')['default']
     BaseConfirm: typeof import('./src/components/base/base-confirm/index.vue')['default']
+    BaseCrystalLoading: typeof import('./src/components/base/base-crystal-loading/index.vue')['default']
     BaseDialog: typeof import('./src/components/base/base-dialog/index.vue')['default']
     BaseDrawer: typeof import('./src/components/base/base-drawer/index.vue')['default']
     BaseEmpty: typeof import('./src/components/base/base-empty/index.vue')['default']

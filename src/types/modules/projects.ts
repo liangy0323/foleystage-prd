@@ -642,12 +642,12 @@ export interface UpdateNovelInput {
 /**
  * 剧目来源，manual 使用自带文案，novel 从本地小说取稿
  */
-export type DramaSource = 'manual' | 'novel';
+export type DramaSource = 'manual' | 'novel' | 'original';
 
 /**
- * 戏份分工，narrator 为旁白，lead 为主角，supporting 为配角
+ * 戏份分工，narrator 为旁白，lead 为主角，supporting 为配角，unspecified 为尚未确定戏份
  */
-export type DramaRole = 'narrator' | 'lead' | 'supporting';
+export type DramaRole = 'narrator' | 'lead' | 'supporting' | 'unspecified';
 
 /**
  * 声线筛选条件，male 为男声，female 为女声，neutral 为中性
@@ -659,36 +659,17 @@ export type CharacterGender = 'male' | 'female' | 'neutral';
  */
 export type CharacterAgeGroup = 'youth' | 'young' | 'middle' | 'elder';
 
-/**
- * MiniMax 声音克隆支持的语音合成模型档位，hd 偏演播质感，turbo 偏速度与性价比
- */
-export type MiniMaxSpeechModel = 'speech-2.8-hd' | 'speech-2.8-turbo';
-
-/**
- * 克隆音色在 MiniMax 云端的留存状态，draft_trial 为 7 天临时试听，activated 为首次正式配音后长期保留，expired 为超时清理但本地留存原音
- */
-export type VoiceCloneActivationStatus = 'draft_trial' | 'activated' | 'expired';
-
-/**
- * 个人克隆音色的本地干声、MiniMax 复刻参数与云端留存状态元数据
- */
-export interface VoiceCloneProfile {
-  /**
-   * 对应 MiniMax 开放平台的唯一 voice_id
-   */
+/** 个人音色的本地资料和试听样音。远端标识由千问分配，网页仅使用演示标识。 */
+interface VoiceSample {
   remoteVoiceId: string;
-  /**
-   * 复刻与合成使用的 MiniMax 模型档位
-   */
-  model: MiniMaxSpeechModel;
-  /**
-   * 云端留存状态
-   */
-  activationStatus: VoiceCloneActivationStatus;
-  /**
-   * 7 天临时试听过期时间戳（毫秒），转为长期保留后为空
-   */
-  expiresAtMs?: number;
+  previewText: string;
+  previewDurationSec: number;
+  previewAudioUrl?: string;
+  coverUrl?: string;
+  updatedAt: string;
+}
+
+export interface VoiceCloneProfile extends VoiceSample {
   /**
    * 上传的原始参考干声文件名
    */
@@ -706,83 +687,13 @@ export interface VoiceCloneProfile {
    */
   sourceSizeBytes: number;
   /**
-   * 试听预览文本
-   */
-  previewText: string;
-  /**
-   * 试听音频时长（秒）
-   */
-  previewDurationSec: number;
-  /**
-   * 本地试听或参考音频的临时播放地址
-   */
-  previewAudioUrl?: string;
-  /**
-   * 是否开启智能降噪（need_noise_reduction）
-   */
-  needNoiseReduction: boolean;
-  /**
    * 是否开启音量归一化（need_volume_normalization）
    */
   needVolumeNormalization: boolean;
-  /**
-   * 是否写入 AIGC 合规标识（aigc_watermark）
-   */
-  aigcWatermark: boolean;
-  /**
-   * 可选增强示例音频文件名（clone_prompt.prompt_audio）
-   */
-  promptAudioName?: string;
-  /**
-   * 可选增强示例音频对应逐字稿（clone_prompt.prompt_text）
-   */
-  promptText?: string;
-  /**
-   * 自定义头像地址，缺省时按标识映射内置水彩头像
-   */
-  coverUrl?: string;
-  /**
-   * 最近更新时间文案
-   */
-  updatedAt: string;
 }
 
-/**
- * 文生音色设计（MiniMax POST /v1/voice_design）产物的本地元数据与 7 天留存状态
- */
-export interface VoiceDesignProfile {
-  /**
-   * 对应 MiniMax 开放平台的唯一 voice_id（如 ttv-voice-... 或自定义标识）
-   */
-  remoteVoiceId: string;
-  /**
-   * 正向声学人设描述 Prompt（本地永久保留，过期后可一键原 Prompt 重建）
-   */
+export interface VoiceDesignProfile extends VoiceSample {
   prompt: string;
-  /**
-   * 试镜台词文本（上限 500 字符，用于生成 trial_audio）
-   */
-  previewText: string;
-  /**
-   * 试听音频时长（秒）
-   */
-  previewDurationSec: number;
-  /**
-   * 试听音频地址（直接播放接口返回的 trial_audio，不误调 t2a_v2）
-   */
-  previewAudioUrl?: string;
-  /**
-   * 是否开启 AIGC 隐性水印（aigc_watermark）
-   */
-  aigcWatermark: boolean;
-  /**
-   * 云端留存状态：draft_trial 7 天临时试听，activated 首次正式合成后长期保留，expired 已过期
-   */
-  activationStatus: VoiceCloneActivationStatus;
-  /**
-   * 7 天临时试听过期时间戳（毫秒），转为长期保留后为空
-   */
-  expiresAtMs?: number;
   /**
    * 若在小说阶段或详情页创建，记录关联的小说与角色信息
    */
@@ -799,18 +710,10 @@ export interface VoiceDesignProfile {
    * 关联小说角色名称快照
    */
   linkedCharacterName?: string;
-  /**
-   * 自定义头像地址
-   */
-  coverUrl?: string;
-  /**
-   * 最近更新时间文案
-   */
-  updatedAt: string;
 }
 
 /**
- * 配音选择器共用的文生设计音色、MiniMax 内置系统音色与个人克隆音色摘要
+ * 配音选择器共用的文生设计音色、千问内置系统音色与个人克隆音色摘要
  */
 export interface VoiceActorOption {
   /**
@@ -838,11 +741,11 @@ export interface VoiceActorOption {
    */
   style: string;
   /**
-   * 声线来源：design 为我的设计音色，preset 为 MiniMax 内置系统音色，clone 为参考干声克隆
+   * 声线来源：design 为我的设计音色，preset 为千问内置系统音色，clone 为参考干声克隆
    */
   source: 'design' | 'preset' | 'clone';
   /**
-   * 语种分类（用于「内置声音」默认优先展示中文自然演播声线）
+   * 语种分类
    */
   language?: 'zh' | 'en';
   /**
@@ -850,7 +753,7 @@ export interface VoiceActorOption {
    */
   voiceCategory?: 'natural' | 'broadcast';
   /**
-   * MiniMax 内置系统音色对应的远端 voice_id（来自 /v1/get_voice）
+   * 千问内置系统音色对应的远端 voice_id
    */
   remoteVoiceId?: string;
   /**
@@ -863,30 +766,14 @@ export interface VoiceActorOption {
   cloneMeta?: VoiceCloneProfile;
 }
 
-/**
- * 新建文生音色设计表单提交载荷（严格对齐 MiniMax POST /v1/voice_design）
- */
+/** 文字设计时声音描述和试镜台词用于生成，名称、性别和年龄用于本地检索。 */
 export interface CreateDesignedVoiceInput {
   /**
    * 音色展示名称（仅本地入库）
    */
   label: string;
-  /**
-   * 正向声学人设描述（对应 API 参数 prompt）
-   */
   prompt: string;
-  /**
-   * 试镜台词文本（对应 API 参数 preview_text，上限 500 字符）
-   */
   previewText: string;
-  /**
-   * 可选自定义 voice_id（留空时由 MiniMax 自动生成 ttv-voice-...）
-   */
-  customVoiceId?: string;
-  /**
-   * 是否写入 AIGC 隐性水印（aigc_watermark，默认 false）
-   */
-  aigcWatermark?: boolean;
   /**
    * 声线性别（本地分类标签）
    */
@@ -938,10 +825,6 @@ export interface UpdateDesignedVoiceInput {
    */
   style?: string;
   /**
-   * 更新后的声学人设 Prompt
-   */
-  prompt?: string;
-  /**
    * 更新后的头像
    */
   coverUrl?: string;
@@ -973,9 +856,7 @@ export interface VoiceBindingRef {
   characterName: string;
 }
 
-/**
- * 新建个人克隆音色表单提交载荷
- */
+/** 复刻时保留参考音频、音量归一化与试听设置。 */
 export interface CreateClonedVoiceInput {
   /**
    * 音色展示名称
@@ -993,18 +874,7 @@ export interface CreateClonedVoiceInput {
    * 音色气质与适用角色描述
    */
   style: string;
-  /**
-   * 自动生成的 MiniMax 云端 voice_id
-   */
   remoteVoiceId: string;
-  /**
-   * 合成模型档位
-   */
-  model: MiniMaxSpeechModel;
-  /**
-   * 入库时的留存状态，新建复刻默认为 draft_trial（7 天临时音色，首次正式合成后自动长期保留）
-   */
-  activationStatus?: Exclude<VoiceCloneActivationStatus, 'expired'>;
   /**
    * 参考干声文件名
    */
@@ -1030,25 +900,9 @@ export interface CreateClonedVoiceInput {
    */
   previewAudioUrl?: string;
   /**
-   * 是否开启智能降噪
-   */
-  needNoiseReduction: boolean;
-  /**
    * 是否开启音量归一化
    */
   needVolumeNormalization: boolean;
-  /**
-   * 是否开启 AIGC 合规水印
-   */
-  aigcWatermark: boolean;
-  /**
-   * 可选增强示例音频文件名
-   */
-  promptAudioName?: string;
-  /**
-   * 可选增强示例音频逐字稿
-   */
-  promptText?: string;
 }
 
 /**
@@ -1081,6 +935,12 @@ export interface UpdateClonedVoiceInput {
  * 剧目内的角色及其当前声音绑定
  */
 export interface DramaCharacter {
+  /**
+   * 作品内的头像、别称和跨集演播偏好
+   */
+  avatar?: string;
+  aliases?: string;
+  memory?: string;
   /**
    * 用于查找与关联的稳定标识
    */
@@ -1169,6 +1029,13 @@ export interface DramaCharacterDraft {
  * 供剧目列表和导航读取的单集制作摘要
  */
 export interface DramaEpisode {
+  /** 已备好原文，首次进入制作页时才准备剧本。 */
+  planned?: boolean;
+  /**
+   * 原稿与用于演播的文字分开保存
+   */
+  production?: import('./production').Production;
+  editedAt?: number;
   /**
    * 上次在制作页选中的台词，重新进入时恢复定位。
    */
@@ -1231,6 +1098,19 @@ export interface DramaEpisode {
  * 本地剧目档案，包含独立的角色与章节快照
  */
 export interface DramaProject {
+  /** 对话和待采纳的大纲独立保存，正式档案仅在确认后更新。 */
+  outlineChat?: {
+    messages: { request: string; reply: string }[];
+    draft?: string;
+  };
+  /**
+   * 作品首次保存的时间戳，尚无编辑记录时用于首页排序。
+   */
+  createdAt?: number;
+  /**
+   * 导入的完整原稿和未制作的分集目录
+   */
+  manuscripts?: import('./production').Manuscript[];
   /**
    * 用于查找与关联的稳定标识
    */

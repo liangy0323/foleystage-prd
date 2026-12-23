@@ -1,4 +1,49 @@
-import type { ActivityCalendar, DailyActivity } from '@/types';
+import type { ActivityCalendar, DailyActivity, DramaProject, RecentWorkCard } from '@/types';
+
+const editDate = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+/**
+ * 作品仓库每部剧只有一条记录。两种创作起点统一按有效编辑时间取前两部。
+ * 单集标题和继续入口共用同一个目标，避免改了前一集却跳到最后一集。
+ */
+export const recentWorks = (
+  works: readonly DramaProject[],
+  lastEdit: Readonly<Record<string, number>>,
+  lastEditedUnit: Readonly<Record<string, string>>
+): RecentWorkCard[] => {
+  const timestamp = (work: DramaProject) => lastEdit[work.id] ?? work.createdAt ?? 0;
+  return [...works]
+    .sort((a, b) => timestamp(b) - timestamp(a) || a.id.localeCompare(b.id))
+    .slice(0, 2)
+    .map((work) => {
+      const episode =
+        work.episodes.find((ep) => ep.id === lastEditedUnit[work.id]) ??
+        work.episodes
+          .filter((ep) => !ep.planned)
+          .sort((a, b) => (b.editedAt ?? 0) - (a.editedAt ?? 0) || b.index - a.index)[0];
+      const route = { name: 'drama-detail', params: { dramaId: work.id } };
+      const imported = work.sourceType === 'manual';
+      return {
+        id: work.id,
+        type: imported ? 'import' : 'idea',
+        kind: imported ? '自带原稿' : '灵感原创',
+        title: work.title,
+        coverUrl: work.coverUrl,
+        updatedAt: timestamp(work) ? editDate.format(timestamp(work)) : work.updatedAt,
+        latestUnit: episode?.title ?? (work.episodes.length ? '共 ' + work.episodes.length + ' 集' : '暂无单集'),
+        route,
+        quickRoute: episode ? { name: 'episode', params: { dramaId: work.id, episodeId: episode.id } } : route,
+        quickLabel: episode ? '继续制作' : '进入作品',
+      };
+    });
+};
 
 /**
  * 使用本地年月日作为活动键，避免时区换算把午夜记录归到前一天。
@@ -52,7 +97,7 @@ export const buildCalendar = (today: Date, activityFor: (date: Date) => DailyAct
       column,
       level: Math.min(count, 4),
       detail:
-        [chapters && `创作小说 ${chapters} 章`, episodes && `制作有声剧 ${episodes} 集`].filter(Boolean).join(' · ') ||
+        [chapters && `编写剧本 ${chapters} 集`, episodes && `制作有声剧 ${episodes} 集`].filter(Boolean).join(' · ') ||
         '暂无创作记录',
     };
     cursor.setDate(cursor.getDate() + 1);

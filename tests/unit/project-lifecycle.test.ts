@@ -43,15 +43,23 @@ describe('最近编辑与工作台缓存', () => {
     expect(episode.status).toBe('draft');
   });
 
-  it('删除整部剧后清理续作入口和各集缓存，保留累计创作数', () => {
+  it('归档移除续作入口，恢复保留原稿、剧集与上次编辑位置', () => {
     const { store, drama, episode } = editedEpisode();
     const count = store.createdDramas;
-    store.deleteDrama(drama.id);
+    const source = episode.sourceText;
+    const previousUnit = store.lastEditedUnit[drama.id];
+    store.archiveDrama(drama.id);
     expect(store.getWorkbenchState(episode.id)).toBeUndefined();
     expect(store.lastEditedUnit[drama.id]).toBeUndefined();
     expect(store.lastEdit[drama.id]).toBeUndefined();
     expect(store.recentEpisodes.some((item) => item.dramaId === drama.id)).toBe(false);
     expect(store.createdDramas).toBe(count);
+    expect(store.getDramaById(drama.id)).toBeUndefined();
+    store.restoreDrama(drama.id);
+    store.restoreDrama(drama.id);
+    expect(store.dramas.filter((d) => d.id === drama.id)).toHaveLength(1);
+    expect(store.getEpisodeById(drama.id, episode.id)?.sourceText).toBe(source);
+    expect(store.lastEditedUnit[drama.id]).toBe(previousUnit);
   });
 
   it('单集只能由所属剧目删除，删除后不会继续指向旧画本', () => {

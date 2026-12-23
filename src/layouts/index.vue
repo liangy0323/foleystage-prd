@@ -1,25 +1,30 @@
 <template>
   <div class="app-shell">
-    <app-titlebar :is-collapsed="isSidebarCollapsed" @toggle-collapse="handleToggleSidebar" />
-    <div class="app-shell__body">
+    <app-titlebar :is-collapsed="isSidebarCollapsed" @toggle-collapse="handleToggleSidebar">
+      <template v-if="isSettingsOpen" #navigation>
+        <img class="app-shell__logo" :src="foleyLogo" alt="FoleyStage" />
+      </template>
+    </app-titlebar>
+    <!-- 保持创作页挂载，返回时沿用原来的草稿、滚动位置和播放状态。 -->
+    <div v-show="!isSettingsOpen" class="app-shell__body">
       <app-sidebar
         id="app-sidebar"
         :recent-episodes="recentEpisodes"
         :is-collapsed="isSidebarCollapsed"
-        :is-settings-open="isSettingsOpen"
         @open-settings="handleOpenSettings"
       />
       <main class="app-shell__workspace" aria-label="主工作区">
-        <router-view />
+        <router-view :key="$route.fullPath" />
       </main>
     </div>
-    <settings-dialog v-if="isSettingsOpen" @close="handleCloseSettings" />
+    <app-settings v-if="isSettingsOpen" @close="handleCloseSettings" />
     <startup-check-dialog />
   </div>
 </template>
 
 <script setup lang="ts">
-import SettingsDialog from '@/components/business/settings-dialog/index.vue';
+import foleyLogo from '@/assets/images/foleystage.svg';
+import AppSettings from './components/app-settings/index.vue';
 import StartupCheckDialog from '@/components/business/startup-check-dialog/index.vue';
 import AppSidebar from './components/app-sidebar/index.vue';
 import AppTitlebar from './components/app-titlebar/index.vue';
@@ -52,6 +57,12 @@ onMounted(() => {
   height: 100%;
   overflow: hidden;
   color: var(--text-primary);
+
+  &__logo {
+    width: 24px;
+    height: 24px;
+    margin-left: 6px;
+  }
 
   &__body {
     display: flex;

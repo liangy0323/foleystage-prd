@@ -1,0 +1,129 @@
+.story-partner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 440px);
+  gap: 16px;
+  height: max(356px, calc(100dvh - 386px));
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  header,
+  footer,
+  &__box > div,
+  &__ideas {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  header,
+  footer {
+    padding: 12px 18px;
+    flex-wrap: wrap;
+    min-height: 58px;
+
+    strong {
+      font-size: var(--font-size-reading);
+      flex: 1;
+    }
+
+    svg {
+      color: var(--color-primary);
+    }
+  }
+
+  header {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  footer {
+    border-top: 1px solid var(--border-subtle);
+
+    small {
+      flex: 1;
+    }
+  }
+
+  small {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  &__scroll {
+    flex: 1;
+    min-height: 0;
+  }
+
+  &__content {
+    padding: 16px 26px 26px;
+    overflow-wrap: anywhere;
+    color: var(--text-secondary);
+  }
+
+  &__messages {
+    display: grid;
+    gap: 16px;
+    padding: 18px;
+    font-size: var(--font-size-base);
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__request {
+    justify-self: end;
+    max-width: 90%;
+    border-radius: var(--radius-xl) var(--radius-xl) var(--radius-xs) var(--radius-xl);
+    padding: 10px 14px;
+    background: var(--color-primary-soft);
+  }
+
+  &__compose {
+    padding: 10px 14px 14px;
+  }
+
+  &__ideas {
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  &__box {
+    padding: 10px 12px;
+    background: var(--bg-field);
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-default);
+
+    &:focus-within {
+      border-color: var(--color-primary-border);
+    }
+
+    textarea {
+      display: block;
+      resize: none;
+      width: 100%;
+      font-size: var(--font-size-base);
+      line-height: 1.65;
+      background: transparent;
+      outline: none;
+      border: 0;
+      margin-bottom: 10px;
+    }
+
+    > div {
+      justify-content: space-between;
+    }
+  }
+}
+
+@media (max-width: 940px) {
+  .story-partner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 350px 390px;
+    height: auto;
+  }
+}

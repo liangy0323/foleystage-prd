@@ -9,3 +9,5 @@ export * from './modules/workbench';
 export * from './modules/projects';
 export * from './modules/studio';
 export * from './modules/render';
+
+export * from './modules/production';

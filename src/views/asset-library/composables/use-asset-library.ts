@@ -1,167 +1,173 @@
-import { confirmDialog, toast, useAudioPlayer } from '@/composables';
+import type BasePage from '@/components/base/base-page/index.vue';
+import { confirmDialog, toast, useAudioPlayer, useLibraryPages } from '@/composables';
 import { BGM_MOODS, SFX_CATEGORIES, useAssetsStore } from '@/stores';
-import type { AssetLibraryTab, AssetSourceKind, BgmAssetItem, SelectOption, SfxAssetItem } from '@/types';
+import type { AssetLibraryTab, BgmAssetItem, SfxAssetItem } from '@/types';
 
-/**
- * 管理「素材」工坊的音效 / 背景音乐双 Tab 筛选、试听与本地导入交互
- */
+type Item = SfxAssetItem | BgmAssetItem;
+
+const sourceOptions = [
+  { value: 'all', label: '来源' },
+  { value: 'builtin', label: '内置' },
+  { value: 'local', label: '本地导入' },
+];
+const loopOptions = [
+  { value: 'all', label: '模式' },
+  { value: 'loop', label: '循环' },
+  { value: 'once', label: '单次' },
+];
+
+const description = (item: Item) => ('sceneHint' in item ? item.sceneHint : '匹配词：' + item.keywords.join(' · '));
+const spec = (item: Item) => {
+  const seconds = Math.round(item.durationSec);
+  const duration =
+    'category' in item
+      ? item.durationSec.toFixed(1) + 's'
+      : [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  return [duration, item.format, item.sizeLabel].join(' · ');
+};
+
 export const useAssetLibrary = () => {
+  const page = useTemplateRef<InstanceType<typeof BasePage>>('page');
   const assetsStore = useAssetsStore();
   const player = useAudioPlayer();
-
   const activeTab = ref<AssetLibraryTab>('sfx');
-  const keyword = ref('');
-  const selectedSfxCategory = ref<string>('all');
-  const selectedBgmMood = ref<string>('all');
-  const sourceFilter = ref<'all' | AssetSourceKind>('all');
-  const loopFilter = ref<'all' | 'loop' | 'oneshot'>('all');
-  const isImportDialogOpen = ref(false);
-
+  const isSfx = computed(() => activeTab.value === 'sfx');
+  const typeLabel = computed(() => (isSfx.value ? '音效' : '背景音乐'));
   const tabOptions = computed(() => [
     { value: 'sfx' as const, label: '音效', count: assetsStore.sfxItems.length },
     { value: 'bgm' as const, label: '背景音乐', count: assetsStore.bgmItems.length },
   ]);
-
-  const sourceOptions: readonly SelectOption[] = [
-    { value: 'all', label: '全部来源' },
-    { value: 'builtin', label: '内置基础包' },
-    { value: 'local', label: '本地导入' },
-  ];
-
-  const loopOptions: readonly SelectOption[] = [
-    { value: 'all', label: '全部模式' },
-    { value: 'loop', label: '循环音效' },
-    { value: 'oneshot', label: '单次音效' },
-  ];
-
-  const sfxCategoryChips = computed(() => [
-    { value: 'all', label: '全部', count: assetsStore.sfxItems.length },
-    ...SFX_CATEGORIES.map((category) => ({
-      value: category,
-      label: category,
-      count: assetsStore.sfxItems.filter((item) => item.category === category).length,
-    })),
+  const groupOptions = computed(() => [
+    { value: 'all', label: isSfx.value ? '分类' : '情绪' },
+    ...(isSfx.value ? SFX_CATEGORIES : BGM_MOODS).map((value) => ({ value, label: value })),
   ]);
-
-  const bgmMoodChips = computed(() => [
-    { value: 'all', label: '全部情绪', count: assetsStore.bgmItems.length },
-    ...BGM_MOODS.map((mood) => ({
-      value: mood,
-      label: mood,
-      count: assetsStore.bgmItems.filter((item) => item.mood === mood).length,
-    })),
+  const sites = computed(() => [
+    {
+      name: '爱给网',
+      detail: isSfx.value ? '音效素材库' : '背景配乐库',
+      url: isSfx.value ? 'https://www.aigei.com/sound/class/' : 'https://www.aigei.com/music/class/',
+    },
+    { name: '站长素材', detail: '中文音效与配乐', url: 'https://sc.chinaz.com/yinxiao/' },
+    {
+      name: 'Mixkit',
+      detail: isSfx.value ? '海外音效库' : '海外音乐库',
+      url: isSfx.value ? 'https://mixkit.co/free-sound-effects/' : 'https://mixkit.co/free-stock-music/',
+    },
   ]);
+  const guideOpen = ref(false);
+  const isImportDialogOpen = ref(false);
+  const keyword = ref('');
+  const group = ref('all');
+  const sourceFilter = ref('all');
+  const loopFilter = ref('all');
+  const batching = ref(false);
+  const hasFilter = computed(
+    () => !!keyword.value.trim() || [group, sourceFilter, loopFilter].some((f) => f.value !== 'all')
+  );
 
-  const filteredSfx = computed(() => {
-    const q = keyword.value.trim().toLowerCase();
-    return assetsStore.sfxItems.filter((item) => {
-      if (selectedSfxCategory.value !== 'all' && item.category !== selectedSfxCategory.value) return false;
-      if (sourceFilter.value !== 'all' && item.source !== sourceFilter.value) return false;
-      if (loopFilter.value === 'loop' && !item.loop) return false;
-      if (loopFilter.value === 'oneshot' && item.loop) return false;
-      if (!q) return true;
-      return [item.name, item.category, item.object, item.action, item.fileName, ...item.keywords]
+  const filtered = computed<Item[]>(() => {
+    const query = keyword.value.trim().toLowerCase();
+    const items: Item[] = isSfx.value ? assetsStore.sfxItems : assetsStore.bgmItems;
+    return items.filter((item) => {
+      const label = 'category' in item ? item.category : item.mood;
+      if (group.value !== 'all' && group.value !== label) return false;
+      if (sourceFilter.value !== 'all' && sourceFilter.value !== item.source) return false;
+      if (loopFilter.value !== 'all' && (loopFilter.value === 'loop') !== item.loop) return false;
+      if (!query) return true;
+      return [
+        item.name,
+        label,
+        item.fileName,
+        ...item.keywords,
+        ...('category' in item ? [item.object, item.action, item.enKeyword] : [item.sceneHint]),
+      ]
         .join(' ')
         .toLowerCase()
-        .includes(q);
+        .includes(query);
     });
   });
-
-  const filteredBgm = computed(() => {
-    const q = keyword.value.trim().toLowerCase();
-    return assetsStore.bgmItems.filter((item) => {
-      if (selectedBgmMood.value !== 'all' && item.mood !== selectedBgmMood.value) return false;
-      if (sourceFilter.value !== 'all' && item.source !== sourceFilter.value) return false;
-      if (!q) return true;
-      return [item.name, item.mood, item.sceneHint, item.fileName, ...item.keywords]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
-  });
-
-  const isSfxPlaying = (item: SfxAssetItem): boolean => player.isTrackPlaying(`asset-sfx-${item.id}`);
-  const isBgmPlaying = (item: BgmAssetItem): boolean => player.isTrackPlaying(`asset-bgm-${item.id}`);
-
-  const handlePlaySfx = (item: SfxAssetItem): void => {
-    player.playTrack(assetsStore.toSfxPlayerTrack(item));
-  };
-
-  const handlePlayBgm = (item: BgmAssetItem): void => {
-    player.playTrack(assetsStore.toBgmPlayerTrack(item));
-  };
-
-  const handleDeleteSfx = async (item: SfxAssetItem): Promise<void> => {
-    if (item.source !== 'local') return;
-    const confirmed = await confirmDialog({
-      title: '删除本地音效',
-      message: `确定从本地素材库移除「${item.name}」吗？移除后不可恢复，已有剧本引用会标为待补素材。`,
-      type: 'danger',
-      confirmText: '确认删除',
-    });
-    if (!confirmed) return;
-    if (isSfxPlaying(item)) player.closePlayer();
-    assetsStore.deleteSfxAsset(item.id);
-    toast.success(`已删除本地音效「${item.name}」`);
-  };
-
-  const handleDeleteBgm = async (item: BgmAssetItem): Promise<void> => {
-    if (item.source !== 'local') return;
-    const confirmed = await confirmDialog({
-      title: '删除本地背景音乐',
-      message: `确定从本地素材库移除「${item.name}」吗？`,
-      type: 'danger',
-      confirmText: '确认删除',
-    });
-    if (!confirmed) return;
-    if (isBgmPlaying(item)) player.closePlayer();
-    assetsStore.deleteBgmAsset(item.id);
-    toast.success(`已删除本地配乐「${item.name}」`);
-  };
-
-  const handleResetFilters = (): void => {
+  const pages = useLibraryPages(filtered, 50);
+  const reset = () => {
     keyword.value = '';
-    selectedSfxCategory.value = 'all';
-    selectedBgmMood.value = 'all';
-    sourceFilter.value = 'all';
-    loopFilter.value = 'all';
+    group.value = sourceFilter.value = loopFilter.value = 'all';
   };
-
-  const formatBgmClock = (sec: number): string => {
-    const m = Math.floor(sec / 60);
-    const s = Math.round(sec % 60);
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const exitBatch = () => {
+    batching.value = false;
+    pages.selectedIds.value.clear();
   };
-
+  const firstPage = () => {
+    pages.resetPage();
+    page.value?.scrollElement?.scrollTo({ top: 0 });
+  };
+  const afterImport = () => {
+    reset();
+    firstPage();
+  };
   watch(activeTab, () => {
-    keyword.value = '';
-    sourceFilter.value = 'all';
-    loopFilter.value = 'all';
+    exitBatch();
+    reset();
   });
+  watch([activeTab, keyword, group, sourceFilter, loopFilter], firstPage);
 
+  const trackId = (item: Item) => 'asset-' + ('category' in item ? 'sfx' : 'bgm') + '-' + item.id;
+  const playing = (item: Item) => player.isTrackPlaying(trackId(item));
+  const play = (item: Item) =>
+    player.playTrack('category' in item ? assetsStore.toSfxPlayerTrack(item) : assetsStore.toBgmPlayerTrack(item));
+  const remove = async (single?: Item) => {
+    const kind = activeTab.value;
+    const targets = single ? [single] : pages.selected.value;
+    if (!targets.length) return;
+    const label = single
+      ? '「' + single.name + '」'
+      : '选中的 ' + targets.length + (isSfx.value ? ' 条音效' : ' 首背景音乐');
+    const confirmed = await confirmDialog({
+      type: 'danger',
+      title: (single ? '删除' : '批量删除') + typeLabel.value,
+      message: '确定从素材库移除' + label + '吗？保留基础包和原始文件。后续制作可能需要重新选择素材。',
+      confirmText: '确认删除',
+    });
+    if (!confirmed || activeTab.value !== kind) return;
+    const visible = new Set(single ? pages.rows.value : pages.selected.value);
+    if (targets.some((item) => !visible.has(item))) return;
+    try {
+      await assetsStore.removeAssets(
+        kind,
+        targets.map((item) => item.id)
+      );
+      if (targets.some((item) => player.isTrackActive(trackId(item)))) player.closePlayer();
+      exitBatch();
+      toast.success('已移除' + label);
+    } catch {
+      toast.error('移除失败，请重试');
+    }
+  };
   return {
+    page,
     assetsStore,
     activeTab,
+    typeLabel,
+    tabOptions,
     keyword,
-    selectedSfxCategory,
-    selectedBgmMood,
+    group,
     sourceFilter,
     loopFilter,
-    isImportDialogOpen,
-    tabOptions,
+    groupOptions,
     sourceOptions,
     loopOptions,
-    sfxCategoryChips,
-    bgmMoodChips,
-    filteredSfx,
-    filteredBgm,
-    isSfxPlaying,
-    isBgmPlaying,
-    handlePlaySfx,
-    handlePlayBgm,
-    handleDeleteSfx,
-    handleDeleteBgm,
-    handleResetFilters,
-    formatBgmClock,
+    isImportDialogOpen,
+    guideOpen,
+    sites,
+    hasFilter,
+    ...pages,
+    batching,
+    exitBatch,
+    player,
+    playing,
+    play,
+    remove,
+    reset,
+    description,
+    spec,
+    afterImport,
   };
 };

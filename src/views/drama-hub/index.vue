@@ -3,8 +3,17 @@
     <template #header>
       <base-page-header :title="$route.meta.title" :meta="`本地共 ${isEmpty ? 0 : dramas.length} 部`">
         <template #actions>
-          <base-button v-if="isEmpty" variant="ghost" size="xs" @click="handleRestoreDramas">恢复示例列表</base-button>
-          <template v-else>
+          <base-button v-if="archives.length" variant="ghost" size="xs" @click="showingArchive = true"
+            >已归档 {{ archives.length }}</base-button
+          >
+          <base-button
+            v-if="isEmpty && (isPreviewEmpty || !archives.length)"
+            variant="ghost"
+            size="xs"
+            @click="handleRestoreDramas"
+            >恢复示例列表</base-button
+          >
+          <template v-if="!isEmpty">
             <base-button variant="ghost" size="xs" @click="isPreviewEmpty = true">预览空态</base-button>
             <base-button variant="primary" size="sm" @click="handleCreateDrama">
               <base-icon icon="Plus" :size="15" aria-hidden="true" />新建有声剧
@@ -14,11 +23,45 @@
       </base-page-header>
     </template>
 
+    <base-dialog
+      v-model="showingCreate"
+      title="新建有声剧"
+      :width="660"
+      align-center
+      @opened="choices?.focus()"
+      @keydown.tab="keepCreateFocus"
+      @closed="restoreCreateFocus"
+    >
+      <div ref="choices" class="drama-start" tabindex="-1">
+        <button type="button" class="app-card app-card--interactive drama-start__choice" @click="chooseSource('idea')">
+          <img :src="ideaArt" alt="" />
+          <strong>灵感原创</strong>
+          <span>从一个想法或大纲写起</span>
+        </button>
+        <button
+          type="button"
+          class="app-card app-card--interactive drama-start__choice"
+          @click="chooseSource('import')"
+        >
+          <img :src="bookArt" alt="" />
+          <strong>自带原稿</strong>
+          <span>导入整本小说，或稍后逐集添加</span>
+        </button>
+      </div>
+    </base-dialog>
+
+    <base-dialog v-model="showingArchive" title="已归档的作品" :width="480" align-center>
+      <div v-for="{ work } in archives" :key="work.id" class="drama-hub__archive">
+        <strong>{{ work.title }}</strong
+        ><span>{{ work.episodes.length }} 集</span>
+        <base-button size="sm" @click="handleRestore(work.id)">恢复作品</base-button>
+      </div>
+    </base-dialog>
     <base-empty
       v-if="isEmpty"
       class="drama-hub__empty"
       title="还没有本地有声剧"
-      description="新建一部有声剧开始创作，工程与音频资产均保存在本地"
+      description="带来已有原稿，或从一个灵感写下第一集。"
     >
       <base-button variant="primary" @click="handleCreateDrama">
         <base-icon icon="Plus" :size="15" aria-hidden="true" />新建有声剧
@@ -72,18 +115,20 @@
           <div class="drama-row__body">
             <router-link class="drama-row__title" :to="detail" :title="drama.title">{{ drama.title }}</router-link>
             <div class="drama-row__meta u-tabular">
-              <span class="drama-row__episode" :title="episode?.title">{{ episode?.title || '尚未创建剧集' }}</span>
+              <span class="drama-row__episode" :title="episode?.title">{{
+                episode?.title || (drama.episodes.length ? '共 ' + drama.episodes.length + ' 集' : '尚未创建剧集')
+              }}</span>
               <span v-if="episode && episode.durationText !== '00:00'">{{ episode.durationText }}</span>
               <span>{{ drama.characters.length }} 个角色</span>
               <span>{{ drama.updatedAt }}</span>
             </div>
           </div>
-          <span class="drama-row__source">{{ drama.sourceType === 'novel' ? '关联小说' : '自带文案' }}</span>
+          <span class="drama-row__source">{{ drama.sourceType === 'manual' ? '自带原稿' : '灵感原创' }}</span>
           <router-link
             class="drama-row__action"
             :to="episode ? { name: 'episode', params: { dramaId: drama.id, episodeId: episode.id } } : detail"
           >
-            {{ episode ? '继续制作' : '进入剧目' }}<base-icon icon="ArrowRight" :size="14" aria-hidden="true" />
+            {{ episode ? '继续制作' : '进入作品' }}<base-icon icon="ArrowRight" :size="14" aria-hidden="true" />
           </router-link>
           <drama-actions :drama="drama" />
         </li>
@@ -93,12 +138,22 @@
 </template>
 
 <script setup lang="ts">
+import ideaArt from '@/assets/images/home/studio-original.svg';
+import bookArt from '@/assets/images/home/studio-drama.svg';
 import DramaActions from '@/components/business/drama-actions/index.vue';
 import { useDramaHub } from './composables/use-drama-hub';
 import { projectAvatar } from '@/utils';
 
 const {
   dramas,
+  archives,
+  showingArchive,
+  showingCreate,
+  choices,
+  keepCreateFocus,
+  restoreCreateFocus,
+  chooseSource,
+  handleRestore,
   player,
   isPreviewEmpty,
   isEmpty,

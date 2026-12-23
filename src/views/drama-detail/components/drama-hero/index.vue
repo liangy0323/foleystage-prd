@@ -7,7 +7,7 @@
     <div class="drama-hero__info">
       <div class="drama-hero__source">
         <base-icon :icon="linkedNovel ? 'BookOpenText' : 'Headphones'" :size="14" aria-hidden="true" />
-        {{ linkedNovel ? '关联小说' : '自带文案' }}
+        {{ linkedNovel ? '灵感原创' : '自带原稿' }}
         <span v-if="props.drama.author" class="drama-hero__author" :title="props.drama.author">{{
           props.drama.author
         }}</span>
@@ -32,28 +32,9 @@
       <base-button variant="icon" size="sm" aria-label="编辑作品信息" title="编辑作品信息" @click="handleEdit">
         <base-icon icon="Pencil" :size="16" aria-hidden="true" />
       </base-button>
-      <base-button
-        v-if="props.drama.workspaceDir"
-        variant="icon"
-        size="sm"
-        aria-label="查看工程目录"
-        :title="props.drama.workspaceDir"
-        @click="showPath = true"
-      >
-        <base-icon icon="FolderOpen" :size="17" aria-hidden="true" />
-      </base-button>
+
       <drama-actions :drama="props.drama" detail @removed="router.replace({ name: 'dramas' })" />
     </div>
-
-    <base-dialog v-model="showPath" title="本地工程目录" :width="480" align-center>
-      <p class="drama-hero__path">{{ props.drama.workspaceDir }}</p>
-      <template #footer>
-        <base-button @click="showPath = false">关闭</base-button>
-        <base-button variant="primary" @click="handleCopyPath"
-          ><base-icon icon="Copy" :size="14" />复制路径</base-button
-        >
-      </template>
-    </base-dialog>
 
     <base-dialog v-model="editing" title="编辑作品信息" :width="480" align-center>
       <div class="drama-info">
@@ -92,11 +73,11 @@ interface Props {
 const props = defineProps<Props>();
 const router = useRouter();
 const { updateDramaInfo } = useAppStore();
-const showPath = ref(false);
+
 const editing = ref(false);
 const draft = reactive({ title: '', author: '', description: '' });
 const fallback = computed(() => projectAvatar(props.drama.id));
-const linkedNovel = computed(() => props.drama.sourceType === 'novel');
+const linkedNovel = computed(() => props.drama.sourceType !== 'manual');
 
 const handleEdit = (): void => {
   const { title, author, description } = props.drama;
@@ -113,16 +94,6 @@ const handleSave = (): void => {
   });
   editing.value = false;
   toast.success('作品信息已保存');
-};
-
-const handleCopyPath = async (): Promise<void> => {
-  try {
-    await navigator.clipboard.writeText(props.drama.workspaceDir);
-    toast.success('已复制工程目录');
-    showPath.value = false;
-  } catch {
-    toast.warning('无法访问剪贴板，请选中路径手动复制');
-  }
 };
 </script>
 

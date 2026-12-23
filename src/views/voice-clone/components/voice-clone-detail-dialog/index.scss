@@ -46,52 +46,6 @@
     color: var(--text-primary);
   }
 
-  &__status-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  &__status {
-    padding: 2px 8px;
-    border-radius: var(--radius-xs);
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-
-    &--activated {
-      color: var(--color-success);
-      background-color: var(--color-success-soft);
-    }
-
-    &--draft-trial {
-      color: var(--color-warning);
-      background-color: var(--color-warning-soft);
-    }
-
-    &--expired {
-      color: var(--color-danger);
-      background-color: var(--color-danger-soft);
-    }
-  }
-
-  &__help {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: var(--radius-circle);
-    color: var(--text-muted);
-    transition:
-      color var(--duration-fast),
-      background-color var(--duration-fast);
-
-    &:hover,
-    &:focus-visible {
-      color: var(--color-warning);
-      background-color: var(--color-warning-soft);
-    }
-  }
-
   &__grid {
     display: grid;
     grid-template-columns: 90px minmax(0, 1fr);
@@ -152,14 +106,6 @@
 
   &__muted {
     color: var(--text-muted);
-  }
-
-  &__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    width: 100%;
   }
 
   &__actions {

@@ -1,4 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
+import { computed } from 'vue';
+import { useLibraryPages } from '@/composables';
 import { createPinia } from 'pinia';
 import { checkEpisode } from '@/engine/episode-production';
 import { BGM_MOODS, buildExternalSearchLinks, SFX_CATEGORIES, useAppStore, useAssetsStore } from '@/stores';
@@ -9,7 +11,7 @@ import {
 } from '@/views/drama-workbench/mock-episode-script';
 
 describe('素材工坊与外部剧本两步预览流', () => {
-  it('内置素材库完整覆盖 11 大类音效与 12 类情绪背景音乐，且支持本地导入与删除保护', () => {
+  it('内置素材库完整覆盖 11 大类音效与 12 类情绪背景音乐，支持导入与按来源移出', async () => {
     const pinia = createPinia();
     const assetsStore = useAssetsStore(pinia);
 
@@ -21,12 +23,13 @@ describe('素材工坊与外部剧本两步预览流', () => {
       expect(assetsStore.bgmItems.some((item) => item.mood === mood)).toBe(true);
     }
 
-    // 内置基础包只读防误删
+    // 移出基础包目录时保留其余条目
     const builtinSfx = assetsStore.sfxItems.find((item) => item.source === 'builtin')!;
-    expect(assetsStore.deleteSfxAsset(builtinSfx.id)).toBe(false);
+    await assetsStore.removeAssets('sfx', [builtinSfx.id]);
+    expect(assetsStore.sfxItems).not.toContain(builtinSfx);
 
     // 本地导入后立即可被剧本匹配，并支持更新和删除
-    const importedSfx = assetsStore.importSfxAsset({
+    const importedSfx = await assetsStore.importSfxAsset({
       name: '瓷碗 · 落地摔碎',
       category: '日常',
       keywords: ['瓷碗摔碎', '摔碗'],
@@ -36,7 +39,7 @@ describe('素材工坊与外部剧本两步预览流', () => {
     });
     expect(importedSfx.source).toBe('local');
     expect(assetsStore.matchSfxAsset('瓷碗摔碎')?.id).toBe(importedSfx.id);
-    expect(assetsStore.deleteSfxAsset(importedSfx.id)).toBe(true);
+    await assetsStore.removeAssets('sfx', [importedSfx.id]);
     expect(assetsStore.matchSfxAsset('瓷碗摔碎')).toBeUndefined();
 
     // 外部找素材链接生成正确（爱给网 + Freesound CC0 + Pixabay）
@@ -46,7 +49,41 @@ describe('素材工坊与外部剧本两步预览流', () => {
     expect(links.enKeyword).toContain('ceramic bowl');
   });
 
-  it('外部剧本先拆解出含待补素材的预览草案，支持底部 AI 微调并在本地导入补齐后消除阻塞', () => {
+  it('全选只勾选已加载的素材，删除保留其他来源和其余页', async () => {
+    const store = useAssetsStore(createPinia());
+    const bgmCount = store.bgmItems.length;
+    for (let i = 0; i < 83; i++) {
+      await store.importSfxAsset({
+        name: '音效' + i,
+        keywords: [],
+        category: '天气',
+        loop: false,
+        fileName: i + '.wav',
+      });
+    }
+    const pages = useLibraryPages(
+      computed(() => store.sfxItems),
+      50
+    );
+    const first = pages.rows.value.map((item) => item.id);
+    expect(first).toHaveLength(50);
+    pages.toggleAll();
+    pages.loadMore();
+    expect(pages.rows.value).toHaveLength(100);
+    expect(pages.allSelected.value).toBe(false);
+    expect(pages.selected.value.map((item) => item.id)).toEqual(first);
+    const remaining = store.sfxItems.slice(50);
+    await expect(store.removeAssets('bgm', first)).rejects.toThrow();
+    await store.removeAssets('sfx', first);
+    expect(store.sfxItems).toEqual(remaining);
+    expect(store.bgmItems).toHaveLength(bgmCount);
+    pages.resetPage();
+    expect(pages.selectedIds.value.size).toBe(0);
+    pages.loadMore();
+    expect(pages.hasMore.value).toBe(false);
+  });
+
+  it('外部剧本先拆解出含待补素材的预览草案，支持底部 AI 微调并在本地导入补齐后消除阻塞', async () => {
     const pinia = createPinia();
     const appStore = useAppStore(pinia);
     const assetsStore = useAssetsStore(pinia);
@@ -88,7 +125,7 @@ describe('素材工坊与外部剧本两步预览流', () => {
     expect(preview.bgmSegments[0]!.mood).toBe('悬疑');
 
     // 本地导入缺失音效并绑定回该落点后，checkEpisode 不再报「音效素材缺失」
-    const imported = assetsStore.importSfxAsset({
+    const imported = await assetsStore.importSfxAsset({
       name: '瓷碗摔碎',
       category: '日常',
       keywords: ['瓷碗摔碎'],

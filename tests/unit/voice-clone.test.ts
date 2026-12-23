@@ -10,43 +10,91 @@ import {
   mergeFloat32Chunks,
   resampleMono,
 } from '@/engine/audio-recorder';
+import { useVoicePages } from '@/views/voice-clone/composables/use-voice-pages';
 import { useAppStore } from '@/stores';
-import {
-  VOICE_CLONE_MAX_SIZE_BYTES,
-  formatCloneStatusLabel,
-  generateMiniMaxVoiceId,
-  isValidMiniMaxVoiceId,
-  validateCloneAudioMeta,
-  validatePromptAudioMeta,
-} from '@/utils';
 
-describe('音色克隆规则校验与状态流转', () => {
-  it('生成的 MiniMax voice_id 满足长度、字符与首尾约束', () => {
-    const generated = generateMiniMaxVoiceId(1760000000000);
-    expect(isValidMiniMaxVoiceId(generated)).toBe(true);
-    expect(isValidMiniMaxVoiceId('1invalid_start')).toBe(false);
-    expect(isValidMiniMaxVoiceId('short7')).toBe(false);
-    expect(isValidMiniMaxVoiceId('ends_with_dash-')).toBe(false);
-    expect(isValidMiniMaxVoiceId('ends_with_underscore_')).toBe(false);
-    expect(isValidMiniMaxVoiceId('valid_Voice-01')).toBe(true);
+import { VOICE_CLONE_MAX_SIZE_BYTES, validateCloneAudioMeta, matchesVoice } from '@/utils';
+
+describe('音色分页和批量删除', () => {
+  it('只选择已加载的数据，继续触底不扩大选择，重置筛选回到第一页', () => {
+    setActivePinia(createPinia());
+    const store = useAppStore();
+    const example = store.voiceActors.find((voice) => voice.source === 'design');
+    if (!example) throw new Error('缺少设计音色');
+    const filtered = computed(() => Array.from({ length: 41 }, (_, i) => ({ ...example, id: 'page-' + i })));
+    const pages = useVoicePages(filtered);
+    expect(pages.rows.value).toHaveLength(18);
+    pages.toggleAll();
+    expect(pages.allSelected.value).toBe(true);
+    pages.loadMore();
+    expect(pages.rows.value).toHaveLength(36);
+    expect(pages.selected.value).toEqual(filtered.value.slice(0, 18));
+    expect(pages.allSelected.value).toBe(false);
+    pages.toggleAll();
+    pages.loadMore();
+    pages.loadMore();
+    expect(pages.selected.value).toHaveLength(36);
+    expect(pages.rows.value).toHaveLength(41);
+    expect(pages.hasMore.value).toBe(false);
+    pages.resetPage();
+    expect(pages.selected.value).toHaveLength(0);
+    expect(pages.rows.value).toHaveLength(18);
   });
 
-  it('校验参考干声和辅助示例音频的格式、体积与时长红线', () => {
-    expect(validateCloneAudioMeta({ name: 'sample.wav', sizeBytes: 1024 * 1024, durationSec: 28 })).toBeNull();
-    expect(validateCloneAudioMeta({ name: 'sample.ogg', sizeBytes: 1024 * 1024, durationSec: 28 })).toContain('WAV');
-    expect(validateCloneAudioMeta({ name: 'sample.mp3', sizeBytes: 1024 * 1024, durationSec: 9 })).toContain('10 秒');
-    expect(validateCloneAudioMeta({ name: 'sample.m4a', sizeBytes: 1024 * 1024, durationSec: 301 })).toContain(
-      '5 分钟'
+  it('删除的范围限定为选中的个人音色，保留未加载音色、内置声音和无关角色', () => {
+    setActivePinia(createPinia());
+    const store = useAppStore();
+    const originals = [...store.voiceActors];
+    const preset = originals.find((voice) => voice.source === 'preset');
+    const clone = originals.find((voice) => voice.source === 'clone');
+    const design = originals.find((voice) => voice.source === 'design');
+    if (!preset || !clone || !design) throw new Error('缺少示例音色');
+    store.deletePersonalVoices([clone.id, design.id, preset.id, clone.id, 'missing']);
+    expect(store.voiceActors.map((voice) => voice.id)).toEqual(
+      originals.filter((voice) => voice !== design && voice !== clone).map((voice) => voice.id)
     );
-    expect(
-      validateCloneAudioMeta({ name: 'sample.wav', sizeBytes: VOICE_CLONE_MAX_SIZE_BYTES + 1, durationSec: 30 })
-    ).toContain('20 MB');
+    expect(store.getVoiceBindings(clone.id)).toHaveLength(0);
+    expect(store.getVoiceBindings(design.id)).toHaveLength(0);
+    expect(store.getVoiceBindings(preset.id).length).toBeGreaterThan(0);
+  });
+});
 
-    expect(validatePromptAudioMeta({ name: 'prompt.wav', sizeBytes: 256 * 1024, durationSec: 6 })).toBeNull();
-    expect(validatePromptAudioMeta({ name: 'prompt.wav', sizeBytes: 256 * 1024, durationSec: 12 })).toContain('8 秒');
+describe('千问音色资料与角色绑定', () => {
+  it('内置目录和个人音色分开，按名称、描述和标识检索', () => {
+    setActivePinia(createPinia());
+    const store = useAppStore();
+    const preset = store.voiceActors.filter((voice) => voice.source === 'preset');
+    expect(preset.map((voice) => voice.remoteVoiceId).sort()).toEqual([
+      'longanfengyue_v3.1',
+      'longanhuan_v3.1',
+      'longanlingxin_v3.1',
+      'xunanchuan_v3.1',
+    ]);
+    expect(preset.filter((voice) => matchesVoice(voice, '  XUNANCHUAN  ')).map((voice) => voice.label)).toEqual([
+      '许南川',
+    ]);
+    expect(store.voiceActors.filter((voice) => voice.source !== 'preset')).toHaveLength(6);
+    for (const voice of store.voiceActors) {
+      expect(voice.provider).toBe('百炼千问');
+      expect(matchesVoice(voice, voice.label)).toBe(true);
+      expect(matchesVoice(voice, voice.style)).toBe(true);
+    }
+    for (const role of store.dramas.flatMap((drama) => drama.characters)) {
+      if (role.voiceId) expect(store.getVoiceActorById(role.voiceId)?.label).toBe(role.voiceLabel);
+    }
+  });
+  it('参考干声的格式、体积和时长与千问复刻表单一致', () => {
+    const source = { name: '参考.wav', sizeBytes: 10 * 1024 * 1024, durationSec: 5 };
+    expect(validateCloneAudioMeta(source)).toBeNull();
+    expect(validateCloneAudioMeta({ ...source, durationSec: 0 })).toContain('无法读取');
+    expect(validateCloneAudioMeta({ ...source, name: '参考.ogg' })).toContain('WAV');
+    expect(validateCloneAudioMeta({ ...source, name: '参考.MP3', durationSec: 60 })).toBeNull();
+    expect(validateCloneAudioMeta({ ...source, durationSec: 4.99 })).toContain('5 秒');
+    expect(validateCloneAudioMeta({ ...source, name: '参考.m4a', durationSec: 60.1 })).toContain('60 秒');
+    expect(validateCloneAudioMeta({ ...source, sizeBytes: VOICE_CLONE_MAX_SIZE_BYTES + 1 })).toContain('10 MB');
   });
 
-  it('支持新建临时音色、首次正式使用转为长期保留、改名联动、过期重刻与删除解绑', () => {
+  it('克隆音色保存后可直接选用，改名与删除同步到角色', () => {
     setActivePinia(createPinia());
     const store = useAppStore();
 
@@ -55,27 +103,17 @@ describe('音色克隆规则校验与状态流转', () => {
       gender: 'male',
       ageGroup: 'middle',
       style: '低沉果断',
-      remoteVoiceId: generateMiniMaxVoiceId(),
-      model: 'speech-2.8-hd',
+      remoteVoiceId: 'demo-clone-constable',
       sourceAudioName: 'constable.wav',
       sourceDurationSec: 24,
       sourceSizeBytes: 2_000_000,
       previewText: '门外不是官差。',
       previewDurationSec: 6,
-      needNoiseReduction: true,
       needVolumeNormalization: true,
-      aigcWatermark: false,
     });
-
-    expect(created.cloneMeta?.activationStatus).toBe('draft_trial');
-    expect(formatCloneStatusLabel('draft_trial', created.cloneMeta?.expiresAtMs)).toContain('剩');
-    expect(formatCloneStatusLabel('activated')).toBe('长期保留');
-    expect(formatCloneStatusLabel('expired')).toBe('已过期');
-
-    expect(store.activateClonedVoice(created.id)).toBe(true);
-    expect(store.getVoiceActorById(created.id)?.cloneMeta?.activationStatus).toBe('activated');
-    expect(store.getVoiceActorById(created.id)?.cloneMeta?.expiresAtMs).toBeUndefined();
-
+    expect(created.cloneMeta?.needVolumeNormalization).toBe(true);
+    expect(matchesVoice(created, 'CONSTABLE.WAV')).toBe(true);
+    expect(created.cloneMeta).not.toHaveProperty('activationStatus');
     const drama = store.dramas[0];
     if (!drama || !drama.characters[0]) throw new Error('缺少示例剧目角色');
     store.updateCharacterVoice(drama.id, drama.characters[0].id, created.id);
@@ -84,20 +122,13 @@ describe('音色克隆规则校验与状态流转', () => {
     store.updateClonedVoice(created.id, { label: '冷锋捕头 · 重命名' });
     expect(drama.characters[0].voiceLabel).toBe('冷锋捕头 · 重命名');
 
-    const expiredVoice = store.voiceActors.find((item) => item.cloneMeta?.activationStatus === 'expired');
-    if (!expiredVoice?.cloneMeta) throw new Error('缺少已过期示例音色');
-    const previousRemoteId = expiredVoice.cloneMeta.remoteVoiceId;
-    const recloned = store.recloneVoice(expiredVoice.id);
-    expect(recloned?.cloneMeta?.activationStatus).toBe('draft_trial');
-    expect(recloned?.cloneMeta?.remoteVoiceId).not.toBe(previousRemoteId);
-
-    store.deleteClonedVoice(created.id);
+    store.deletePersonalVoices([created.id]);
     expect(store.getVoiceActorById(created.id)).toBeUndefined();
     expect(drama.characters[0].voiceId).toBe('');
     expect(drama.characters[0].voiceLabel).toBe('暂未绑定音色');
   });
 
-  it('支持文生音色设计入库、自动绑定小说角色、原 Prompt 过期重建与删除同步解绑', () => {
+  it('设计音色入库时完整保存描述和台词，绑定与删除同步到角色', () => {
     setActivePinia(createPinia());
     const store = useAppStore();
     const novel = store.novels[0];
@@ -106,7 +137,7 @@ describe('音色克隆规则校验与状态流转', () => {
 
     const designed = store.createDesignedVoice({
       label: '冷峻青年剑客声线',
-      prompt: '26岁中国男性，微哑低沉，短句克制带冷感，近场自然聊天质感。',
+      prompt: '26岁中国男性，微哑低沉，短句克制带冷感，近场自然聊天质感。'.repeat(3),
       previewText: '这把刀上一次见血，还是三年前的洛阳雪夜。',
       gender: 'male',
       ageGroup: 'young',
@@ -117,18 +148,15 @@ describe('音色克隆规则校验与状态流转', () => {
     });
 
     expect(designed.source).toBe('design');
-    expect(designed.designMeta?.activationStatus).toBe('draft_trial');
+
+    expect(designed.designMeta?.prompt).toBe(designed.style);
+    expect(designed.style.length).toBeGreaterThan(60);
+    expect(designed.designMeta).not.toHaveProperty('expiresAtMs');
+    expect(matchesVoice(designed, '三年前的洛阳雪夜')).toBe(true);
     expect(targetChar.voiceId).toBe(designed.id);
     expect(store.getVoiceBindings(designed.id).some((item) => item.targetType === 'novel')).toBe(true);
 
-    const expiredDesign = store.voiceActors.find((item) => item.designMeta?.activationStatus === 'expired');
-    if (!expiredDesign?.designMeta) throw new Error('缺少已过期示例设计音色');
-    const prevId = expiredDesign.designMeta.remoteVoiceId;
-    const rebuilt = store.redesignVoice(expiredDesign.id);
-    expect(rebuilt?.designMeta?.activationStatus).toBe('draft_trial');
-    expect(rebuilt?.designMeta?.remoteVoiceId).not.toBe(prevId);
-
-    store.deleteDesignedVoice(designed.id);
+    store.deletePersonalVoices([designed.id]);
     expect(store.getVoiceActorById(designed.id)).toBeUndefined();
     expect(targetChar.voiceId).toBeUndefined();
   });

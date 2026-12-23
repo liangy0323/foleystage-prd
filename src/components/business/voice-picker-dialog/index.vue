@@ -20,10 +20,6 @@
       <div class="voice-picker__toolbar">
         <div class="voice-picker__filters">
           <base-segmented v-model="genderFilter" :options="genderOptions" size="sm" aria-label="声线性别筛选" />
-          <label v-if="activeTab === 'preset'" class="voice-picker__preset-toggle">
-            <base-switch v-model="onlyChineseNatural" aria-label="仅显示中文自然演播声线" />
-            <span>仅中文自然演播</span>
-          </label>
         </div>
 
         <base-input
@@ -56,14 +52,12 @@
             :class="{
               'voice-item--selected': draftVoiceId === voice.id,
               'voice-item--playing': isTrackPlaying(voice.id),
-              'voice-item--disabled': isVoiceExpired(voice),
             }"
           >
             <button
               type="button"
               class="voice-item__select"
-              :disabled="isVoiceExpired(voice)"
-              :aria-label="isVoiceExpired(voice) ? `${voice.label} 已过期，无法选择` : `选择 ${voice.label}`"
+              :aria-label="`选择 ${voice.label}`"
               :aria-pressed="draftVoiceId === voice.id"
               @click="draftVoiceId = voice.id"
               @dblclick="handleConfirmVoice(voice)"
@@ -72,15 +66,8 @@
               type="button"
               class="voice-item__play"
               :class="{ 'voice-item__play--playing': isTrackPlaying(voice.id) }"
-              :disabled="isVoiceExpired(voice)"
               :aria-label="isTrackPlaying(voice.id) ? `暂停试听 ${voice.label}` : `试听 ${voice.label}`"
-              :title="
-                isVoiceExpired(voice)
-                  ? '该音色已过期，请先在音色设计工坊重新生成或重刻'
-                  : isTrackPlaying(voice.id)
-                    ? '暂停试听'
-                    : '点击试听'
-              "
+              :title="isTrackPlaying(voice.id) ? '暂停试听' : '点击试听'"
               @click.stop="handlePreviewVoice(voice)"
             >
               <base-icon :icon="isTrackPlaying(voice.id) ? 'Pause' : 'Play'" :size="14" aria-hidden="true" />
@@ -107,10 +94,6 @@
                 </span>
                 <span v-if="voice.designMeta?.linkedCharacterName" class="voice-item__tag">
                   {{ voice.designMeta.linkedCharacterName }}
-                </span>
-                <span v-if="isVoiceTrial(voice)" class="voice-item__tag voice-item__tag--trial">试听中</span>
-                <span v-else-if="isVoiceExpired(voice)" class="voice-item__tag voice-item__tag--expired">
-                  已过期 · 需重建
                 </span>
                 <span class="voice-item__tag">{{ formatGender(voice.gender) }} · {{ formatAge(voice.ageGroup) }}</span>
               </div>
@@ -140,7 +123,13 @@
 <script setup lang="ts">
 import { useAudioPlayer } from '@/composables';
 import { useAppStore } from '@/stores';
-import type { CharacterAgeGroup, CharacterGender, VoiceActorOption } from '@/types';
+import {
+  matchesVoice,
+  formatVoiceAgeGroup as formatAge,
+  formatVoiceGender as formatGender,
+  voiceGenderOptions,
+} from '@/utils';
+import type { VoiceActorOption } from '@/types';
 
 const isOpen = defineModel<boolean>({ default: false });
 
@@ -182,15 +171,10 @@ const { playTrack, isTrackPlaying } = useAudioPlayer();
 
 type PickerTab = 'design' | 'preset' | 'clone';
 
-const genderOptions = [
-  { value: 'all', label: '全部' },
-  { value: 'male', label: '男声' },
-  { value: 'female', label: '女声' },
-] as const;
+const genderOptions = [{ value: 'all', label: '全部' }, ...voiceGenderOptions] as const;
 
 const activeTab = ref<PickerTab>('design');
 const genderFilter = ref<(typeof genderOptions)[number]['value']>('all');
-const onlyChineseNatural = ref(true);
 const keyword = ref('');
 const draftVoiceId = ref('');
 
@@ -208,50 +192,18 @@ const dialogTitle = computed(() =>
   props.characterName.trim() ? `为「${props.characterName.trim()}」选择配音演员` : '选择配音演员'
 );
 
-const isVoiceExpired = (voice: VoiceActorOption): boolean =>
-  voice.cloneMeta?.activationStatus === 'expired' || voice.designMeta?.activationStatus === 'expired';
-
-const isVoiceTrial = (voice: VoiceActorOption): boolean =>
-  voice.cloneMeta?.activationStatus === 'draft_trial' || voice.designMeta?.activationStatus === 'draft_trial';
-
 const filteredVoices = computed(() => {
   const query = keyword.value.trim().toLowerCase();
   return voiceActors.value.filter((voice) => {
     if (voice.source !== activeTab.value) return false;
-    if (activeTab.value === 'preset' && onlyChineseNatural.value) {
-      if (voice.language === 'en' || voice.voiceCategory === 'broadcast') return false;
-    }
     if (genderFilter.value !== 'all' && voice.gender !== genderFilter.value) return false;
-    if (!query) return true;
-    return [
-      voice.label,
-      voice.style,
-      voice.provider,
-      voice.designMeta?.linkedCharacterName ?? '',
-      voice.designMeta?.linkedNovelTitle ?? '',
-    ].some((text) => text.toLowerCase().includes(query));
+    return matchesVoice(voice, query);
   });
 });
 
-const selectedVoice = computed(() =>
-  voiceActors.value.find((item) => item.id === draftVoiceId.value && !isVoiceExpired(item))
-);
-
-const formatGender = (gender: CharacterGender): string => {
-  if (gender === 'male') return '男声';
-  if (gender === 'female') return '女声';
-  return '中性';
-};
-
-const formatAge = (ageGroup: CharacterAgeGroup): string => {
-  if (ageGroup === 'youth') return '少年';
-  if (ageGroup === 'young') return '青年';
-  if (ageGroup === 'middle') return '中年';
-  return '老年';
-};
+const selectedVoice = computed(() => voiceActors.value.find((item) => item.id === draftVoiceId.value));
 
 const handlePreviewVoice = (voice: VoiceActorOption): void => {
-  if (isVoiceExpired(voice)) return;
   playTrack({
     id: voice.id,
     title: voice.label,
@@ -265,12 +217,10 @@ const handlePreviewVoice = (voice: VoiceActorOption): void => {
 
 const handleResetFilters = (): void => {
   genderFilter.value = 'all';
-  onlyChineseNatural.value = false;
   keyword.value = '';
 };
 
 const handleConfirmVoice = (voice: VoiceActorOption): void => {
-  if (isVoiceExpired(voice)) return;
   emits('select', voice);
   isOpen.value = false;
 };
@@ -286,7 +236,6 @@ watch(isOpen, (isNowOpen) => {
   const bound = voiceActors.value.find((item) => item.id === draftVoiceId.value);
   activeTab.value = bound?.source ?? 'design';
   genderFilter.value = 'all';
-  onlyChineseNatural.value = true;
   keyword.value = '';
 });
 </script>

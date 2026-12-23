@@ -1,10 +1,9 @@
-import type { MiniMaxSpeechModel } from './projects';
 import type { ExportFormat, LoudnessTarget } from './workbench';
 
 /**
  * 设置中心左侧导航分区标识
  */
-export type SettingsTabId = 'models' | 'export' | 'about';
+export type SettingsTabId = 'models' | 'speech' | 'proxy' | 'export' | 'storage' | 'about';
 
 /**
  * 单个模型服务商的网络代理策略：direct 直连，global 走全局代理，custom 走独立代理地址
@@ -14,7 +13,12 @@ export type ProxyMode = 'direct' | 'global' | 'custom';
 /**
  * 编剧与导演大模型（LLM）支持的服务商标识（BYOK，支持多协议）
  */
-export type LlmProviderId = 'deepseek' | 'minimax' | 'kimi' | 'glm' | 'gemini' | 'ollama' | 'custom';
+export type LlmPresetId = 'deepseek' | 'kimi' | 'doubao' | 'glm' | 'minimax' | 'gemini' | 'ollama' | 'custom';
+
+/**
+ * 预设与用户新增的模型配置各有独立标识。
+ */
+export type LlmProviderId = LlmPresetId | `model-${string}`;
 
 /**
  * 大模型接口通信协议族
@@ -34,6 +38,10 @@ export interface LlmProviderConfig {
    * 服务商稳定标识
    */
   id: LlmProviderId;
+  /**
+   * 新增模型引用的服务商预设，用于恢复协议和密钥要求。
+   */
+  presetId?: LlmPresetId;
   /**
    * 面向用户的服务商名称
    */
@@ -77,21 +85,18 @@ export interface LlmProviderConfig {
 }
 
 /**
- * MiniMax 语音合成与声音克隆唯一引擎配置（直连国内官方站）
+ * 千问语音与声音克隆配置
  */
-export interface MiniMaxTtsConfig {
+export interface QwenTtsConfig {
   /**
-   * 官方接口地址，固定国内站 https://api.minimaxi.com/v1
+   * 业务空间 ID
    */
-  baseUrl: string;
+  workspaceId: string;
   /**
-   * 仅存于当前内存会话的 MiniMax API Key（正式桌面端经 safeStorage 加密保存）
+   * 仅存于当前内存会话的 千问 API Key（正式桌面端经 safeStorage 加密保存）
    */
   apiKey: string;
-  /**
-   * 默认合成模型档位
-   */
-  defaultModel: MiniMaxSpeechModel;
+
   /**
    * 独立网络代理策略（国内直连推荐 direct）
    */
@@ -185,19 +190,22 @@ export interface PersistedSettingsSnapshot {
    */
   workspaceRoot: string;
   /**
-   * 当前选中的主力 LLM 服务商
+   * 当前聊天使用的模型配置
    */
   activeLlmProviderId: LlmProviderId;
   /**
    * 各 LLM 服务商的非敏感配置覆盖项
    */
   llmProviders: Partial<
-    Record<LlmProviderId, Pick<LlmProviderConfig, 'baseUrl' | 'model' | 'proxyMode' | 'customProxyUrl'>>
+    Record<
+      LlmProviderId,
+      Pick<LlmProviderConfig, 'baseUrl' | 'model' | 'proxyMode' | 'customProxyUrl' | 'presetId' | 'label'>
+    >
   >;
   /**
-   * MiniMax TTS 非敏感配置
+   * 千问 TTS 非敏感配置
    */
-  minimaxTts: Pick<MiniMaxTtsConfig, 'defaultModel' | 'proxyMode' | 'customProxyUrl'>;
+  qwenTts: Pick<QwenTtsConfig, 'workspaceId' | 'proxyMode' | 'customProxyUrl'>;
   /**
    * 全局网络代理地址
    */

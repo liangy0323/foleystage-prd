@@ -133,15 +133,13 @@
       color: var(--text-primary);
     }
 
-    &[aria-current],
-    &[aria-pressed='true'] {
+    &[aria-current] {
       color: var(--text-primary);
       font-weight: 600;
     }
 
     &:hover,
-    &[aria-current],
-    &[aria-pressed='true'] {
+    &[aria-current] {
       .app-sidebar__icon {
         color: var(--color-primary);
       }
@@ -229,10 +227,6 @@
     margin: 0 var(--gutter);
     padding: 9px 0;
     border-top: 1px solid var(--border-subtle);
-
-    [aria-pressed='true'] {
-      background-color: var(--bg-nav-active);
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {

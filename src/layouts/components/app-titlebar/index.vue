@@ -1,30 +1,39 @@
 <template>
   <header class="app-titlebar">
-    <div class="app-titlebar__navigation" role="group" aria-label="工作台导航控制">
-      <base-button
-        variant="icon"
-        size="sm"
-        :title="props.isCollapsed ? '展开侧栏' : '收起侧栏'"
-        :aria-label="props.isCollapsed ? '展开侧栏' : '收起侧栏'"
-        :aria-expanded="!props.isCollapsed"
-        aria-controls="app-sidebar"
-        @click="emits('toggle-collapse')"
-      >
-        <base-icon :icon="props.isCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'" :size="17" :stroke-width="1.75" />
-      </base-button>
-      <base-button variant="icon" size="sm" title="后退" aria-label="后退" :disabled="!canBack" @click="router.back()">
-        <base-icon icon="ChevronLeft" :size="18" />
-      </base-button>
-      <base-button
-        variant="icon"
-        size="sm"
-        title="前进"
-        aria-label="前进"
-        :disabled="!canForward"
-        @click="router.forward()"
-      >
-        <base-icon icon="ChevronRight" :size="18" />
-      </base-button>
+    <div class="app-titlebar__navigation" role="group" aria-label="应用导航">
+      <slot name="navigation">
+        <base-button
+          variant="icon"
+          size="sm"
+          :title="props.isCollapsed ? '展开侧栏' : '收起侧栏'"
+          :aria-label="props.isCollapsed ? '展开侧栏' : '收起侧栏'"
+          :aria-expanded="!props.isCollapsed"
+          aria-controls="app-sidebar"
+          @click="emits('toggle-collapse')"
+        >
+          <base-icon :icon="props.isCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'" :size="17" :stroke-width="1.75" />
+        </base-button>
+        <base-button
+          variant="icon"
+          size="sm"
+          title="后退"
+          aria-label="后退"
+          :disabled="!canBack"
+          @click="router.back()"
+        >
+          <base-icon icon="ChevronLeft" :size="18" />
+        </base-button>
+        <base-button
+          variant="icon"
+          size="sm"
+          title="前进"
+          aria-label="前进"
+          :disabled="!canForward"
+          @click="router.forward()"
+        >
+          <base-icon icon="ChevronRight" :size="18" />
+        </base-button>
+      </slot>
     </div>
     <div class="app-titlebar__drag" aria-hidden="true" @dblclick="handleWindowAction($event, 'maximize')" />
     <div class="app-titlebar__controls" role="group" aria-label="窗口控制">

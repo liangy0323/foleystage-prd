@@ -54,9 +54,9 @@ export interface RecentWorkCard {
    */
   id: string;
   /**
-   * drama 继续制作有声剧，novel 继续写作小说
+   * 两种创作起点共享有声剧工作流，标记只用于区分卡片来源
    */
-  type: 'drama' | 'novel';
+  type: 'import' | 'idea';
   /**
    * 作品类型的展示名称
    */
@@ -74,7 +74,7 @@ export interface RecentWorkCard {
    */
   updatedAt: string;
   /**
-   * 上次编辑的章节或单集名称
+   * 上次编辑的单集名称
    */
   latestUnit: string;
   /**

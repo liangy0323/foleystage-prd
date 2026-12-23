@@ -1,5 +1,5 @@
 import { getEpisodeTrack } from '@/utils';
-import { useAudioPlayer } from '@/composables';
+import { toast, useAudioPlayer } from '@/composables';
 import { useAppStore } from '@/stores';
 
 /**
@@ -7,16 +7,23 @@ import { useAppStore } from '@/stores';
  */
 export const useDramaHub = () => {
   const appStore = useAppStore();
-  const { dramas, lastEditedUnit, lastEdit } = storeToRefs(appStore);
-  const { restoreSampleProjects } = appStore;
+  const { dramas, archives, lastEditedUnit, lastEdit } = storeToRefs(appStore);
+  const { restoreSampleProjects, restoreDrama } = appStore;
   const router = useRouter();
   const player = useAudioPlayer();
+  const showingArchive = ref(false);
+  const handleRestore = (id: string) => {
+    restoreDrama(id);
+    handleResetFilters();
+    showingArchive.value = false;
+    isPreviewEmpty.value = false;
+  };
   const isPreviewEmpty = ref(false);
   const isEmpty = computed(() => isPreviewEmpty.value || !dramas.value.length);
   const sources = [
     { value: 'all', label: '全部来源' },
-    { value: 'novel', label: '关联小说' },
-    { value: 'manual', label: '自带文案' },
+    { value: 'original', label: '灵感原创' },
+    { value: 'manual', label: '自带原稿' },
   ];
   const source = ref('all');
   const keyword = ref('');
@@ -24,7 +31,9 @@ export const useDramaHub = () => {
   const rows = computed(() => {
     const query = keyword.value.trim().toLowerCase();
     return dramas.value
-      .filter((drama) => source.value === 'all' || drama.sourceType === source.value)
+      .filter(
+        (drama) => source.value === 'all' || (drama.sourceType === 'manual' ? 'manual' : 'original') === source.value
+      )
       .filter(
         (drama) =>
           !query ||
@@ -33,7 +42,9 @@ export const useDramaHub = () => {
           )
       )
       .map((drama) => {
-        const episode = drama.episodes.find((ep) => ep.id === lastEditedUnit.value[drama.id]) ?? drama.episodes.at(-1);
+        const episode =
+          drama.episodes.find((ep) => ep.id === lastEditedUnit.value[drama.id]) ??
+          drama.episodes.filter((ep) => !ep.planned).at(-1);
         const track = episode && getEpisodeTrack(drama, episode);
         return { drama, episode, track, detail: { name: 'drama-detail', params: { dramaId: drama.id } } };
       })
@@ -51,10 +62,47 @@ export const useDramaHub = () => {
     isPreviewEmpty.value = false;
   };
 
-  const handleCreateDrama = () => router.push({ name: 'drama-create' });
+  const showingCreate = ref(false);
+  const choices = useTemplateRef<HTMLDivElement>('choices');
+  let createTrigger: HTMLElement | null = null;
+
+  const handleCreateDrama = (event: MouseEvent) => {
+    createTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    showingCreate.value = true;
+  };
+
+  const keepCreateFocus = (event: KeyboardEvent) => {
+    const dialog = event.currentTarget;
+    if (!(dialog instanceof HTMLElement)) return;
+    const buttons = dialog.querySelectorAll('button');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
+
+  const restoreCreateFocus = () => {
+    createTrigger?.focus({ preventScroll: true });
+    createTrigger = null;
+  };
+
+  const chooseSource = (from: 'idea' | 'import') => {
+    if (from === 'idea') return toast.info('暂未规划');
+    void router.push({ name: 'drama-create', query: { from } });
+  };
 
   return {
     dramas,
+    archives,
+    showingArchive,
+    showingCreate,
+    choices,
+    keepCreateFocus,
+    restoreCreateFocus,
+    chooseSource,
+    handleRestore,
     player,
     isPreviewEmpty,
     isEmpty,

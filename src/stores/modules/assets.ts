@@ -1,4 +1,6 @@
+import { addCatalogItem, editCatalogItem, openCatalog, readCatalog, removeCatalogItems } from './asset-catalog';
 import type {
+  AssetLibraryTab,
   AudioPlayerTrack,
   BgmAssetItem,
   BgmMood,
@@ -758,21 +760,30 @@ export const useAssetsStore = defineStore('assets', () => {
   const sfxItems = ref<SfxAssetItem[]>([...persisted.localSfx, ...createBuiltinSfxItems()]);
   const bgmItems = ref<BgmAssetItem[]>([...persisted.localBgm, ...createBuiltinBgmItems()]);
 
-  const saveLocalAssets = (): void => {
-    if (typeof window === 'undefined') return;
+  const ready = ref(typeof window === 'undefined');
+  const loadFailed = ref(false);
+  let db: IDBDatabase | undefined;
+  const loadCatalog = async () => {
+    if (ready.value) return;
+    loadFailed.value = false;
     try {
-      const payload: PersistedLocalAssets = {
-        localSfx: sfxItems.value
-          .filter((item) => item.source === 'local')
-          .map((item) => ({ ...item, audioUrl: undefined })),
-        localBgm: bgmItems.value
-          .filter((item) => item.source === 'local')
-          .map((item) => ({ ...item, audioUrl: undefined })),
-      };
-      window.localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(payload));
+      db ??= await openCatalog([...toRaw(sfxItems.value), ...toRaw(bgmItems.value)]);
+      const items = await readCatalog(db);
+      sfxItems.value = items.filter((item): item is SfxAssetItem => 'category' in item);
+      bgmItems.value = items.filter((item): item is BgmAssetItem => 'mood' in item);
+      ready.value = true;
     } catch {
-      // 存储受限时安全跳过
+      loadFailed.value = true;
     }
+  };
+  let loading = loadCatalog();
+  const retryCatalog = () => {
+    loading = loadCatalog();
+    return loading;
+  };
+  const ensureReady = async () => {
+    await loading;
+    if (!ready.value) throw new Error('素材库暂不可用');
   };
 
   const builtinSfxCount = computed(() => sfxItems.value.filter((item) => item.source === 'builtin').length);
@@ -825,7 +836,8 @@ export const useAssetsStore = defineStore('assets', () => {
     );
   };
 
-  const importSfxAsset = (input: ImportSfxInput): SfxAssetItem => {
+  const importSfxAsset = async (input: ImportSfxInput, file?: File): Promise<SfxAssetItem> => {
+    await ensureReady();
     const cleanName = input.name.trim() || input.fileName.replace(/\.[^.]+$/, '') || '未命名音效';
     const id = `sfx-local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const normalizedKeywords = Array.from(new Set([cleanName, ...input.keywords.map((k) => k.trim()).filter(Boolean)]));
@@ -849,12 +861,13 @@ export const useAssetsStore = defineStore('assets', () => {
       wave: buildAssetWave(id + cleanName, input.loop),
       addedAt: '刚刚导入',
     };
+    if (db) await addCatalogItem(db, created, file);
     sfxItems.value.unshift(created);
-    saveLocalAssets();
     return created;
   };
 
-  const importBgmAsset = (input: ImportBgmInput): BgmAssetItem => {
+  const importBgmAsset = async (input: ImportBgmInput, file?: File): Promise<BgmAssetItem> => {
+    await ensureReady();
     const cleanName = input.name.trim() || input.fileName.replace(/\.[^.]+$/, '') || '未命名配乐';
     const id = `bgm-local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const normalizedKeywords = Array.from(
@@ -864,7 +877,7 @@ export const useAssetsStore = defineStore('assets', () => {
       id,
       name: cleanName,
       mood: input.mood,
-      durationSec: Math.max(10, Math.round(input.durationSec || 90)),
+      durationSec: input.durationSec || 90,
       loop: input.loop,
       sceneHint: input.sceneHint.trim() || `适用于${input.mood}氛围段落`,
       keywords: normalizedKeywords,
@@ -875,17 +888,19 @@ export const useAssetsStore = defineStore('assets', () => {
       audioUrl: input.audioUrl,
       addedAt: '刚刚导入',
     };
+    if (db) await addCatalogItem(db, created, file);
     bgmItems.value.unshift(created);
-    saveLocalAssets();
     return created;
   };
 
-  const updateSfxAsset = (
+  const updateSfxAsset = async (
     id: string,
     patch: Partial<Pick<SfxAssetItem, 'name' | 'category' | 'keywords' | 'loop'>>
-  ): boolean => {
-    const target = sfxItems.value.find((item) => item.id === id && item.source === 'local');
-    if (!target) return false;
+  ): Promise<boolean> => {
+    await ensureReady();
+    const current = sfxItems.value.find((item) => item.id === id && item.source === 'local');
+    if (!current) return false;
+    const target = { ...current };
     if (patch.name !== undefined && patch.name.trim()) target.name = patch.name.trim();
     if (patch.category !== undefined) {
       target.category = patch.category;
@@ -893,40 +908,40 @@ export const useAssetsStore = defineStore('assets', () => {
     }
     if (patch.keywords !== undefined) target.keywords = patch.keywords.filter(Boolean);
     if (patch.loop !== undefined) target.loop = patch.loop;
-    saveLocalAssets();
+    if (db) await editCatalogItem(db, target);
+    Object.assign(current, target);
     return true;
   };
 
-  const updateBgmAsset = (
+  const updateBgmAsset = async (
     id: string,
     patch: Partial<Pick<BgmAssetItem, 'name' | 'mood' | 'sceneHint' | 'loop'>>
-  ): boolean => {
-    const target = bgmItems.value.find((item) => item.id === id && item.source === 'local');
-    if (!target) return false;
+  ): Promise<boolean> => {
+    await ensureReady();
+    const current = bgmItems.value.find((item) => item.id === id && item.source === 'local');
+    if (!current) return false;
+    const target = { ...current };
     if (patch.name !== undefined && patch.name.trim()) target.name = patch.name.trim();
     if (patch.mood !== undefined) target.mood = patch.mood;
     if (patch.sceneHint !== undefined) target.sceneHint = patch.sceneHint.trim();
     if (patch.loop !== undefined) target.loop = patch.loop;
-    saveLocalAssets();
+    if (db) await editCatalogItem(db, target);
+    Object.assign(current, target);
     return true;
   };
 
-  const deleteSfxAsset = (id: string): boolean => {
-    const target = sfxItems.value.find((item) => item.id === id);
-    if (!target || target.source !== 'local') return false;
-    if (target.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(target.audioUrl);
-    sfxItems.value = sfxItems.value.filter((item) => item.id !== id);
-    saveLocalAssets();
-    return true;
-  };
-
-  const deleteBgmAsset = (id: string): boolean => {
-    const target = bgmItems.value.find((item) => item.id === id);
-    if (!target || target.source !== 'local') return false;
-    if (target.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(target.audioUrl);
-    bgmItems.value = bgmItems.value.filter((item) => item.id !== id);
-    saveLocalAssets();
-    return true;
+  const removeAssets = async (kind: AssetLibraryTab, ids: string[]) => {
+    await ensureReady();
+    const requested = new Set(ids);
+    const items = kind === 'sfx' ? sfxItems.value : bgmItems.value;
+    const targets = items.filter((item) => requested.has(item.id));
+    if (targets.length !== requested.size) throw new Error('素材列表已变化');
+    if (db) await removeCatalogItems(db, [...requested]);
+    if (kind === 'sfx') sfxItems.value = sfxItems.value.filter((item) => !requested.has(item.id));
+    else bgmItems.value = bgmItems.value.filter((item) => !requested.has(item.id));
+    for (const item of targets) {
+      if (item.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(item.audioUrl);
+    }
   };
 
   const toSfxPlayerTrack = (item: SfxAssetItem): AudioPlayerTrack => ({
@@ -943,7 +958,7 @@ export const useAssetsStore = defineStore('assets', () => {
     title: item.name,
     subtitle: `${item.mood} · ${item.sceneHint}`,
     badge: item.source === 'builtin' ? '内置配乐' : '本地配乐',
-    duration: Math.max(10, item.durationSec),
+    duration: Math.max(1, item.durationSec),
     audioUrl: item.audioUrl,
   });
 
@@ -960,8 +975,10 @@ export const useAssetsStore = defineStore('assets', () => {
     importBgmAsset,
     updateSfxAsset,
     updateBgmAsset,
-    deleteSfxAsset,
-    deleteBgmAsset,
+    removeAssets,
+    ready,
+    loadFailed,
+    loadCatalog: retryCatalog,
     toSfxPlayerTrack,
     toBgmPlayerTrack,
   };

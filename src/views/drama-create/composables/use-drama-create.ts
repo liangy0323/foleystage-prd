@@ -82,9 +82,7 @@ export const useDramaCreate = () => {
 
   const hasUsableVoice = (voiceId?: string): boolean => {
     if (!voiceId) return false;
-    const voice = getVoiceActorById(voiceId);
-    if (!voice) return false;
-    return voice.cloneMeta?.activationStatus !== 'expired' && voice.designMeta?.activationStatus !== 'expired';
+    return Boolean(getVoiceActorById(voiceId));
   };
 
   const selectedNovel = computed(() =>
@@ -213,7 +211,7 @@ export const useDramaCreate = () => {
       return buildDefaultCast();
     }
     return novel.characters.map((ch, idx) => {
-      const isNarrator = ch.name.includes('旁白') || idx === 0;
+      const isNarrator = ch.name.trim() === '旁白';
       const isFemale = /女|娘|姐|妹|公主|夫人|姑娘/.test(`${ch.name}${ch.persona}${ch.relations}`);
       const roleType: DramaRole = isNarrator ? 'narrator' : idx <= 2 ? 'lead' : 'supporting';
       const gender: CharacterGender = isFemale ? 'female' : 'male';
