@@ -3,15 +3,8 @@
     <template #header>
       <base-page-header :title="$route.meta.title" :meta="`本地共 ${isEmpty ? 0 : dramas.length} 部`">
         <template #actions>
-          <base-button v-if="archives.length" variant="ghost" size="xs" @click="showingArchive = true"
-            >已归档 {{ archives.length }}</base-button
-          >
-          <base-button
-            v-if="isEmpty && (isPreviewEmpty || !archives.length)"
-            variant="ghost"
-            size="xs"
-            @click="handleRestoreDramas"
-            >恢复示例列表</base-button
+          <base-button v-if="isPreviewEmpty" variant="ghost" size="xs" @click="isPreviewEmpty = false"
+            >返回列表</base-button
           >
           <template v-if="!isEmpty">
             <base-button variant="ghost" size="xs" @click="isPreviewEmpty = true">预览空态</base-button>
@@ -50,13 +43,6 @@
       </div>
     </base-dialog>
 
-    <base-dialog v-model="showingArchive" title="已归档的作品" :width="480" align-center>
-      <div v-for="{ work } in archives" :key="work.id" class="drama-hub__archive">
-        <strong>{{ work.title }}</strong
-        ><span>{{ work.episodes.length }} 集</span>
-        <base-button size="sm" @click="handleRestore(work.id)">恢复作品</base-button>
-      </div>
-    </base-dialog>
     <base-empty
       v-if="isEmpty"
       class="drama-hub__empty"
@@ -146,14 +132,11 @@ import { projectAvatar } from '@/utils';
 
 const {
   dramas,
-  archives,
-  showingArchive,
   showingCreate,
   choices,
   keepCreateFocus,
   restoreCreateFocus,
   chooseSource,
-  handleRestore,
   player,
   isPreviewEmpty,
   isEmpty,
@@ -162,7 +145,6 @@ const {
   keyword,
   rows,
   handleResetFilters,
-  handleRestoreDramas,
   handleCreateDrama,
 } = useDramaHub();
 </script>

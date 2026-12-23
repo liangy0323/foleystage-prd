@@ -103,7 +103,8 @@ CREATE TABLE works (
   cover_asset_id TEXT REFERENCES assets(id),
   synopsis TEXT,
   updated_at INTEGER NOT NULL,
-  archived_at INTEGER,
+  -- 已采用的查书摘要与来源只在确认后记录。outline_md 是当前 book.md。
+  research_json TEXT CHECK(research_json IS NULL OR (json_valid(research_json) AND json_type(research_json)='object')),
   outline_md TEXT,
   created_at INTEGER NOT NULL
 ) STRICT;
@@ -113,8 +114,11 @@ CREATE TABLE characters (
   work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
   id TEXT NOT NULL,
   name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-  role_type TEXT NOT NULL CHECK (role_type IN ('narrator','lead','supporting')),
-  story_profile TEXT,
+  role_type TEXT NOT NULL CHECK (role_type IN ('narrator','lead','supporting','unspecified')),
+  story_profile TEXT, -- 人物性格或本剧旁白风格
+  gender TEXT,
+  age_band TEXT,
+  evidence TEXT, -- 提取依据的短引文，可为空
   avatar_asset_id TEXT REFERENCES assets(id),
   voice_id TEXT REFERENCES voices(id) ON DELETE RESTRICT,
   PRIMARY KEY (work_id,id),
@@ -139,7 +143,7 @@ CREATE TABLE character_aliases (
   character_id TEXT NOT NULL,
   alias TEXT NOT NULL CHECK(length(trim(alias))>0),
   PRIMARY KEY(work_id,character_id,alias),
-  FOREIGN KEY(work_id,character_id) REFERENCES characters(work_id,id)
+  FOREIGN KEY(work_id,character_id) REFERENCES characters(work_id,id) ON DELETE CASCADE
 ) STRICT;
 CREATE INDEX alias_lookup ON character_aliases(work_id,alias);
 CREATE TABLE acting_memory (
@@ -150,24 +154,26 @@ CREATE TABLE acting_memory (
   evidence TEXT NOT NULL,
   approved_at INTEGER NOT NULL,
   PRIMARY KEY(work_id,character_id,rev),
-  FOREIGN KEY(work_id,character_id) REFERENCES characters(work_id,id)
+  FOREIGN KEY(work_id,character_id) REFERENCES characters(work_id,id) ON DELETE CASCADE
 ) STRICT;
 
 -- 一份原稿可以横跨多集。坐标为原字符串的 UTF-16 区间 [start,end)。
 CREATE TABLE manuscripts (
-  work_id TEXT NOT NULL REFERENCES works(id),
+  work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
   id TEXT NOT NULL,
   kind TEXT NOT NULL CHECK(kind IN ('original','prose','script')),
   title TEXT NOT NULL,
   body TEXT NOT NULL CHECK(length(trim(body))>0),
+  pending_review INTEGER NOT NULL DEFAULT 0 CHECK(pending_review IN (0,1)),
   created_at INTEGER NOT NULL,
   PRIMARY KEY(work_id,id)
 ) STRICT;
-CREATE TRIGGER manuscript_fixed BEFORE UPDATE ON manuscripts BEGIN
+CREATE TRIGGER manuscript_fixed BEFORE UPDATE OF work_id,id,kind,title,body,created_at ON manuscripts BEGIN
   SELECT RAISE(ABORT,'校订请新建原稿版本');
 END;
-CREATE TRIGGER manuscript_kept BEFORE DELETE ON manuscripts BEGIN
-  SELECT RAISE(ABORT,'原稿随作品归档保留');
+CREATE TRIGGER manuscript_kept BEFORE DELETE ON manuscripts
+WHEN EXISTS (SELECT 1 FROM works WHERE id=OLD.work_id) BEGIN
+  SELECT RAISE(ABORT,'作品内的原稿不可单独删除');
 END;
 
 -- 单集就是制作单元。两个可空指针分别指向生效剧本和最近选定的混音版本。
@@ -180,6 +186,7 @@ CREATE TABLE episodes (
   script_rev INTEGER,
   updated_at INTEGER NOT NULL,
   archived_at INTEGER,
+  last_edited_at INTEGER, -- 实际编辑单集时写入，批量预建集保持空值
   studio_opened_at INTEGER,
   mix_rev INTEGER,
   PRIMARY KEY (work_id,id),
@@ -197,10 +204,12 @@ CREATE TABLE reading_plan (
   end_offset INTEGER NOT NULL CHECK(end_offset>start_offset),
   title TEXT NOT NULL,
   episode_id TEXT,
+  excluded INTEGER NOT NULL DEFAULT 0 CHECK(excluded IN (0,1)),
   PRIMARY KEY(work_id,manuscript_id,start_offset),
-  FOREIGN KEY(work_id,manuscript_id) REFERENCES manuscripts(work_id,id),
+  FOREIGN KEY(work_id,manuscript_id) REFERENCES manuscripts(work_id,id) ON DELETE CASCADE,
   FOREIGN KEY(work_id,episode_id) REFERENCES episodes(work_id,id)
 ) STRICT;
+CREATE UNIQUE INDEX one_plan_per_episode ON reading_plan(work_id,episode_id) WHERE episode_id IS NOT NULL;
 CREATE TRIGGER plan_disjoint BEFORE INSERT ON reading_plan WHEN EXISTS (
   SELECT 1 FROM reading_plan p WHERE p.work_id=NEW.work_id AND p.manuscript_id=NEW.manuscript_id
     AND NEW.start_offset<p.end_offset AND p.start_offset<NEW.end_offset
@@ -210,6 +219,7 @@ WHEN OLD.episode_id IS NOT NULL OR OLD.work_id<>NEW.work_id OR OLD.manuscript_id
   OR OLD.start_offset<>NEW.start_offset OR OLD.end_offset<>NEW.end_offset
 BEGIN SELECT RAISE(ABORT,'已使用区间不可移动，调整未使用边界请在事务内重新插入'); END;
 CREATE TRIGGER plan_used BEFORE DELETE ON reading_plan WHEN OLD.episode_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM works WHERE id=OLD.work_id)
 BEGIN SELECT RAISE(ABORT,'保留已使用的分集范围'); END;
 
 -- 定稿所依据的原文与演播台词职责不同。草稿暂存不改变已发布的来源版本。
@@ -234,7 +244,7 @@ CREATE TABLE episode_drafts (
   pending_json TEXT CHECK(json_valid(pending_json)),
   updated_at INTEGER NOT NULL,
   PRIMARY KEY(work_id,episode_id),
-  FOREIGN KEY(work_id,episode_id) REFERENCES episodes(work_id,id),
+  FOREIGN KEY(work_id,episode_id) REFERENCES episodes(work_id,id) ON DELETE CASCADE,
   FOREIGN KEY(work_id,episode_id,base_rev) REFERENCES scripts(work_id,episode_id,rev)
 ) STRICT;
 
@@ -280,7 +290,7 @@ CREATE TABLE scenes (
   id TEXT NOT NULL,
   direction TEXT NOT NULL,
   PRIMARY KEY(work_id,episode_id,script_rev,id),
-  FOREIGN KEY(work_id,episode_id,script_rev) REFERENCES scripts(work_id,episode_id,rev)
+  FOREIGN KEY(work_id,episode_id,script_rev) REFERENCES scripts(work_id,episode_id,rev) ON DELETE CASCADE
 ) STRICT;
 
 -- 负偏移可用于提前入声。区间两端必须来自同一版。缺素材保留意图，不能凭空播放。
@@ -325,12 +335,12 @@ CREATE TABLE quotes (
   approved_at INTEGER CHECK (approved_at < expires_at),
   reference_consent_at INTEGER,
   CHECK (reference_consent_at IS NULL OR (approved_at IS NOT NULL AND reference_consent_at <= approved_at)),
-  FOREIGN KEY (work_id,episode_id,script_rev) REFERENCES scripts(work_id,episode_id,rev)
+  FOREIGN KEY (work_id,episode_id,script_rev) REFERENCES scripts(work_id,episode_id,rev) ON DELETE CASCADE
 ) STRICT;
 CREATE INDEX quotes_episode ON quotes(work_id,episode_id,script_rev);
 CREATE TABLE requests (
   id TEXT PRIMARY KEY,
-  quote_id TEXT NOT NULL REFERENCES quotes(id),
+  quote_id TEXT NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
   ordinal INTEGER NOT NULL CHECK (ordinal > 0),
   model TEXT NOT NULL,
   input_hash TEXT NOT NULL,
@@ -346,7 +356,7 @@ CREATE UNIQUE INDEX requests_in_flight ON requests(input_hash) WHERE state IN ('
 
 -- 记录实际将用的声音及参考文件。与角色当前绑定独立，便于追溯付费结果。
 CREATE TABLE request_lines (
-  request_id TEXT NOT NULL REFERENCES requests(id),
+  request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
   line_id TEXT NOT NULL,
   position INTEGER NOT NULL CHECK(position>0),
   voice_id TEXT NOT NULL REFERENCES voices(id),
@@ -379,6 +389,13 @@ END;
 CREATE TRIGGER freeze_request_line BEFORE UPDATE ON request_lines BEGIN
   SELECT RAISE(ABORT,'请求明细不可替换');
 END;
+-- 单独删除不能绕过已授权清单保护。整剧删除时 works 父记录已不存在。
+CREATE TRIGGER keep_approved_quote BEFORE DELETE ON quotes
+WHEN OLD.approved_at IS NOT NULL AND EXISTS(SELECT 1 FROM works WHERE id=OLD.work_id)
+BEGIN SELECT RAISE(ABORT,'确认后不可单独删除报价'); END;
+CREATE TRIGGER keep_approved_request BEFORE DELETE ON requests
+WHEN EXISTS(SELECT 1 FROM quotes WHERE id=OLD.quote_id AND approved_at IS NOT NULL)
+BEGIN SELECT RAISE(ABORT,'确认后不可单独删除请求'); END;
 CREATE TRIGGER keep_request_line BEFORE DELETE ON request_lines WHEN EXISTS (
   SELECT 1 FROM requests r JOIN quotes q ON q.id=r.quote_id WHERE r.id=OLD.request_id AND q.approved_at IS NOT NULL
 ) BEGIN
@@ -397,7 +414,7 @@ CREATE TRIGGER guard_send BEFORE UPDATE OF state ON requests WHEN NEW.state='sen
     SELECT 1 FROM quotes q JOIN episodes e ON e.work_id=q.work_id AND e.id=q.episode_id
     WHERE q.id=NEW.quote_id AND q.approved_at IS NOT NULL AND q.script_rev=e.script_rev
       AND e.studio_opened_at IS NOT NULL AND e.archived_at IS NULL
-      AND EXISTS(SELECT 1 FROM works w WHERE w.id=q.work_id AND w.archived_at IS NULL) AND q.expires_at > unixepoch('subsec')*1000
+      AND q.expires_at > unixepoch('subsec')*1000
       AND (q.reference_consent_at IS NOT NULL OR NOT EXISTS (
         SELECT 1 FROM request_lines WHERE request_id=NEW.id AND reference_asset_id IS NOT NULL
       ))
@@ -416,7 +433,7 @@ END;
 
 -- 资源先原子落盘。整段是一条录音，每句位置只用于定位，不能据此切掉呼吸。
 CREATE TABLE recordings (
-  request_id TEXT PRIMARY KEY REFERENCES requests(id),
+  request_id TEXT PRIMARY KEY REFERENCES requests(id) ON DELETE CASCADE,
   asset_id TEXT NOT NULL REFERENCES assets(id),
   duration_ms INTEGER NOT NULL CHECK (duration_ms > 0)
 ) STRICT;
@@ -425,7 +442,7 @@ WHEN NEW.state='ready' AND NOT EXISTS (SELECT 1 FROM recordings WHERE request_id
   SELECT RAISE(ABORT,'录音尚未落盘');
 END;
 CREATE TABLE marks (
-  request_id TEXT NOT NULL REFERENCES recordings(request_id),
+  request_id TEXT NOT NULL REFERENCES recordings(request_id) ON DELETE CASCADE,
   line_id TEXT NOT NULL,
   start_ms INTEGER NOT NULL CHECK (start_ms >= 0),
   end_ms INTEGER NOT NULL CHECK (end_ms > start_ms),
@@ -442,7 +459,7 @@ CREATE TABLE mixes (
   script_rev INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (work_id,episode_id,rev),
-  FOREIGN KEY (work_id,episode_id,script_rev) REFERENCES scripts(work_id,episode_id,rev)
+  FOREIGN KEY (work_id,episode_id,script_rev) REFERENCES scripts(work_id,episode_id,rev) ON DELETE CASCADE
 ) STRICT;
 CREATE TABLE mix_items (
   work_id TEXT NOT NULL,
@@ -463,7 +480,7 @@ END;
 
 CREATE TABLE exports (
   id TEXT PRIMARY KEY,
-  work_id TEXT NOT NULL,
+  work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
   episode_id TEXT NOT NULL,
   mix_rev INTEGER NOT NULL,
   audio_asset_id TEXT NOT NULL REFERENCES assets(id),
@@ -472,7 +489,7 @@ CREATE TABLE exports (
   FOREIGN KEY(work_id,episode_id,mix_rev) REFERENCES mixes(work_id,episode_id,rev)
 ) STRICT;
 CREATE TABLE story_notes (
-  work_id TEXT NOT NULL REFERENCES works(id),
+  work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
   id TEXT NOT NULL,
   kind TEXT NOT NULL CHECK(kind IN ('fact','thread','outline')),
   body TEXT NOT NULL,
@@ -484,7 +501,7 @@ CREATE TABLE story_notes (
   FOREIGN KEY(work_id,resolved_episode) REFERENCES episodes(work_id,id)
 ) STRICT;
 CREATE TABLE conversation (
-  work_id TEXT NOT NULL REFERENCES works(id),
+  work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
   id TEXT NOT NULL,
   episode_id TEXT,
   scope TEXT NOT NULL CHECK(scope IN ('story','script','director')),
@@ -495,10 +512,12 @@ CREATE TABLE conversation (
   FOREIGN KEY(work_id,episode_id) REFERENCES episodes(work_id,id)
 ) STRICT;
 CREATE INDEX conversation_lookup ON conversation(work_id,episode_id,scope,created_at);
-CREATE INDEX recent_works ON works(updated_at DESC) WHERE archived_at IS NULL;
-CREATE INDEX recent_episodes ON episodes(work_id,updated_at DESC) WHERE archived_at IS NULL;
+CREATE INDEX recent_works ON works(updated_at DESC,id);
+CREATE INDEX works_by_origin ON works(origin,updated_at DESC,id);
+CREATE INDEX recent_episodes ON episodes(work_id,last_edited_at DESC,number DESC)
+  WHERE archived_at IS NULL AND last_edited_at IS NOT NULL;
 CREATE TABLE activity (
-  work_id TEXT NOT NULL REFERENCES works(id),
+  work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
   local_day TEXT NOT NULL,
   PRIMARY KEY(work_id,local_day)
 ) STRICT;

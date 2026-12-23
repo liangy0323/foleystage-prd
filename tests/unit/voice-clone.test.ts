@@ -11,9 +11,30 @@ import {
   resampleMono,
 } from '@/engine/audio-recorder';
 import { useVoicePages } from '@/views/voice-clone/composables/use-voice-pages';
+import { previewVoicePrompt, reviseVoicePrompt } from '@/components/business/voice-design-dialog/prompt-demo';
 import { useAppStore } from '@/stores';
 
 import { VOICE_CLONE_MAX_SIZE_BYTES, validateCloneAudioMeta, matchesVoice } from '@/utils';
+
+describe('音色设计的提示词演示', () => {
+  const voice = { gender: 'neutral', ageGroup: 'young', roleType: 'narrator' } as const;
+  it('空描述可以起稿，已有声音要求不会被替换，重复打开不叠加演示文案', () => {
+    const initial = previewVoicePrompt({ ...voice, description: '' });
+    expect(initial).toContain('青年中性声线');
+    const original = '低声讲述，尾音干净。';
+    const draft = previewVoicePrompt({ ...voice, description: original });
+    expect(draft).toContain(original);
+    expect(previewVoicePrompt({ ...voice, description: draft })).toBe(draft);
+    expect(reviseVoicePrompt(draft, '  ')).toBe(draft);
+    const next = reviseVoicePrompt(draft, '说慢一点');
+    expect(reviseVoicePrompt(next, '轻一点')).toContain('说慢一点。轻一点。');
+  });
+  it('接近字数上限时不挤掉原文，也不将演示补充截断', () => {
+    const original = '原'.repeat(500);
+    expect(previewVoicePrompt({ ...voice, description: original })).toBe(original);
+    expect(reviseVoicePrompt(original, '更松弛')).toBe(original + '。更松弛。');
+  });
+});
 
 describe('音色分页和批量删除', () => {
   it('只选择已加载的数据，继续触底不扩大选择，重置筛选回到第一页', () => {

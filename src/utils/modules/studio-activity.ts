@@ -9,6 +9,15 @@ const editDate = new Intl.DateTimeFormat('zh-CN', {
   hour12: false,
 });
 
+export const workTimestamp = (work: DramaProject, edits: Readonly<Record<string, number>>) =>
+  edits[work.id] ?? work.createdAt ?? 0;
+
+export const resumeEpisode = (work: DramaProject, lastId?: string) =>
+  work.episodes.find((ep) => ep.id === lastId) ??
+  work.episodes
+    .filter((ep) => !ep.planned)
+    .sort((a, b) => (b.editedAt ?? 0) - (a.editedAt ?? 0) || b.index - a.index)[0];
+
 /**
  * 作品仓库每部剧只有一条记录。两种创作起点统一按有效编辑时间取前两部。
  * 单集标题和继续入口共用同一个目标，避免改了前一集却跳到最后一集。
@@ -18,16 +27,12 @@ export const recentWorks = (
   lastEdit: Readonly<Record<string, number>>,
   lastEditedUnit: Readonly<Record<string, string>>
 ): RecentWorkCard[] => {
-  const timestamp = (work: DramaProject) => lastEdit[work.id] ?? work.createdAt ?? 0;
+  const timestamp = (work: DramaProject) => workTimestamp(work, lastEdit);
   return [...works]
     .sort((a, b) => timestamp(b) - timestamp(a) || a.id.localeCompare(b.id))
     .slice(0, 2)
     .map((work) => {
-      const episode =
-        work.episodes.find((ep) => ep.id === lastEditedUnit[work.id]) ??
-        work.episodes
-          .filter((ep) => !ep.planned)
-          .sort((a, b) => (b.editedAt ?? 0) - (a.editedAt ?? 0) || b.index - a.index)[0];
+      const episode = resumeEpisode(work, lastEditedUnit[work.id]);
       const route = { name: 'drama-detail', params: { dramaId: work.id } };
       const imported = work.sourceType === 'manual';
       return {

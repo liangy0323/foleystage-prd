@@ -111,6 +111,7 @@
                 <img
                   v-if="portraits.has(line.roleId)"
                   class="episode-stage__avatar"
+                  :class="{ 'episode-stage__avatar--narrator': who(line)?.roleType === 'narrator' }"
                   :src="portraits.get(line.roleId)"
                   alt=""
                   loading="lazy"

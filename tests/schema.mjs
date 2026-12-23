@@ -9,9 +9,9 @@ exec(readFileSync(new URL('../docs/schema.sql', import.meta.url), 'utf8'));
 exec(`
   INSERT INTO works(id,origin,title,created_at,updated_at) VALUES ('w','imported','书',0,0),('b','original','另一部',0,0);
   INSERT INTO chat_models VALUES ('a','A','a','local','ref'),('b','B','b','local','ref');
-  INSERT INTO manuscripts VALUES ('w','m','prose','书','甲乙丙',0);
+  INSERT INTO manuscripts(work_id,id,kind,title,body,created_at) VALUES ('w','m','prose','书','甲乙丙',0);
   INSERT INTO episodes(work_id,id,number,title,updated_at) VALUES ('w','e',1,'第一集',0),('b','other',1,'另一集',0);
-  INSERT INTO reading_plan VALUES ('w','m',0,2,'前两章','e'),('w','m',2,3,'第三章',NULL);
+  INSERT INTO reading_plan(work_id,manuscript_id,start_offset,end_offset,title,episode_id) VALUES ('w','m',0,2,'前两章','e'),('w','m',2,3,'第三章',NULL);
   INSERT INTO sources VALUES ('w','e',1,'m',0,2,0);
   INSERT INTO scripts VALUES ('w','e',1,1,0);
   INSERT INTO scenes VALUES ('w','e',1,'s','一口气说完');
@@ -26,7 +26,13 @@ assert.equal(db.prepare('SELECT default_chat FROM preferences').get().default_ch
 assert.equal(db.prepare("SELECT count(*) n FROM characters WHERE role_type='narrator'").get().n, 2);
 assert.throws(() => exec("DELETE FROM characters WHERE work_id='b'"), /旁白/);
 assert.throws(() => exec("UPDATE manuscripts SET body='改写'"), /原稿/);
-assert.throws(() => exec("INSERT INTO reading_plan VALUES ('w','m',1,3,'重叠',NULL)"), /重叠/);
+assert.throws(
+  () =>
+    exec(
+      "INSERT INTO reading_plan(work_id,manuscript_id,start_offset,end_offset,title,episode_id) VALUES ('w','m',1,3,'重叠',NULL)"
+    ),
+  /重叠/
+);
 assert.throws(() => exec("UPDATE reading_plan SET episode_id='other' WHERE start_offset=2"), /FOREIGN KEY/);
 assert.throws(() => exec('UPDATE reading_plan SET episode_id=NULL WHERE start_offset=0'), /已使用/);
 const send = (id) => db.prepare("UPDATE requests SET state='sending' WHERE id=?").run(id);
@@ -78,6 +84,61 @@ assert.equal(
   'local-1'
 );
 assert.equal(countItems.get('sfx').n, 23);
+// 先验证正常制作时不可删，再从 works 删除含完整录音链和已确认区间的作品。
+exec(`
+  UPDATE manuscripts SET pending_review=1 WHERE id='m';
+  UPDATE reading_plan SET excluded=1 WHERE start_offset=2;
+  INSERT INTO characters(work_id,id,name,role_type,evidence) VALUES('w','c','林夏','unspecified','林夏说');
+  INSERT INTO character_aliases VALUES('w','c','小夏');
+  INSERT INTO acting_memory VALUES('w','c',1,'轻','片段',0);
+  INSERT INTO episode_drafts VALUES('w','e',1,'稿',NULL,0);
+  INSERT INTO sound_cues(work_id,episode_id,script_rev,id,kind,label,start_line)
+    VALUES('w','e',1,'fx','sfx','脚步','l');
+  INSERT INTO marks VALUES('b','l',0,500,'aligned');
+  INSERT INTO exports VALUES('x','w','e',1,'f',NULL,0);
+  INSERT INTO story_notes VALUES('w','n','fact','事实','e',NULL,0);
+  INSERT INTO conversation VALUES('w','c','e','script','author','对话',0);
+  INSERT INTO activity VALUES('w','2026-12-23');
+  UPDATE works SET title='书' WHERE id='b';
+`);
+assert.throws(() => exec("DELETE FROM manuscripts WHERE work_id='w'"), /原稿/);
+assert.throws(() => exec("DELETE FROM reading_plan WHERE episode_id='e'"), /已使用/);
+assert.throws(() => exec("DELETE FROM quotes WHERE id='b'"), /确认/);
+assert.throws(() => exec("DELETE FROM requests WHERE id='b'"), /确认/);
+assert.throws(() => exec("DELETE FROM request_lines WHERE request_id='b'"), /确认/);
+exec("DELETE FROM works WHERE id='w'");
+for (const table of ['works', 'characters', 'episodes', 'voices', 'library_items', 'assets']) {
+  const expected = { library_items: 36, assets: 2 }[table] ?? 1;
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ' + table).get().n, expected, table);
+}
+assert.equal(db.prepare('SELECT work_id FROM characters').get().work_id, 'b');
+for (const table of [
+  'character_aliases',
+  'acting_memory',
+  'manuscripts',
+  'reading_plan',
+  'sources',
+  'episode_drafts',
+  'scripts',
+  'lines',
+  'scenes',
+  'sound_cues',
+  'quotes',
+  'requests',
+  'request_lines',
+  'recordings',
+  'marks',
+  'mixes',
+  'mix_items',
+  'exports',
+  'story_notes',
+  'conversation',
+  'activity',
+]) {
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ' + table).get().n, 0, table);
+}
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-process.stdout.write('通过 · 原稿与分集、独立旁白、模型默认、作品隔离、上传授权、未决互斥、录音版本、素材目录\n');
+process.stdout.write(
+  '通过 · 原稿与分集、独立旁白、模型默认、作品隔离、上传授权、未决互斥、录音版本、素材目录、整剧删除\n'
+);
 db.close();

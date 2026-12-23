@@ -1,3 +1,11 @@
+// 居中弹窗与右下角试听播放器在窄窗口里可能重叠。
+@media (max-width: 1496px) {
+  :global(.base-dialog.voice-design-dialog--with-player) {
+    margin-bottom: calc(var(--layout-player-height) + 12px);
+    max-height: calc(100vh - var(--layout-player-height) - 60px);
+  }
+}
+
 .voice-design-form {
   display: flex;
   flex-direction: column;
@@ -55,6 +63,31 @@
     font-size: var(--font-size-sm);
     font-weight: 500;
     color: var(--text-primary);
+  }
+
+  &__prompt-label,
+  &__assist {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__assist {
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+
+    &:hover:not(:disabled) {
+      background: var(--color-primary-border);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+    }
   }
 
   &__required {

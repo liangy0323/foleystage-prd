@@ -43,23 +43,22 @@ describe('最近编辑与工作台缓存', () => {
     expect(episode.status).toBe('draft');
   });
 
-  it('归档移除续作入口，恢复保留原稿、剧集与上次编辑位置', () => {
+  it('删除作品清理本剧的单集、缓存和续作入口，不影响其他作品', () => {
     const { store, drama, episode } = editedEpisode();
     const count = store.createdDramas;
-    const source = episode.sourceText;
-    const previousUnit = store.lastEditedUnit[drama.id];
-    store.archiveDrama(drama.id);
+    const others = store.dramas.filter((item) => item.id !== drama.id);
+    expect(store.deleteDrama(drama.id)).toBe(true);
     expect(store.getWorkbenchState(episode.id)).toBeUndefined();
     expect(store.lastEditedUnit[drama.id]).toBeUndefined();
     expect(store.lastEdit[drama.id]).toBeUndefined();
     expect(store.recentEpisodes.some((item) => item.dramaId === drama.id)).toBe(false);
     expect(store.createdDramas).toBe(count);
+    expect(Object.values(store.activity).some((day) => day.episodes.has(drama.id + '/' + episode.id))).toBe(false);
     expect(store.getDramaById(drama.id)).toBeUndefined();
-    store.restoreDrama(drama.id);
-    store.restoreDrama(drama.id);
-    expect(store.dramas.filter((d) => d.id === drama.id)).toHaveLength(1);
-    expect(store.getEpisodeById(drama.id, episode.id)?.sourceText).toBe(source);
-    expect(store.lastEditedUnit[drama.id]).toBe(previousUnit);
+    expect(store.getEpisodeById(drama.id, episode.id)).toBeUndefined();
+    expect(store.deleteDrama(drama.id)).toBe(false);
+    expect(store.dramas).toEqual(others);
+    expect('archives' in store).toBe(false);
   });
 
   it('单集只能由所属剧目删除，删除后不会继续指向旧画本', () => {

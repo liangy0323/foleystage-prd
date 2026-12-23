@@ -9,6 +9,7 @@
     v-model="designing"
     :character-name="target?.name"
     :character-id="target?.id"
+    :role-type="target?.roleType"
     :novel-title="title"
     :initial-gender="target?.gender"
     :initial-age-group="target?.ageGroup"

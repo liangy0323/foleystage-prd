@@ -1,4 +1,4 @@
-import { getEpisodeTrack } from '@/utils';
+import { getEpisodeTrack, resumeEpisode, workTimestamp } from '@/utils';
 import { toast, useAudioPlayer } from '@/composables';
 import { useAppStore } from '@/stores';
 
@@ -7,17 +7,9 @@ import { useAppStore } from '@/stores';
  */
 export const useDramaHub = () => {
   const appStore = useAppStore();
-  const { dramas, archives, lastEditedUnit, lastEdit } = storeToRefs(appStore);
-  const { restoreSampleProjects, restoreDrama } = appStore;
+  const { dramas, lastEditedUnit, lastEdit } = storeToRefs(appStore);
   const router = useRouter();
   const player = useAudioPlayer();
-  const showingArchive = ref(false);
-  const handleRestore = (id: string) => {
-    restoreDrama(id);
-    handleResetFilters();
-    showingArchive.value = false;
-    isPreviewEmpty.value = false;
-  };
   const isPreviewEmpty = ref(false);
   const isEmpty = computed(() => isPreviewEmpty.value || !dramas.value.length);
   const sources = [
@@ -42,24 +34,20 @@ export const useDramaHub = () => {
           )
       )
       .map((drama) => {
-        const episode =
-          drama.episodes.find((ep) => ep.id === lastEditedUnit.value[drama.id]) ??
-          drama.episodes.filter((ep) => !ep.planned).at(-1);
+        const episode = resumeEpisode(drama, lastEditedUnit.value[drama.id]);
         const track = episode && getEpisodeTrack(drama, episode);
         return { drama, episode, track, detail: { name: 'drama-detail', params: { dramaId: drama.id } } };
       })
-      .sort((a, b) => (lastEdit.value[b.drama.id] ?? 0) - (lastEdit.value[a.drama.id] ?? 0));
+      .sort(
+        (a, b) =>
+          workTimestamp(b.drama, lastEdit.value) - workTimestamp(a.drama, lastEdit.value) ||
+          a.drama.id.localeCompare(b.drama.id)
+      );
   });
 
   const handleResetFilters = () => {
     keyword.value = '';
     source.value = 'all';
-  };
-
-  const handleRestoreDramas = () => {
-    if (!dramas.value.length) restoreSampleProjects();
-    handleResetFilters();
-    isPreviewEmpty.value = false;
   };
 
   const showingCreate = ref(false);
@@ -95,14 +83,11 @@ export const useDramaHub = () => {
 
   return {
     dramas,
-    archives,
-    showingArchive,
     showingCreate,
     choices,
     keepCreateFocus,
     restoreCreateFocus,
     chooseSource,
-    handleRestore,
     player,
     isPreviewEmpty,
     isEmpty,
@@ -111,7 +96,6 @@ export const useDramaHub = () => {
     keyword,
     rows,
     handleResetFilters,
-    handleRestoreDramas,
     handleCreateDrama,
   };
 };

@@ -94,6 +94,10 @@
     color: var(--text-secondary);
   }
 
+  &__narrator {
+    filter: brightness(1.55);
+  }
+
   &__name,
   &__create span,
   small {

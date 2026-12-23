@@ -713,7 +713,7 @@ export const useAppStore = defineStore('app', () => {
   const workspaceRoot = ref(DEFAULT_WORKSPACE_ROOT);
   const voiceActors = ref<VoiceActorOption[]>(createInitialVoiceActors());
   const { novels, createdNovels, novelSaveStatus, novelSaveError, retrySaveNovels } = useNovelDrafts(initialNovels);
-  const { dramas, archives, workbenchCache, createdDramas, lastEdit, lastEditedUnit, saveStatus } =
+  const { dramas, removeWork, workbenchCache, createdDramas, lastEdit, lastEditedUnit, saveStatus } =
     useDramaDrafts(initialDramas);
   const activity = reactive<Record<string, Record<'chapters' | 'episodes', Set<string>>>>({});
   const markEdit = (projectId: string, kind?: 'chapters' | 'episodes', itemId?: string) => {
@@ -1781,36 +1781,15 @@ export const useAppStore = defineStore('app', () => {
     markEdit(id);
   };
 
-  const archiveDrama = (dramaId: string): void => {
+  const deleteDrama = (dramaId: string): boolean => {
     const drama = getDramaById(dramaId);
-    if (!drama) return;
-    archives.value.unshift({ work: drama, lastEpisode: lastEditedUnit[dramaId], editedAt: lastEdit[dramaId] });
-    drama.episodes.forEach(({ id }) => {
-      delete workbenchCache[id];
-    });
-    delete lastEdit[dramaId];
-    delete lastEditedUnit[dramaId];
-    dramas.value = dramas.value.filter((item) => item.id !== dramaId);
-  };
-
-  const restoreDrama = (id: string): void => {
-    const index = archives.value.findIndex((item) => item.work.id === id);
-    if (index < 0 || getDramaById(id)) return;
-    const item = archives.value.splice(index, 1)[0]!;
-    dramas.value.unshift(item.work);
-    if (item.lastEpisode) lastEditedUnit[id] = item.lastEpisode;
-    if (item.editedAt !== undefined) lastEdit[id] = item.editedAt;
-  };
-
-  const restoreSampleProjects = (): void => {
-    if (dramas.value.length === 0) {
-      dramas.value = structuredClone(initialDramas).filter(
-        (d) => !archives.value.some((item) => item.work.id === d.id)
-      );
+    if (!drama || !removeWork(drama)) return false;
+    for (const [date, day] of Object.entries(activity)) {
+      for (const key of day.episodes) if (key.startsWith(dramaId + '/')) day.episodes.delete(key);
+      if (!day.chapters.size && !day.episodes.size) delete activity[date];
     }
-    if (novels.value.length === 0) {
-      novels.value = structuredClone(initialNovels);
-    }
+    releaseDramaCover(drama.coverUrl);
+    return true;
   };
 
   return {
@@ -1881,9 +1860,6 @@ export const useAppStore = defineStore('app', () => {
     createEpisode,
     rebuildEpisodeFromChapter,
     deleteEpisode,
-    archives,
-    archiveDrama,
-    restoreDrama,
-    restoreSampleProjects,
+    deleteDrama,
   };
 });

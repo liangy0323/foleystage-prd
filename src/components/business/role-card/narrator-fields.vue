@@ -20,7 +20,14 @@ const emit = defineEmits<{ submit: [] }>();
 </script>
 
 <style scoped>
+label {
+  display: grid;
+  gap: 8px;
+}
+
 .narrator-style {
+  width: 100%;
+  min-width: 0;
   resize: vertical;
   padding: 10px 12px;
   background: var(--bg-field);

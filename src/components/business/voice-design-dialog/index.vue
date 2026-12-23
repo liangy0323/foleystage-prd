@@ -1,6 +1,24 @@
 <template>
-  <base-dialog v-model="isOpen" :title="dialogTitle" :width="640" align-center destroy-on-close @closed="handleReset">
-    <div class="voice-design-form">
+  <base-dialog
+    v-model="isOpen"
+    :class="{ 'voice-design-dialog--with-player': currentTrack }"
+    :title="assisting ? 'AI 整理提示词' : dialogTitle"
+    :width="640"
+    align-center
+    destroy-on-close
+    :before-close="beforeClose"
+    @closed="handleReset"
+  >
+    <voice-prompt-assistant
+      v-if="assisting"
+      v-model="suggestion"
+      :name="props.characterName || label"
+      :work="props.novelTitle"
+      :gender="gender"
+      :age-group="ageGroup"
+      :preview="previewText"
+    />
+    <div v-else class="voice-design-form">
       <div v-if="props.characterName" class="voice-design-form__link-banner">
         <base-icon icon="Users" :size="15" aria-hidden="true" />
         <span>
@@ -34,12 +52,21 @@
 
       <div class="voice-design-form__field">
         <div class="voice-design-form__label-row">
-          <label for="voice-design-prompt" class="voice-design-form__label">
-            声音描述 <span class="voice-design-form__required">*</span>
-          </label>
-          <span class="voice-design-form__tip"
-            >描述听感年龄、音质和说话习惯 · {{ [...prompt].length }} / {{ maxPromptChars }}</span
-          >
+          <div class="voice-design-form__prompt-label">
+            <label for="voice-design-prompt" class="voice-design-form__label">
+              声音描述 <span class="voice-design-form__required">*</span>
+            </label>
+            <button
+              ref="assistButton"
+              class="voice-design-form__assist"
+              type="button"
+              :disabled="isGeneratingTrial || isSaving"
+              @click="openAssistant"
+            >
+              <base-icon icon="Sparkles" :size="14" />AI 整理提示词
+            </button>
+          </div>
+          <span class="voice-design-form__counter u-tabular">{{ [...prompt].length }} / {{ maxPromptChars }}</span>
         </div>
         <textarea
           id="voice-design-prompt"
@@ -47,7 +74,7 @@
           :maxlength="maxPromptChars"
           rows="4"
           class="voice-design-form__textarea"
-          placeholder="例如：35岁中国女性，江湖客栈女掌柜，嗓音微哑温润有厚度，语速从容不急，尾音带三分笑意与试探感，近场自然聊天质感。"
+          placeholder="描述听感年龄、音质和说话习惯，也可以先写一句想法，让 AI 帮你整理。"
           @input="hasError = false"
         />
       </div>
@@ -84,7 +111,20 @@
     </div>
 
     <template #footer="{ close }">
-      <div class="voice-design-form__footer">
+      <div v-if="assisting" class="voice-design-form__footer">
+        <span class="voice-design-form__tip">本地演示 · 补充要求按原文合入</span>
+        <div class="voice-design-form__footer-right">
+          <base-button variant="ghost" @click="leaveAssistant">返回</base-button>
+          <base-button
+            variant="primary"
+            :disabled="!suggestion.trim() || [...suggestion.trim()].length > maxPromptChars"
+            @click="acceptSuggestion"
+          >
+            <base-icon icon="Check" :size="14" />采纳提示词
+          </base-button>
+        </div>
+      </div>
+      <div v-else class="voice-design-form__footer">
         <base-button variant="secondary" :loading="isGeneratingTrial" @click="handleGenerateTrial">
           <base-icon v-if="!isGeneratingTrial" icon="Sparkles" :size="14" aria-hidden="true" />
           <span>{{ isTrialPlaying ? '暂停试听' : trialReady ? '再次试听' : '生成并试听' }}</span>
@@ -105,7 +145,9 @@
 <script setup lang="ts">
 import { toast, useAudioPlayer } from '@/composables';
 import { useAppStore } from '@/stores';
-import type { CharacterAgeGroup, CharacterGender, VoiceActorOption } from '@/types';
+import type { CharacterAgeGroup, CharacterGender, DramaRole, VoiceActorOption } from '@/types';
+import VoicePromptAssistant from './voice-prompt-assistant.vue';
+import { previewVoicePrompt } from './prompt-demo';
 import {
   VOICE_CLONE_PREVIEW_MAX_CHARS,
   VOICE_DESIGN_PROMPT_MAX_CHARS as maxPromptChars,
@@ -156,6 +198,8 @@ interface Props {
    * 可选关联小说角色名称
    */
   characterName?: string;
+  /** 旁白改名后仍按本剧的旁白身份整理。 */
+  roleType?: DramaRole;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -184,7 +228,7 @@ const emits = defineEmits<Emits>();
 
 const appStore = useAppStore();
 const { createDesignedVoice } = appStore;
-const { playTrack, isTrackPlaying, isTrackActive, closePlayer } = useAudioPlayer();
+const { currentTrack, playTrack, isTrackPlaying, isTrackActive, closePlayer } = useAudioPlayer();
 
 const maxPreviewChars = VOICE_CLONE_PREVIEW_MAX_CHARS;
 const label = ref('');
@@ -197,6 +241,31 @@ const errorMessage = ref('');
 const isGeneratingTrial = ref(false);
 const trialReady = ref(false);
 const isSaving = ref(false);
+const assistButton = useTemplateRef<HTMLButtonElement>('assistButton');
+const assisting = ref(false);
+const suggestion = ref('');
+const openAssistant = () => {
+  suggestion.value = previewVoicePrompt({
+    description: prompt.value,
+    gender: gender.value,
+    ageGroup: ageGroup.value,
+    roleType: props.roleType,
+  });
+  assisting.value = true;
+};
+const leaveAssistant = () => {
+  assisting.value = false;
+  suggestion.value = '';
+  void nextTick(() => assistButton.value?.focus());
+};
+const beforeClose = (done: () => void) => {
+  if (assisting.value) leaveAssistant();
+  else done();
+};
+const acceptSuggestion = () => {
+  prompt.value = suggestion.value.trim();
+  leaveAssistant();
+};
 const trialTrackId = 'voice-design-trial-preview';
 
 let trialTimer: ReturnType<typeof setTimeout> | undefined;
@@ -289,6 +358,8 @@ watch(
   isOpen,
   (open) => {
     handleReset();
+    assisting.value = false;
+    suggestion.value = '';
     if (!open) return;
     label.value = props.initialLabel || (props.characterName ? `${props.characterName} · 定制声线` : '');
     prompt.value = props.initialPrompt || '';

@@ -18,18 +18,6 @@
     gap: 10px;
   }
 
-  &__archive {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 0;
-
-    strong {
-      flex: 1;
-      overflow-wrap: anywhere;
-    }
-  }
-
   &__filter {
     flex: 0 0 124px;
   }

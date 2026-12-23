@@ -31,7 +31,7 @@
         :aria-pressed="selected === role.id"
         @click="assign(role.id)"
       >
-        <img :src="portraits.get(role.id)" alt="" />
+        <img :src="portraits.get(role.id)" :class="{ 'line-editor__narrator': role.roleType === 'narrator' }" alt="" />
         <span class="line-editor__name"
           >{{ role.name }}{{ role.roleType === 'narrator' && role.name !== '旁白' ? ' · 旁白' : '' }}</span
         >

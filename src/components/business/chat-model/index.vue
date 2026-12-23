@@ -40,10 +40,12 @@ const handleChange = (id: unknown) => {
 </script>
 <style lang="scss" scoped>
 .chat-model {
-  flex: 0 1 auto;
-  width: max-content;
-  max-width: calc(100% - 80px);
-  min-width: 0;
+  &.base-select {
+    flex: 0 1 auto;
+    width: max-content;
+    max-width: calc(100% - 80px);
+    min-width: 0;
+  }
 
   &__name {
     display: flex;

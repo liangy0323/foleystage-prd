@@ -12,7 +12,7 @@
         <base-icon icon="RotateCcw" :size="14" />恢复默认封面
       </button>
       <button type="button" class="drama-actions__delete" @click="handleRemove">
-        <base-icon icon="FolderOpen" :size="14" />归档有声剧
+        <base-icon icon="Trash2" :size="14" />删除有声剧
       </button>
     </div>
     <input
@@ -72,7 +72,7 @@ interface Emits {
 const emits = defineEmits<Emits>();
 
 const appStore = useAppStore();
-const { updateDramaInfo, getDramaById, archiveDrama } = appStore;
+const { updateDramaInfo, getDramaById, deleteDrama } = appStore;
 const player = useAudioPlayer();
 const menuId = useId();
 const menu = useTemplateRef<HTMLElement>('menu');
@@ -119,16 +119,22 @@ const handleReadCover = async () => {
 const handleRemove = async () => {
   menu.value?.hidePopover();
   const targetDrama = props.drama;
+  const count = targetDrama.episodes.length;
+  const scope = count ? `原稿、故事档案、角色及 ${count} 集的剧本和录音` : '原稿、故事档案和角色';
   const confirmed = await confirmDialog({
-    title: '归档有声剧',
-    message: `将《${props.drama.title}》移出当前列表？原稿、角色和各集录音记录都会保留，可在「已归档」中恢复。`,
-    confirmText: '归档',
+    type: 'danger',
+    title: '删除有声剧',
+    message: `确定删除《${targetDrama.title}》吗？本剧的${scope}将永久删除，无法恢复。音色库、素材库和已导出的文件不受影响。`,
+    confirmText: '确认删除',
   });
   if (!confirmed || props.drama !== targetDrama || getDramaById(targetDrama.id) !== targetDrama) return;
-  if (props.drama.episodes.some((ep) => player.isTrackActive('drama-preview-' + ep.id))) player.closePlayer();
-  archiveDrama(props.drama.id);
+  if (!deleteDrama(targetDrama.id)) {
+    toast.error('删除失败，请检查本地存储后重试');
+    return;
+  }
+  if (targetDrama.episodes.some((ep) => player.isTrackActive('drama-preview-' + ep.id))) player.closePlayer();
   emits('removed');
-  toast.success(`已归档《${props.drama.title}》`);
+  toast.success(`已删除《${targetDrama.title}》`);
 };
 </script>
 

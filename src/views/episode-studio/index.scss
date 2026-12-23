@@ -239,6 +239,10 @@
     white-space: nowrap;
   }
 
+  &__avatar--narrator {
+    filter: brightness(1.55);
+  }
+
   &__avatar,
   &__unknown {
     flex: none;
