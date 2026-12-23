@@ -6,8 +6,8 @@
     <base-poster :src="props.drama.coverUrl" :fallback="fallback" :alt="props.drama.title" class="drama-hero__poster" />
     <div class="drama-hero__info">
       <div class="drama-hero__source">
-        <base-icon :icon="linkedNovel ? 'BookOpenText' : 'Headphones'" :size="14" aria-hidden="true" />
-        {{ linkedNovel ? '灵感原创' : '自带原稿' }}
+        <base-icon icon="Headphones" :size="14" aria-hidden="true" />
+        {{ props.drama.adaptation || '有声剧' }}
         <span v-if="props.drama.author" class="drama-hero__author" :title="props.drama.author">{{
           props.drama.author
         }}</span>
@@ -77,7 +77,6 @@ const { updateDramaInfo } = useAppStore();
 const editing = ref(false);
 const draft = reactive({ title: '', author: '', description: '' });
 const fallback = computed(() => projectAvatar(props.drama.id));
-const linkedNovel = computed(() => props.drama.sourceType !== 'manual');
 
 const handleEdit = (): void => {
   const { title, author, description } = props.drama;

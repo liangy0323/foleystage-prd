@@ -42,7 +42,6 @@
               <div class="recent-card__info">
                 <div class="recent-card__title">
                   <strong :title="item.title">{{ item.title }}</strong>
-                  <span class="recent-card__kind" :class="'recent-card__kind--' + item.type">{{ item.kind }}</span>
                 </div>
                 <div class="recent-card__meta">
                   <span :title="item.latestUnit">{{ item.latestUnit }}</span>

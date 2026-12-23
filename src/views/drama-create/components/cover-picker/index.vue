@@ -13,7 +13,7 @@
       <base-poster class="cover-picker__preview" :src="props.src" alt="剧目封面预览">
         <span class="cover-picker__source">
           <base-icon icon="Headphones" :size="13" aria-hidden="true" />
-          {{ props.linked ? '灵感原创' : '自带原稿' }}
+          有声剧
         </span>
         <div class="cover-picker__caption" aria-hidden="true">
           <strong>{{ props.title.trim() || '未命名有声剧' }}</strong>

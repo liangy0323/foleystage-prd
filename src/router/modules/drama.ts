@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
- * 两个创作入口共享作品、单集与导演台
+ * 原稿导入、作品空间与单集导演台
  */
 export const dramaRoutes: RouteRecordRaw[] = [
   {
@@ -15,7 +15,6 @@ export const dramaRoutes: RouteRecordRaw[] = [
   {
     path: 'dramas/create',
     name: 'drama-create',
-    beforeEnter: ({ query }) => query.from === 'import' || { name: 'dramas' },
     component: () => import('@/views/work-create/index.vue'),
     meta: {
       title: '新建有声剧',

@@ -170,13 +170,13 @@ describe('同一部作品的原稿、角色与连续表演', () => {
     expect(reviewEpisode(lines, cast, voices).pending).toEqual([]);
     expect(reviewEpisode(lines, cast, []).pending).toEqual([0, 1, 2]);
   });
-  it('同场返录，单改配乐复用所有人声', () => {
+  it('同段返录，单改配乐复用所有人声', () => {
     const lines = stageScript(sampleScript, []);
     const take: StudioTake = { lines, draft: sampleScript, voices: [], duration: 18 };
     const adjusted = lines.map((line) => ({ ...line, sound: '' }));
     expect(recordingScope(adjusted, take)).toEqual([]);
     adjusted[1]!.delivery = '留出气口';
-    expect(recordingScope(adjusted, take)).toEqual([0, 1, 2, 3]);
+    expect(recordingScope(adjusted, take)).toEqual([1, 2, 3, 4]);
     expect(take.lines[1]?.delivery).toContain('屏住呼吸');
   });
 });

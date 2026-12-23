@@ -88,7 +88,8 @@
           ><base-icon icon="ArrowLeft" :size="14" />{{ resume ? '返回作品' : '上一步' }}</base-button
         >
         <span>已选 {{ count }} 集，下一步可核对角色或跳过</span>
-        <base-button v-if="!resume" @click="emit('skip')">暂时跳过</base-button>
+        <base-button v-if="!resume" variant="ghost" @click="emit('skip')">暂时跳过</base-button>
+        <base-button v-if="!resume" :disabled="count === 0" @click="emit('first')">仅制作首个选段</base-button>
         <base-button variant="primary" :disabled="count === 0" @click="showRoles = true"
           >下一步 · 角色与音色</base-button
         >
@@ -104,7 +105,7 @@ import { openingExcerpts } from '@/engine/role-suggestions';
 import type { Manuscript, DramaCharacter } from '@/types';
 defineProps<{ title: string; resume?: boolean; existing?: DramaCharacter[] }>();
 const book = defineModel<Manuscript>({ required: true });
-const emit = defineEmits<{ back: []; skip: []; confirm: [roles: DramaCharacter[]] }>();
+const emit = defineEmits<{ back: []; skip: []; first: []; confirm: [roles: DramaCharacter[]] }>();
 const showRoles = ref(false);
 const excerpts = computed(() => openingExcerpts(book.value));
 const index = ref(0);

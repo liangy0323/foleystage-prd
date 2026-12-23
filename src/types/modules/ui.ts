@@ -198,6 +198,8 @@ export interface ConfirmDialogOptions {
  * 全局音频播放器曲目信息
  */
 export interface AudioPlayerTrack {
+  /** 播放控件已内嵌在弹框中，不再显示全局悬浮播放器。 */
+  inline?: boolean;
   /**
    * 用于查找与关联的稳定标识
    */

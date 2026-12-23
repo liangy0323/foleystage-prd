@@ -1,23 +1,33 @@
-import { planSounds, withoutMusic } from '@/engine/sound-plan';
+import { mixRows, editMix, cueEnd, withoutMusic } from '@/engine/sound-plan';
 import {
   importedDraft,
+  castVoice,
+  sampleChapter,
+  sampleScript,
   reviewEpisode,
   prepareCast,
   type IssueKind,
   makeProduction,
   newRole,
-  recordingScope,
   sampleRain,
   stageScript,
 } from '@/engine/production';
+import {
+  directSoundscape,
+  performanceBlocks,
+  blockIndices,
+  recordedVoices,
+  mixChanged,
+  restage,
+} from '@/engine/performance';
 import { useStudioProgress } from './use-studio-progress';
 import { toast, useProduction, useAudioPlayer } from '@/composables';
 import { useAppStore, useAssetsStore } from '@/stores';
 import { formatDramaDuration } from '@/utils';
-import type { DramaEpisode, DramaProject, Production, StudioLine, StudioTake } from '@/types';
+import type { DramaEpisode, DramaProject, Production, StudioLine, StudioTake, MixCue, PerformanceBlock } from '@/types';
 
 /**
- * 导演台仅模拟试听、生成与导出。重录范围跟随场次，避免改配乐时重录人声。
+ * 导演台仅模拟试听、生成与导出。重录范围跟随连录段，避免改配乐时重录人声。
  */
 export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
   const app = useAppStore();
@@ -59,19 +69,46 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
   const viewing = computed(() => (history.value === undefined ? undefined : data.takes[history.value]));
   const lines = computed(() => viewing.value?.lines ?? data.lines);
   const assets = useAssetsStore();
-  const soundPlan = computed(() => planSounds(lines.value));
-  const soundRows = computed(() => {
-    const sfx = new Map(assets.sfxItems.map((item) => [item.name, item]));
-    const bgm = new Map(assets.bgmItems.map((item) => [item.name, item]));
-    return soundPlan.value.rows.map((row) =>
+  const cues = computed(() => mixRows(lines.value));
+  const soundPlan = computed(() => {
+    const all = cues.value.flat();
+    const effects = all.filter((c) => c.kind === 'sfx').length;
+    return { effects, segments: all.length - effects };
+  });
+  const soundRows = computed(() =>
+    cues.value.map((row) =>
       row.map((cue) => {
-        const effect = cue.kind === 'sfx' && sfx.get(cue.name);
-        const music = cue.kind === 'bgm' && bgm.get(cue.name);
+        const effect =
+          cue.kind === 'sfx' &&
+          assets.sfxItems.find((item) => (cue.assetId ? item.id === cue.assetId : item.name === cue.name));
+        const music =
+          cue.kind === 'bgm' &&
+          assets.bgmItems.find((item) => (cue.assetId ? item.id === cue.assetId : item.name === cue.name));
         const track = effect ? assets.toSfxPlayerTrack(effect) : music ? assets.toBgmPlayerTrack(music) : undefined;
         return { ...cue, track };
       })
-    );
-  });
+    )
+  );
+  const mix = ref<{ kind: MixCue['kind']; start: number; end: number; index: number; cue?: MixCue }>();
+  const handleMix = (kind: MixCue['kind'], i = range.value[0], index = -1) => {
+    if (viewing.value) return;
+    stop();
+    player.closePlayer();
+    const cue = cues.value[i]?.[index];
+    mix.value = { kind, start: i, end: cue ? cueEnd(i, cue, lines.value.length) : range.value[1], index, cue };
+  };
+  const handleSaveMix = (cue: MixCue | undefined, target: number) => {
+    if (!mix.value || viewing.value) return;
+    const { start, index } = mix.value;
+    const updated = editMix(data.lines, start, index, cue, target);
+    if (!updated) return toast.info('这几句已有配乐，请先调整覆盖范围或更换原曲');
+    undo.value = data.lines;
+    data.lines = updated;
+    mix.value = undefined;
+    proposal.value = undefined;
+    edited();
+    locate(target);
+  };
   const cast = computed(() => new Map(work.characters.map((role) => [role.id, role])));
   const who = (line: StudioLine) => cast.value.get(line.roleId);
   const review = computed(() => reviewEpisode(data.lines, work.characters, voiceActors.value));
@@ -106,14 +143,50 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     locate(next?.index ?? first ?? current.value);
   };
   const range = computed(() => [Math.min(anchor.value, current.value), Math.max(anchor.value, current.value)] as const);
-  const scope = computed(() => recordingScope(data.lines, take.value));
-  const changed = computed(
+  // 等音效结束时才延长回听，不因换素材重新切分连录段。
+  const blocks = computed(() =>
+    performanceBlocks(lines.value).map((block) => {
+      for (const i of blockIndices(block)) {
+        const waits =
+          soundRows.value[i]?.map((cue) =>
+            cue.kind === 'sfx' && cue.action === '等音效结束再接' ? (cue.track?.duration ?? 0) : 0
+          ) ?? [];
+        block.duration += Math.ceil(Math.max(0, ...waits));
+      }
+      return block;
+    })
+  );
+  const reuse = computed(() => {
+    const map = recordedVoices(take.value);
+    for (const trial of data.trials ?? []) map.set(trial.key, trial.voices);
+    return map;
+  });
+  const segmentHeads = computed(
     () =>
-      !!take.value &&
-      (scope.value.length > 0 || data.lines.some((line, i) => line.sound !== take.value?.lines[i]?.sound))
+      new Map(
+        blocks.value.map((block, n) => {
+          const roles = blockIndices(block).map(
+            (i) => who(lines.value[i]!)?.name || lines.value[i]!.speaker || '待确认'
+          );
+          return [
+            block.start,
+            {
+              ...block,
+              number: n + 1,
+              names: [...new Set(roles)].join(' · '),
+              recorded: !!viewing.value || reuse.value.has(block.key),
+            },
+          ];
+        })
+      )
+  );
+  const scope = computed(() => blocks.value.filter((block) => !reuse.value.has(block.key)).flatMap(blockIndices));
+  const changed = computed(
+    () => !!take.value && (scope.value.length > 0 || mixChanged(data.lines, take.value) || !!data.trials?.length)
   );
   const ready = computed(() => !!take.value && !changed.value && !issues.value.length);
-  const audio = computed(() => viewing.value ?? (ready.value ? take.value : undefined));
+  const preview = ref<PerformanceBlock>();
+  const audio = computed(() => preview.value ?? viewing.value ?? (ready.value ? take.value : undefined));
   const saved = computed(() => saveStatus.value);
   const recorded = computed(() => scope.value.reduce((total, i) => total + (data.lines[i]?.text.length ?? 0), 0));
   const scopeLabel = (indices: number[]) => {
@@ -137,8 +210,10 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
   };
   const locate = (i: number, extend = false, center = true) => {
     stop();
+    preview.value = undefined;
     focus(i, extend, center);
-    elapsed.value = Math.ceil((i * (audio.value?.duration ?? 0)) / lines.value.length);
+    const prior = blocks.value.filter((block) => block.end < i).reduce((sum, b) => sum + b.duration, 0);
+    elapsed.value = Math.floor((prior * (audio.value?.duration ?? 0)) / Math.max(1, totalDuration.value));
   };
   const jump = (dir: number) => {
     const order = dir > 0 ? issues.value : [...issues.value].reverse();
@@ -146,6 +221,11 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
   };
   const edited = () => {
     stop();
+    preview.value = undefined;
+    if (data.trials?.length) {
+      const valid = new Set(blocks.value.map((b) => b.key));
+      data.trials = data.trials.filter((t) => valid.has(t.key));
+    }
     episode.lineCount = data.lines.length;
     episode.flaggedCount = issues.value.length;
     episode.status = ready.value ? 'ready' : 'draft';
@@ -181,6 +261,36 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     work.characters.push(role);
     handleAssign(i, role.id);
   };
+  const sceneBlock = ref<PerformanceBlock>();
+  const scenePrompt = ref('');
+  const handleScene = (block: PerformanceBlock) => {
+    if (viewing.value || progress.value) return;
+    stop();
+    sceneBlock.value = block;
+    scenePrompt.value = data.lines[block.start]?.soundscape ?? '';
+    dialog.value = 'scene';
+  };
+  const handleSaveScene = (remove = false) => {
+    const block = sceneBlock.value;
+    if (!block || viewing.value) return;
+    const prompt = remove ? '' : scenePrompt.value.trim();
+    dialog.value = '';
+    if (prompt === (data.lines[block.start]?.soundscape ?? '')) return;
+    undo.value = data.lines;
+    data.lines = directSoundscape(data.lines, block, prompt);
+    proposal.value = undefined;
+    edited();
+    locate(block.start);
+  };
+  const handleSplit = () => {
+    if (viewing.value || !current.value) return;
+    undo.value = data.lines;
+    data.lines = data.lines.map((line, i) =>
+      i === current.value ? { ...line, breakBefore: !line.breakBefore } : line
+    );
+    proposal.value = undefined;
+    edited();
+  };
   const handleScript = () => {
     stop();
     draft.value = data.draft;
@@ -190,14 +300,7 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     if (!draft.value.trim()) return;
     const parsed = prepareCast(draft.value, work.characters);
     const original = stageScript(data.draft, work.characters);
-    parsed.forEach((line, i) => {
-      const prev = data.lines[i];
-      if (!prev || line.text !== prev.text || line.speaker !== prev.speaker) return;
-      if (prev.roleId) line.roleId = prev.roleId;
-      if (line.delivery === original[i]?.delivery) line.delivery = prev.delivery;
-      if (line.sound === original[i]?.sound) line.sound = prev.sound;
-    });
-    data.lines = parsed;
+    data.lines = restage(parsed, original, data.lines);
     data.draft = draft.value;
     dialog.value = '';
     proposal.value = undefined;
@@ -227,11 +330,18 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
         return {
           ...line,
           sound: withoutMusic(line.sound),
+          cues: line.cues?.filter((c) => c.kind !== 'bgm'),
         };
       return i >= p.from && i <= p.to ? { ...line, delivery: p.body } : line;
     })
   );
-  const impact = computed(() => scopeLabel(recordingScope(proposed.value, take.value)));
+  const impact = computed(() =>
+    scopeLabel(
+      performanceBlocks(proposed.value)
+        .filter((b) => !reuse.value.has(b.key))
+        .flatMap(blockIndices)
+    )
+  );
   const handleAccept = () => {
     undo.value = data.lines;
     data.lines = proposed.value;
@@ -246,28 +356,58 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     edited();
   };
   // 复检与剧本提示共用同一份实时结果。只有模拟合成和混音全部完成才发布新版本。
+  const totalDuration = computed(() => blocks.value.reduce((total, b) => total + b.duration, 0));
+  const trialBlock = ref<PerformanceBlock>();
+  const requested = computed(() => (trialBlock.value ? blockIndices(trialBlock.value) : scope.value));
+  const requestedScenes = computed(() => {
+    const selected = new Set(requested.value);
+    return blocks.value.flatMap((block, i) => {
+      const prompt = data.lines[block.start]?.soundscape;
+      return prompt && selected.has(block.start) ? [{ number: i + 1, prompt }] : [];
+    });
+  });
+  const requestVoices = computed(() => [
+    ...new Set(requested.value.map((i) => who(data.lines[i]!)?.voiceLabel).filter(Boolean)),
+  ]);
+  const missingCues = computed(() => soundRows.value.flat().filter((c) => !c.track).length);
+  const handleRequest = (block?: PerformanceBlock) => {
+    if (viewing.value || progress.value) return;
+    if (!data.lines.length) return handleScript();
+    const pending = issues.value.find((i) => !block || (block.start <= i && block.end >= i));
+    if (pending !== undefined) {
+      locate(pending);
+      return toast.info('请先处理第 ' + (pending + 1) + ' 句的配音问题');
+    }
+    stop();
+    trialBlock.value = block;
+    dialog.value = 'generate';
+  };
+  const handleSegmentPlay = (block: PerformanceBlock) => {
+    stop();
+    focus(block.start, false, false);
+    preview.value = block;
+    elapsed.value = 0;
+    handlePlay();
+  };
   const handleGenerate = async () => {
-    if (progress.value || viewing.value || ready.value) return;
+    if (progress.value || viewing.value || (ready.value && !trialBlock.value)) return;
+    const trial = trialBlock.value;
+    dialog.value = '';
+    const indices = requested.value;
+    const pending = () => issues.value.find((i) => !trial || (trial.start <= i && trial.end >= i));
     stop();
     player.closePlayer();
-    const count = scope.value.length;
+    const count = indices.length;
     start(count ? 'record' : 'remix', count);
     if (!(await show(0, 540)) || !(await show(1, 620))) return;
-    if (!data.lines.length || issues.value.length) {
+    const issue = pending();
+    if (!data.lines.length || issue !== undefined) {
       finish();
-      if (issues.value.length) locate(issues.value[0]!);
+      if (issue !== undefined) locate(issue);
       else handleScript();
       toast.info(issues.value.length ? '还有项目需要确认，已定位到第一处' : '剧本为空，请先补充台词');
       return;
     }
-    const prior = take.value;
-    const changedSet = new Set(scope.value);
-    const candidate: StudioTake = {
-      draft: data.draft,
-      lines: data.lines.map((line) => ({ ...line })),
-      voices: data.lines.map((line, i) => (changedSet.has(i) ? who(line)!.voiceId : prior!.voices[i]!)),
-      duration: data.lines.reduce((sum, line) => sum + Math.max(2, Math.ceil(line.text.length / 4)), 0),
-    };
     if (count) {
       const batches = Math.min(count, 20);
       for (let i = 0; i < batches; i++) {
@@ -276,11 +416,31 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     }
     if (!(await show(count ? 3 : 2, 720, count))) return;
     finish();
-    if (issues.value.length) {
-      locate(issues.value[0]!);
+    const unresolved = pending();
+    if (unresolved !== undefined) {
+      locate(unresolved);
       toast.info('配音条件已变化，请检查本集音色');
       return;
     }
+    if (trial) {
+      const trials = (data.trials ?? []).filter((item) => item.key !== trial.key);
+      data.trials = [...trials, { key: trial.key, voices: indices.map((i) => who(data.lines[i]!)!.voiceId) }];
+      trialBlock.value = undefined;
+      edited();
+      handleSegmentPlay(trial);
+      toast.success('本段已模拟录制，生成整集时可复用');
+      return;
+    }
+    const voices = blocks.value.flatMap(
+      (block) => reuse.value.get(block.key) ?? blockIndices(block).map((i) => who(data.lines[i]!)!.voiceId)
+    );
+    const candidate: StudioTake = {
+      draft: data.draft,
+      lines: data.lines.map((line) => ({ ...line })),
+      voices,
+      duration: totalDuration.value,
+    };
+    data.trials = [];
     data.takes.push(candidate);
     data.selected = data.takes.length - 1;
     elapsed.value = 0;
@@ -309,8 +469,10 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
         stop();
         return;
       }
-      const i = Math.floor((elapsed.value / audio.value.duration) * lines.value.length);
-      if (i !== current.value) focus(i);
+      if (preview.value) return;
+      let offset = (elapsed.value / audio.value.duration) * totalDuration.value;
+      const block = blocks.value.find((item) => (offset -= item.duration) < 0);
+      if (block && (current.value < block.start || current.value > block.end)) focus(block.start);
     }, 1000);
   };
   const showVersion = (value?: number) => {
@@ -323,6 +485,7 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
   const handleRestore = () => {
     const version = viewing.value;
     if (!version || history.value === undefined) return;
+    data.trials = [];
     data.selected = history.value;
     data.draft = version.draft;
     data.lines = version.lines.map((line) => ({ ...line }));
@@ -334,9 +497,21 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     player.closePlayer();
     if (preparing) {
       if (!(await show(0, 720))) return;
-      data.draft = importedDraft(episode.sourceText);
+      data.draft = importedDraft(episode.sourceText, work.adaptation);
       if (!(await show(1, 580))) return;
-      data.lines = stageScript(data.draft, work.characters);
+      data.lines = prepareCast(data.draft, work.characters);
+      // 只为内置样例装配演示声音，保留用户已有的绑定。
+      if (episode.sourceText.trim() === sampleChapter && data.draft === sampleScript && episode.index === 1) {
+        const presets: Record<string, string> = {
+          旁白: 'voice-narrator-deep',
+          林夏: 'voice-female-soft',
+          周远: 'voice-male-lead-cold',
+        };
+        for (const role of work.characters) {
+          const voice = voiceActors.value.find((item) => item.id === presets[role.name]);
+          if (voice && !role.voiceId) castVoice(role, voice);
+        }
+      }
       if (!(await show(2, 560))) return;
       const flagged = issues.value.length;
       if (!(await show(3, 500)) || !(await show(4, 510))) return;
@@ -354,6 +529,24 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     data,
     lines,
     soundPlan,
+    blocks,
+    segmentHeads,
+    preview,
+    sceneBlock,
+    scenePrompt,
+    handleScene,
+    handleSaveScene,
+    requestedScenes,
+    handleSplit,
+    handleSegmentPlay,
+    handleRequest,
+    trialBlock,
+    requested,
+    requestVoices,
+    missingCues,
+    mix,
+    handleMix,
+    handleSaveMix,
     soundRows,
     player,
     issues,

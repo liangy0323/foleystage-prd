@@ -280,7 +280,6 @@
       <missing-sfx-dialog
         v-model="isMissingSfxOpen"
         :pin-name="missingSfxTarget?.pin.name ?? ''"
-        :en-keyword="missingSfxTarget?.pin.enKeyword"
         @resolve="handleResolveMissingSfx"
         @remove="handleRemoveMissingSfx"
       />

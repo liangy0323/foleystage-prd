@@ -16,8 +16,14 @@
           </button>
         </div>
         <div class="asset-hub__actions">
-          <base-button size="sm" variant="secondary" @click="guideOpen = true">
-            <base-icon icon="Compass" :size="15" aria-hidden="true" />素材获取
+          <base-button
+            v-if="!batching && activeTab === 'sfx'"
+            size="sm"
+            variant="secondary"
+            :disabled="!assetsStore.ready"
+            @click="generating = true"
+          >
+            <base-icon icon="Sparkles" :size="15" />千问生成音效
           </base-button>
           <base-button
             v-if="!batching"
@@ -26,7 +32,7 @@
             :disabled="!assetsStore.ready"
             @click="isImportDialogOpen = true"
           >
-            <base-icon icon="Upload" :size="15" aria-hidden="true" />新增{{ typeLabel }}
+            <base-icon icon="Upload" :size="15" aria-hidden="true" />外部导入
           </base-button>
         </div>
       </header>
@@ -135,8 +141,8 @@
               <span class="asset-row__pill" :class="{ 'asset-row__pill--mood': 'mood' in item }">{{
                 'category' in item ? item.category : item.mood
               }}</span>
-              <span class="asset-row__source" :class="{ 'asset-row__source--local': item.source === 'local' }">{{
-                item.source === 'builtin' ? '内置' : '本地导入'
+              <span class="asset-row__source" :class="{ 'asset-row__source--local': item.source !== 'builtin' }">{{
+                item.source === 'builtin' ? '内置' : item.source === 'qwen' ? '千问生成 · 演示' : '外部导入'
               }}</span>
             </div>
             <div class="asset-row__meta">
@@ -206,28 +212,12 @@
       @imported-sfx="afterImport"
       @imported-bgm="afterImport"
     />
-    <base-dialog v-model="guideOpen" title="素材获取" :width="480" align-center>
-      <div class="asset-guide">
-        <p>从以下网站下载到本机，再回到这里点击「新增{{ typeLabel }}」导入。</p>
-        <a
-          v-for="site in sites"
-          :key="site.name"
-          :href="site.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="asset-guide__link"
-        >
-          <strong>{{ site.name }}</strong
-          ><span>{{ site.detail }}</span>
-          <base-icon icon="ArrowUpRight" :size="16" aria-hidden="true" />
-        </a>
-        <p>使用前请核对每份素材的授权范围、署名要求和商用条件。</p>
-      </div>
-    </base-dialog>
+    <qwen-sfx-dialog v-if="generating" @close="generating = false" @saved="afterImport" />
   </base-page>
 </template>
 
 <script setup lang="ts">
+import QwenSfxDialog from '@/components/business/qwen-sfx-dialog/index.vue';
 import AssetImportDialog from '@/components/business/asset-import-dialog/index.vue';
 import { useAssetLibrary } from './composables/use-asset-library';
 
@@ -244,8 +234,7 @@ const {
   sourceOptions,
   loopOptions,
   isImportDialogOpen,
-  guideOpen,
-  sites,
+  generating,
   hasFilter,
   rows,
   loadMore,

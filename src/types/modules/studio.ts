@@ -15,9 +15,9 @@ export interface DailyActivity {
 }
 
 /**
- * 创作入口，drama 新建剧目，novel-original 原创，voice-clone 音色克隆
+ * 工作台快捷入口
  */
-export type EntryCardId = 'drama' | 'novel-original' | 'voice-clone';
+export type EntryCardId = 'book' | 'single' | 'voice-clone';
 
 /**
  * 创作平台入口的文案与插画
@@ -53,14 +53,6 @@ export interface RecentWorkCard {
    * 用于查找与关联的稳定标识
    */
   id: string;
-  /**
-   * 两种创作起点共享有声剧工作流，标记只用于区分卡片来源
-   */
-  type: 'import' | 'idea';
-  /**
-   * 作品类型的展示名称
-   */
-  kind: string;
   /**
    * 面向用户的标题
    */

@@ -71,7 +71,7 @@
       size="sm"
       :image-width="90"
       title="暂无创作足迹"
-      description="写下第一场戏或制作第一集，就能点亮第一格。"
+      description="开始制作第一集，就能点亮第一格。"
     />
   </section>
 </template>

@@ -2,7 +2,7 @@
   <teleport to="body">
     <transition name="player-slide">
       <aside
-        v-if="currentTrack"
+        v-if="currentTrack && !currentTrack.inline"
         class="global-audio-player"
         :class="{ 'global-audio-player--playing': isPlaying }"
         role="region"

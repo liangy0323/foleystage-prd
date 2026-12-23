@@ -19,7 +19,7 @@ export const resumeEpisode = (work: DramaProject, lastId?: string) =>
     .sort((a, b) => (b.editedAt ?? 0) - (a.editedAt ?? 0) || b.index - a.index)[0];
 
 /**
- * 作品仓库每部剧只有一条记录。两种创作起点统一按有效编辑时间取前两部。
+ * 作品仓库每部剧只有一条记录。按有效编辑时间取前两部。
  * 单集标题和继续入口共用同一个目标，避免改了前一集却跳到最后一集。
  */
 export const recentWorks = (
@@ -34,11 +34,8 @@ export const recentWorks = (
     .map((work) => {
       const episode = resumeEpisode(work, lastEditedUnit[work.id]);
       const route = { name: 'drama-detail', params: { dramaId: work.id } };
-      const imported = work.sourceType === 'manual';
       return {
         id: work.id,
-        type: imported ? 'import' : 'idea',
-        kind: imported ? '自带原稿' : '灵感原创',
         title: work.title,
         coverUrl: work.coverUrl,
         updatedAt: timestamp(work) ? editDate.format(timestamp(work)) : work.updatedAt,

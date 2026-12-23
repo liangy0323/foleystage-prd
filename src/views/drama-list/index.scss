@@ -194,23 +194,6 @@
     font-weight: 600;
   }
 
-  &__kind {
-    padding: 2px 7px;
-    font-size: var(--font-size-sm);
-    line-height: 1.5;
-    border-radius: var(--radius-tag);
-
-    &--import {
-      color: var(--color-drama);
-      background: var(--bg-drama);
-    }
-
-    &--idea {
-      color: var(--color-novel);
-      background: var(--bg-novel);
-    }
-  }
-
   &__meta {
     font-size: var(--font-size-md);
     color: var(--text-secondary);
@@ -277,10 +260,6 @@
 
     &__cover {
       --avatar-size: 46px;
-    }
-
-    &__kind {
-      display: none;
     }
   }
 }

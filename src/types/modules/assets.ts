@@ -34,7 +34,7 @@ export type BgmMood =
   | '幽默';
 
 /**
- * 素材来源层级：L1 安装包轻内置基础包 / L2 用户本地导入库
+ * 素材来源，千问生成仅用于音效。
  */
 export type AssetSourceKind = 'builtin' | 'local';
 
@@ -47,6 +47,8 @@ export type AssetLibraryTab = 'sfx' | 'bgm';
  * 单条音效资产（48kHz Ogg Opus 或本地导入音频）
  */
 export interface SfxAssetItem {
+  /** 独立生成音效保留作者确认的描述。 */
+  prompt?: string;
   /**
    * 稳定标识
    */
@@ -72,7 +74,7 @@ export interface SfxAssetItem {
    */
   keywords: string[];
   /**
-   * 英文参考词（用于 Freesound.org 检索）
+   * 英文参考词，用于本地搜索
    */
   enKeyword?: string;
   /**
@@ -94,7 +96,7 @@ export interface SfxAssetItem {
   /**
    * 资产来源层级
    */
-  source: AssetSourceKind;
+  source: AssetSourceKind | 'qwen';
   /**
    * 文件名（本地相对名）
    */
@@ -183,6 +185,8 @@ export interface BgmAssetItem {
  * 导入本地音效入参
  */
 export interface ImportSfxInput {
+  /** 提供提示词表示来自千问生成流程。 */
+  prompt?: string;
   name: string;
   category: SfxCategory;
   keywords: string[];
@@ -210,15 +214,4 @@ export interface ImportBgmInput {
   format?: string;
   sizeLabel?: string;
   audioUrl?: string;
-}
-
-/**
- * 外部找素材检索引导链接
- */
-export interface ExternalAssetSearchLinks {
-  zhKeyword: string;
-  enKeyword: string;
-  aigeiUrl: string;
-  freesoundUrl: string;
-  pixabayMusicUrl: string;
 }

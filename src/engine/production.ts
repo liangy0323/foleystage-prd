@@ -7,7 +7,6 @@ import type {
   Production,
   ReadingPart,
   StudioLine,
-  StudioTake,
   VoiceActorOption,
 } from '@/types';
 
@@ -139,9 +138,10 @@ export const makeProduction = (draft: string): Production => ({
 /**
  * 只在演播稿中略过独立章标题。保留整段输入和目录供作者核对。
  */
-export const importedDraft = (text: string): string => {
+export const importedDraft = (text: string, mode: DramaProject['adaptation'] = '有声剧改编'): string => {
   // 只给内置示例配一份事先写好的改编稿。用户输入仅排版，不伪造模型回复。
-  const draft = text.startsWith(sampleChapter) ? sampleScript + text.slice(sampleChapter.length) : text;
+  const draft =
+    mode === '有声剧改编' && text.startsWith(sampleChapter) ? sampleScript + text.slice(sampleChapter.length) : text;
   return draft.replace(chapterHeading, '').trim() || text;
 };
 
@@ -196,7 +196,7 @@ export const stageScript = (draft: string, cast: DramaCharacter[]): StudioLine[]
       if (!body) continue;
       lines.push({
         roleId: role?.id ?? '',
-        speaker,
+        speaker: speaker ?? (role && role === narrator ? '旁白' : undefined),
         text: body,
         scene,
         sound: pending.splice(0).join('、'),
@@ -249,25 +249,7 @@ export const listIssues = (...args: Parameters<typeof reviewEpisode>) => [
   ...new Set(inspectEpisode(...args).map((issue) => issue.index)),
 ];
 
-/**
- * 录制按场景估算。纯音效变更与默认换声不使已采用的人声失效。
- */
-export const recordingScope = (lines: StudioLine[], take?: StudioTake): number[] => {
-  const scenes = new Set<number>();
-  lines.forEach((line, i) => {
-    const before = take?.lines[i];
-    if (
-      !before ||
-      before.text !== line.text ||
-      before.roleId !== line.roleId ||
-      before.delivery !== line.delivery ||
-      before.scene !== line.scene
-    )
-      scenes.add(line.scene);
-  });
-  if (take && lines.length !== take.lines.length) lines.forEach((line) => scenes.add(line.scene));
-  return lines.flatMap((line, i) => (scenes.has(line.scene) ? [i] : []));
-};
+export { recordingScope } from './performance';
 
 /**
  * 离线样例用同一段故事演示叙述、对白、转场与配乐留白。
@@ -276,12 +258,11 @@ export const sampleScript = `旁白（像在耳边讲一件亲历的怪事，声
 林夏（屏住呼吸，轻声叫住周远，问到“楼上”时声音发紧）：你听……是不是楼上的钟？
 周远（紧接林夏的问话，压着嗓子急促打断，重音落在“别”）：别上去。
 林夏（没等他解释就追问，尾音扬起，带一点不服气）：为什么？
-
 周远（犹豫片刻再开口，说到“亲手”时咬字变重，句尾收紧）：【BGM：雾巷残灯（低弦悬疑）｜淡入】那天，我亲手拆了它的发条。
 旁白（放慢语速，压低声音，说完“楼上”留一拍，让人跟着听门外的动静）：【音效：木门轻敲两下｜句尾】【配乐淡出】楼上，有人敲了两下门。
 林夏（像怕惊动门外的人，气声很轻，尾音微颤着上扬）：爸？`;
 
-const sampleChapter =
+export const sampleChapter =
   '第一章 午夜来客\n雨落在旧宅的瓦上。夜里十一点，楼上传来了钟声。\n林夏想上楼，周远却拦住了她。那座钟早在七年前就停了，发条是他亲手拆掉的。\n楼上传来两声熟悉的敲门声。林夏几乎不敢相信，是父亲回来了。';
 export const sampleBook =
   sampleChapter + '\n\n第二章 留言\n旁白：门外空无一人。\n周远：这里有一封信。\n\n第三章 回声\n林夏：哥，你听见了吗？';

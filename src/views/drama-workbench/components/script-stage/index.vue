@@ -285,9 +285,7 @@
                     class="script-line__sfx-pin"
                     :class="{ 'script-line__sfx-pin--missing': isPinMissing(pin) }"
                     :title="
-                      isPinMissing(pin)
-                        ? `待补素材：点击前往爱给网 / Freesound 或导入本地音频`
-                        : `试听音效「${pin.name}」`
+                      isPinMissing(pin) ? `待补素材：外部导入、千问生成或从素材库选择` : `试听音效「${pin.name}」`
                     "
                     @click.stop="emits('auditionSfx', line.id, pin.id)"
                   >

@@ -7,7 +7,7 @@ import { buildCalendar, localDateKey, recentWorks, sampleActivity } from '../../
 const emptyDay = () => ({ chapters: 0, episodes: 0 });
 
 describe('首页最近创作', () => {
-  it('两个起点混排，取同日编辑时间最新的两部，同名或同来源不合并', () => {
+  it('取同日编辑时间最新的两部，同名不合并', () => {
     const store = useAppStore(createPinia());
     const [first, second] = store.dramas;
     const time = new Date(2026, 11, 23, 10, 0).getTime();
@@ -16,7 +16,7 @@ describe('首页最近创作', () => {
     const edits = { [first!.id]: time, [second!.id]: time + 20 };
     const cards = recentWorks(works, edits, {});
     expect(cards.map((item) => item.id)).toEqual([second!.id, third.id]);
-    expect(cards.map((item) => item.kind)).toEqual(['自带原稿', '自带原稿']);
+    expect(cards[0]).not.toHaveProperty('kind');
     expect(cards[0]!.quickRoute).toEqual(cards[0]!.route);
     edits[first!.id] = time + 30;
     expect(recentWorks(works, edits, {}).map((item) => item.id)).toEqual([first!.id, second!.id]);

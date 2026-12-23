@@ -1,8 +1,8 @@
 <template>
   <role-review
-    v-if="reviewing && work"
-    :title="work.title"
-    :existing="work.characters"
+    v-if="reviewing && (work || single)"
+    :title="work?.title || title"
+    :existing="work?.characters"
     :excerpts="[raw.slice(0, 4000)]"
     scope="第一集原稿"
     action="开始制作"
@@ -15,13 +15,14 @@
     :title="title"
     @back="handleBack"
     @skip="handleNext(true)"
+    @first="handleNext(false, [], true)"
     @confirm="handleNext(false, $event)"
   />
   <base-page v-else>
     <template #header>
       <base-page-header
-        :title="work ? '新增单集' : '新建有声剧'"
-        :meta="work?.title || '自带原稿'"
+        :title="work ? '新增单集' : entry || '新建有声剧'"
+        :meta="work?.title"
         :back-label="work ? '返回作品' : '返回有声剧列表'"
         @back="handleBack"
       />
@@ -37,65 +38,29 @@
       <section v-if="work" class="app-card work-create__single">
         <header>
           <h2>第 {{ work.episodes.length + 1 }} 集</h2>
-          <base-button variant="ghost" size="sm" @click="handleSample">填入示例</base-button
+          <base-button variant="ghost" size="sm" @click="handleSample()">填入示例</base-button
           ><base-button size="sm" @click="chooseFile">选择文件</base-button>
         </header>
         <base-input v-model="title" placeholder="本集标题（选填）" />
         <textarea v-model="raw" placeholder="粘贴本集小说原文或剧本，原稿将独立保留。" aria-label="单集原稿" />
       </section>
       <template v-else>
-        <section class="app-card work-create__info">
-          <div class="work-fields">
-            <header>
-              <h2>作品信息</h2>
-              <base-button size="sm" @click="search"><base-icon icon="Globe" :size="14" />联网搜索</base-button>
-            </header>
-            <label
-              ><span>作品名称 <em>*</em></span
-              ><base-input v-model="title" placeholder="请输入作品名称" clearable
-            /></label>
-            <label>作者<base-input v-model="author" placeholder="输入原作者姓名（选填）" clearable /></label>
-            <label class="work-fields__intro"
-              >作品简介<textarea v-model="brief" placeholder="简单介绍一下故事背景和主要人物（选填）" />
-            </label>
-          </div>
-          <cover-picker
-            :title="title"
-            :author="author"
-            :linked="false"
-            :loading="isCoverLoading"
-            :src="cover || defaultCover"
-            :can-reset="!!cover"
-            @upload="handleUpload"
-            @select="handleCover"
-            @reset="handleCover()"
-          />
-        </section>
-        <section class="app-card work-create__upload">
+        <section class="app-card work-create__source">
           <header>
-            <h2>完整小说 <small>选填</small></h2>
-            <base-button v-if="!book" variant="ghost" size="xs" :disabled="busy" @click="handleSample"
-              ><base-icon icon="BookOpenText" :size="14" />使用示例小说</base-button
-            >
+            <h2>{{ entry === '整本导入' ? '整本原稿' : entry ? '本集原稿' : '导入原稿' }}</h2>
+            <template v-if="!hasText">
+              <base-button v-if="entry !== '整本导入'" size="sm" variant="ghost" @click="handleSample()"
+                ><base-icon icon="AudioLines" :size="15" />体验《停摆的钟》</base-button
+              >
+              <base-button v-if="entry !== '单集制作'" size="sm" variant="ghost" @click="handleSample(true)"
+                >整本示例</base-button
+              >
+            </template>
+            <base-button v-else size="sm" variant="ghost" @click="handleText('')">清空原稿</base-button>
           </header>
-          <div v-if="book" class="work-create__file">
-            <base-icon class="work-create__icon" icon="BookOpenText" :size="24" />
-            <div>
-              <strong>{{ book.fileName }}</strong>
-              <p>{{ book.body.length.toLocaleString() }} 字 · 已识别 {{ book.parts.length }} 集</p>
-            </div>
-            <base-button size="sm" :loading="busy" @click="chooseFile">更换文件</base-button>
-            <base-button variant="icon" aria-label="移除原稿" :disabled="busy" @click="book = undefined"
-              ><base-icon icon="X" :size="16"
-            /></base-button>
-          </div>
-          <button
-            v-else
-            type="button"
-            class="work-create__drop"
+          <div
+            class="work-create__paper"
             :class="{ 'is-over': dragging }"
-            :disabled="busy"
-            @click="chooseFile"
             @dragover.prevent="dragging = true"
             @dragleave="dragging = false"
             @drop.prevent="
@@ -103,32 +68,114 @@
               handleFile($event.dataTransfer?.files[0]);
             "
           >
-            <base-icon class="work-create__icon" icon="Upload" :size="20" />
-            <div>
-              <strong>{{ busy ? '正在读取原稿…' : '点击上传或拖入完整小说' }}</strong>
-              <p>支持 TXT、Markdown，也可以创建后逐集添加</p>
+            <textarea
+              :value="raw"
+              :disabled="busy"
+              aria-label="原稿正文"
+              :placeholder="
+                entry === '整本导入'
+                  ? '粘贴或拖入整本原稿，下一步核对分集目录…'
+                  : '在这里粘贴小说或剧本，也可以把文件拖进来…'
+              "
+              @input="handleText(($event.target as HTMLTextAreaElement).value)"
+            />
+            <div class="work-create__tools">
+              <base-button size="sm" :loading="busy" @click="chooseFile"
+                ><base-icon icon="Upload" :size="14" />{{ fileName ? '更换文件' : '选择文件' }}</base-button
+              >
+              <small>{{ fileName || 'TXT / Markdown' }}</small>
+              <small v-if="hasText">{{ raw.length.toLocaleString() }} 字</small>
             </div>
-          </button>
+          </div>
+          <div class="work-create__options">
+            <label>作品名称<em>*</em><base-input v-model="title" placeholder="输入剧名" clearable /></label>
+            <label v-if="single"
+              >首集标题<base-input v-model="episodeTitle" placeholder="选填，默认取章名或剧名" clearable
+            /></label>
+          </div>
+          <div v-if="hasText" class="work-create__options">
+            <div>
+              制作范围
+              <base-segmented
+                :model-value="split ? 'book' : 'single'"
+                :options="[
+                  { label: '作为一集', value: 'single' },
+                  { label: '确认分集 · ' + parsed.parts.length, value: 'book' },
+                ]"
+                aria-label="制作范围"
+                @update:model-value="
+                  split = $event === 'book';
+                  editingSplit = true;
+                "
+              />
+            </div>
+            <div>
+              制作方式
+              <base-segmented
+                :model-value="mode"
+                :options="modes"
+                aria-label="制作方式"
+                @update:model-value="
+                  mode = $event as typeof mode;
+                  editingMode = true;
+                "
+              />
+            </div>
+          </div>
+          <small v-if="hasText">{{
+            demo ? '示例已备好三位角色、演播指导和配乐，可直接试制。' : descriptions[mode]
+          }}</small>
         </section>
+        <details class="app-card work-create__more">
+          <summary>
+            <base-icon icon="ChevronRight" :size="16" />更多作品信息<small>作者、封面、简介与联网搜索</small>
+          </summary>
+          <div class="work-create__info">
+            <div class="work-fields">
+              <header>
+                <h2>作品资料</h2>
+                <base-button size="sm" @click="search"><base-icon icon="Globe" :size="14" />联网搜索</base-button>
+              </header>
+              <label>作者<base-input v-model="author" placeholder="输入原作者姓名（选填）" clearable /></label>
+              <label class="work-fields__intro"
+                >作品简介<textarea v-model="brief" placeholder="简单介绍故事背景和主要人物（选填）" />
+              </label>
+            </div>
+            <cover-picker
+              :title="title"
+              :author="author"
+              :linked="false"
+              :loading="isCoverLoading"
+              :src="cover || defaultCover"
+              :can-reset="!!cover"
+              @select="handleCover"
+              @upload="handleUpload"
+              @reset="handleCover()"
+            />
+          </div>
+        </details>
       </template>
       <footer>
         <span>{{
           work
             ? '仅排版当前单集，不调用模型'
-            : book
-              ? '下一步可调整分集，也可稍后确认'
-              : '作品自带旁白，创建后可在角色管理中选声'
+            : hasText
+              ? '原稿独立保留 · 离线演示，不上传正文'
+              : '只填剧名也可以先创建，稍后逐集添加'
         }}</span>
         <base-button variant="ghost" @click="handleBack">取消</base-button>
+        <base-button v-if="single" :disabled="!canContinue" @click="reviewing = true">先选角色与音色</base-button>
         <base-button variant="primary" :disabled="!canContinue" @click="handleNext()"
           >{{
             work
               ? work.episodes.length
                 ? '开始制作'
                 : '下一步 · 角色与音色'
-              : book
-                ? '下一步 · 确认分集'
-                : '创建有声剧'
+              : single
+                ? '创建并制作第 1 集'
+                : hasText
+                  ? '下一步 · 确认分集'
+                  : '创建空作品'
           }}<base-icon icon="ArrowRight" :size="14"
         /></base-button>
       </footer>
@@ -166,12 +213,24 @@ import { toast } from '@/composables';
 import { useWorkCreate } from './composables/use-work-create';
 const {
   work,
+  entry,
   title,
   author,
   brief,
   research,
   cover,
   raw,
+  mode,
+  episodeTitle,
+  editingMode,
+  editingSplit,
+  fileName,
+  parsed,
+  split,
+  single,
+  demo,
+  hasText,
+  handleText,
   book,
   reviewing,
   busy,
@@ -186,6 +245,12 @@ const {
   handleNext,
   chooseFile,
 } = useWorkCreate();
+const descriptions = {
+  按剧本制作: '保留角色署名、台词和已有演播指导。',
+  忠实演播: '保留正文措辞和顺序，按角色区分声音。',
+  有声剧改编: '示例展示对白改编。其他原稿仅在本地排版，可在导演台编辑。',
+};
+const modes = Object.keys(descriptions).map((label) => ({ label, value: label }));
 const dragging = ref(false),
   searchOpen = ref(false),
   missing = ref(false),

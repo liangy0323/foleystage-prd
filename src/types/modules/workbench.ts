@@ -66,7 +66,7 @@ export interface ScriptSfxPin {
    */
   assetId?: string;
   /**
-   * 未命中素材库时的英文检索提示（Freesound.org）
+   * 本地素材英文匹配词
    */
   enKeyword?: string;
 }

@@ -4,7 +4,6 @@ import type {
   AudioPlayerTrack,
   BgmAssetItem,
   BgmMood,
-  ExternalAssetSearchLinks,
   ImportBgmInput,
   ImportSfxInput,
   LucideIconName,
@@ -697,41 +696,6 @@ const createBuiltinBgmItems = (): BgmAssetItem[] => [
   },
 ];
 
-const EN_KEYWORD_FALLBACKS: readonly [RegExp, string][] = [
-  [/瓷碗|碎裂|打碎|摔碎/, 'ceramic bowl shatter smash'],
-  [/玻璃|窗户碎/, 'glass break shatter'],
-  [/警笛|警车/, 'police siren distant'],
-  [/火车|汽笛|鸣笛/, 'train horn whistle'],
-  [/古琴|琴弦|琴声/, 'guzheng pluck chinese harp'],
-  [/算盘|拨珠/, 'abacus wooden beads click'],
-  [/铃铛|风铃/, 'wind chime small bell ring'],
-  [/雨|暴雨|细雨/, 'rain ambience loop'],
-  [/雷|闷雷/, 'distant thunder rumble'],
-  [/门|推门|木门/, 'wooden door creak open'],
-  [/脚步|走路/, 'footsteps stone floor'],
-  [/心跳/, 'heartbeat suspense'],
-  [/刀|剑|出鞘/, 'sword draw metal'],
-];
-
-/**
- * 为缺失音效生成爱给网与 Freesound.org / Pixabay Music 检索引导链接
- */
-export const buildExternalSearchLinks = (zhKeyword: string, enHint?: string): ExternalAssetSearchLinks => {
-  const cleanZh = zhKeyword.trim() || '环境音效';
-  let resolvedEn = enHint?.trim() ?? '';
-  if (!resolvedEn) {
-    const matched = EN_KEYWORD_FALLBACKS.find(([pattern]) => pattern.test(cleanZh));
-    resolvedEn = matched?.[1] ?? 'cinematic foley sound effect';
-  }
-  return {
-    zhKeyword: cleanZh,
-    enKeyword: resolvedEn,
-    aigeiUrl: `https://www.aigei.com/s?type=sound&q=${encodeURIComponent(cleanZh)}`,
-    freesoundUrl: `https://freesound.org/search/?q=${encodeURIComponent(resolvedEn)}&f=license:%22Creative+Commons+0%22`,
-    pixabayMusicUrl: `https://pixabay.com/music/search/${encodeURIComponent(resolvedEn)}/`,
-  };
-};
-
 interface PersistedLocalAssets {
   localSfx: SfxAssetItem[];
   localBgm: BgmAssetItem[];
@@ -841,25 +805,27 @@ export const useAssetsStore = defineStore('assets', () => {
     const cleanName = input.name.trim() || input.fileName.replace(/\.[^.]+$/, '') || '未命名音效';
     const id = `sfx-local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const normalizedKeywords = Array.from(new Set([cleanName, ...input.keywords.map((k) => k.trim()).filter(Boolean)]));
+    const prompt = input.prompt?.trim();
     const created: SfxAssetItem = {
+      prompt,
       id,
       name: cleanName,
       category: input.category,
       object: cleanName.split(/[·\s]/)[0] || cleanName,
-      action: cleanName.split(/[·\s]/).slice(1).join(' ') || '本地导入',
+      action: cleanName.split(/[·\s]/).slice(1).join(' ') || (prompt ? '千问生成' : '本地导入'),
       keywords: normalizedKeywords,
       enKeyword: input.enKeyword?.trim() || undefined,
       loop: input.loop,
       durationSec: Number((input.durationSec && input.durationSec > 0 ? input.durationSec : 3.2).toFixed(1)),
-      channels: 2,
+      channels: prompt ? 1 : 2,
       icon: input.icon ?? CATEGORY_ICON_MAP[input.category],
-      source: 'local',
+      source: prompt ? 'qwen' : 'local',
       fileName: input.fileName || `${cleanName}.ogg`,
       format: input.format || '本地音频',
       sizeLabel: input.sizeLabel || '本地导入',
       audioUrl: input.audioUrl,
       wave: buildAssetWave(id + cleanName, input.loop),
-      addedAt: '刚刚导入',
+      addedAt: prompt ? '刚刚生成' : '刚刚导入',
     };
     if (db) await addCatalogItem(db, created, file);
     sfxItems.value.unshift(created);
@@ -948,7 +914,7 @@ export const useAssetsStore = defineStore('assets', () => {
     id: `asset-sfx-${item.id}`,
     title: item.name,
     subtitle: `${item.category} · ${item.loop ? '循环音效' : '单次音效'} · ${item.format}`,
-    badge: item.source === 'builtin' ? '内置音效' : '本地音效',
+    badge: item.source === 'builtin' ? '内置音效' : item.source === 'qwen' ? '千问生成 · 演示' : '本地音效',
     duration: Math.max(1, item.durationSec),
     audioUrl: item.audioUrl,
   });

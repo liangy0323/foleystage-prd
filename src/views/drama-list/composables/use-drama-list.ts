@@ -1,7 +1,6 @@
-import { toast } from '@/composables';
 import type { EntryCardId, EntryCardItem } from '@/types';
+import bookArt from '@/assets/images/home/studio-book.svg';
 import dramaArt from '@/assets/images/home/studio-drama.svg';
-import originalArt from '@/assets/images/home/studio-original.svg';
 import voiceDesignArt from '@/assets/images/home/studio-voice-design.svg';
 import { useAppStore, useAssetsStore } from '@/stores';
 import { recentWorks, studioAvatars } from '@/utils';
@@ -43,38 +42,34 @@ export const useDramaList = () => {
 
   const entryCards: readonly EntryCardItem[] = [
     {
-      id: 'drama',
-      art: dramaArt,
-      title: '自带原稿',
-      desc: '从已有小说或剧本开始制作',
-      cta: '开始制作',
+      id: 'book',
+      art: bookArt,
+      title: '整本导入',
+      desc: '导入整本原稿，按章分集',
+      cta: '导入原稿',
     },
     {
-      id: 'novel-original',
-      art: originalArt,
-      title: '灵感原创',
-      desc: '从一句灵感，写出第一集',
-      cta: '开始创作',
+      id: 'single',
+      art: dramaArt,
+      title: '单集制作',
+      desc: '粘贴一集剧本，直接配戏',
+      cta: '开始制作',
     },
     {
       id: 'voice-clone',
       art: voiceDesignArt,
       title: '音色设计',
-      desc: '文字捏出专属声线，或录制干声复刻',
+      desc: '设计专属声线，或复刻干声',
       cta: '开始设计',
     },
   ];
 
   const handleCardAction = (cardId: EntryCardId): void => {
-    if (cardId === 'drama') {
-      void router.push({ name: 'drama-create', query: { from: 'import' } });
+    if (cardId !== 'voice-clone') {
+      void router.push({ name: 'drama-create', query: { scope: cardId } });
       return;
     }
-    if (cardId === 'voice-clone') {
-      void router.push({ name: 'voice-clone', query: { action: 'design' } });
-      return;
-    }
-    toast.info('暂未规划');
+    void router.push({ name: 'voice-clone', query: { action: 'design' } });
   };
 
   return { isPreviewEmpty, hasProjects, recent, totals, entryCards, handleCardAction };

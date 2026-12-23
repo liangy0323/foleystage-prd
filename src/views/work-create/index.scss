@@ -11,19 +11,54 @@
     padding: var(--form-gutter);
   }
 
-  &__icon {
-    color: var(--color-primary);
+  &__source,
+  &__single {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  &__more {
+    padding: 0 var(--form-gutter);
+
+    summary {
+      display: flex;
+      align-items: center;
+      padding: 16px 0;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    &[open] summary svg {
+      transform: rotate(90deg);
+    }
+  }
+
+  &__options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 32px;
+
+    > label,
+    > div {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
   }
 
   &__info {
+    padding: 8px 0 24px;
     display: grid;
     grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
     gap: var(--form-gutter);
   }
   header,
   footer,
-  &__file,
-  &__drop {
+  &__tools {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -68,45 +103,36 @@
     }
   }
 
-  &__file,
-  &__drop {
-    width: 100%;
-    border: 1px dashed var(--border-default);
-    border-radius: 12px;
-    min-height: 98px;
-    padding: 16px 22px;
-    margin-top: 14px;
-    strong {
-      font-weight: 500;
-      font-size: 14px;
-      overflow-wrap: anywhere;
-    }
-  }
-
-  &__drop {
-    justify-content: center;
-    gap: 18px;
+  &__paper {
+    border-radius: var(--radius-lg);
     background: var(--bg-field);
-    text-align: left;
-    > * {
-      pointer-events: none;
+    border: 1px solid var(--border-default);
+
+    &:focus-within,
+    &.is-over {
+      border-color: var(--color-primary-border);
     }
 
-    &:hover,
-    &.is-over {
-      border-color: var(--color-primary);
-      background: var(--color-primary-soft);
+    textarea {
+      border: none;
+      background: transparent;
+      min-height: clamp(128px, 21vh, 285px);
+      padding: 16px;
     }
   }
 
-  &__file {
-    background: var(--color-primary-soft);
-    border: 1px solid var(--color-primary-border);
-    div {
+  &__tools {
+    padding: 8px 14px;
+    border-top: 1px solid var(--border-subtle);
+    small:first-of-type {
       flex: 1;
       min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
+
   footer {
     padding: 4px 0 18px;
     span {
@@ -115,8 +141,6 @@
   }
 
   &__single {
-    display: grid;
-    gap: 18px;
     textarea {
       min-height: 44vh;
     }
@@ -155,7 +179,7 @@ small {
 
 @media (max-height: 840px) {
   .work-create {
-    --form-gutter: 22px;
+    --form-gutter: 18px;
     padding-top: 0;
     gap: 12px;
 
@@ -163,15 +187,6 @@ small {
       gap: 12px;
     }
 
-    &__file,
-    &__drop {
-      min-height: 76px;
-      margin-top: 10px;
-      padding: 12px 16px;
-    }
-    textarea {
-      min-height: 78px;
-    }
     footer {
       padding: 0;
     }

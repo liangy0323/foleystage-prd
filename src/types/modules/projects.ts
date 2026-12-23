@@ -1098,6 +1098,8 @@ export interface DramaEpisode {
  * 本地剧目档案，包含独立的角色与章节快照
  */
 export interface DramaProject {
+  /** 导入时选定的演播方式，后续单集沿用。 */
+  adaptation?: '按剧本制作' | '有声剧改编' | '忠实演播';
   /** 对话和待采纳的大纲独立保存，正式档案仅在确认后更新。 */
   outlineChat?: {
     messages: { request: string; reply: string }[];

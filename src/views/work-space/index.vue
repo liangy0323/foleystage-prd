@@ -131,7 +131,11 @@
           </div>
           <reading-plan v-model="work.manuscripts[bookIndex]!" v-model:index="index" />
         </div>
-        <base-empty v-else title="还没有导入的原稿" description="原创作者稿在各集的「原稿对照」中保留。" />
+        <base-empty
+          v-else
+          title="还没有导入的原稿"
+          description="整本导入后可在这里管理分集，单集原文可在导演台对照。"
+        />
       </section>
     </section>
     <base-dialog v-model="showCast" title="角色管理" :width="1024" align-center>
@@ -150,6 +154,7 @@
 <script setup lang="ts">
 import RoleReview from '@/components/business/role-review/index.vue';
 import BookReview from '@/components/business/book-review/index.vue';
+import { mixChanged } from '@/engine/performance';
 import { confirmEpisodes, recordingScope } from '@/engine/production';
 import DramaHero from '@/views/drama-detail/components/drama-hero/index.vue';
 import StoryPartner from '@/components/business/story-partner/index.vue';
@@ -213,8 +218,7 @@ const finishReview = (roles: DramaCharacter[]) => {
   filter.value = 'all';
   keyword.value = '';
 };
-const handleNew = () =>
-  router.push({ name: 'episode-create', params: { dramaId: work.value?.id }, query: { from: 'import' } });
+const handleNew = () => router.push({ name: 'episode-create', params: { dramaId: work.value?.id } });
 const limit = ref(50),
   keyword = ref(''),
   filter = ref('all');
@@ -227,11 +231,7 @@ const stateOf = (ep: DramaEpisode): keyof typeof labels => {
   if (ep.planned) return 'planned';
   const p = ep.production,
     take = p?.takes[p.selected];
-  if (
-    p &&
-    take &&
-    (recordingScope(p.lines, take).length || p.lines.some((line, i) => line.sound !== take.lines[i]?.sound))
-  )
+  if (p && take && (recordingScope(p.lines, take).length || mixChanged(p.lines, take) || p.trials?.length))
     return 'changed';
   return take || ep.durationText !== '00:00' ? 'ready' : 'draft';
 };

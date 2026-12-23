@@ -378,7 +378,6 @@
     <missing-sfx-dialog
       v-model="isMissingDialogOpen"
       :pin-name="missingPinContext?.pin.name ?? ''"
-      :en-keyword="missingPinContext?.pin.enKeyword"
       @resolve="handleResolveMissingPin"
       @remove="handleRemoveMissingPin"
     />
@@ -670,7 +669,7 @@ const handleGeneratePreview = (): void => {
         role: 'assistant',
         content: `已拆解完成：共 ${parsed.lines.length} 句台词、${parsed.bgmSegments.length} 段背景音乐。${
           missingCount > 0
-            ? `其中 ${missingCount} 处音效未命中本地素材库（已标黄「待补素材」），你可以点黄标去爱给网/Freesound 下载拖入，或在下方直接跟我说如何调整剧本。`
+            ? `其中 ${missingCount} 处音效未命中本地素材库（已标黄「待补素材」），可点击黄标导入或用千问生成音效，或在下方直接跟我说如何调整剧本。`
             : '所有音效均已自动命中本地素材库；你可以在下方直接跟我继续微调剧本，确认后再进入合成台。'
         }`,
       },

@@ -16,38 +16,11 @@
       </base-page-header>
     </template>
 
-    <base-dialog
-      v-model="showingCreate"
-      title="新建有声剧"
-      :width="660"
-      align-center
-      @opened="choices?.focus()"
-      @keydown.tab="keepCreateFocus"
-      @closed="restoreCreateFocus"
-    >
-      <div ref="choices" class="drama-start" tabindex="-1">
-        <button type="button" class="app-card app-card--interactive drama-start__choice" @click="chooseSource('idea')">
-          <img :src="ideaArt" alt="" />
-          <strong>灵感原创</strong>
-          <span>从一个想法或大纲写起</span>
-        </button>
-        <button
-          type="button"
-          class="app-card app-card--interactive drama-start__choice"
-          @click="chooseSource('import')"
-        >
-          <img :src="bookArt" alt="" />
-          <strong>自带原稿</strong>
-          <span>导入整本小说，或稍后逐集添加</span>
-        </button>
-      </div>
-    </base-dialog>
-
     <base-empty
       v-if="isEmpty"
       class="drama-hub__empty"
       title="还没有本地有声剧"
-      description="带来已有原稿，或从一个灵感写下第一集。"
+      description="导入小说或剧本，开始制作第一集。"
     >
       <base-button variant="primary" @click="handleCreateDrama">
         <base-icon icon="Plus" :size="15" aria-hidden="true" />新建有声剧
@@ -65,14 +38,6 @@
         >
           <template #prefix><base-icon icon="Search" :size="15" aria-hidden="true" /></template>
         </base-input>
-        <base-select v-model="source" class="drama-hub__filter" :options="sources" :dropdown-min-width="136">
-          <template #selected="{ option }">
-            <span class="drama-hub__source">
-              <base-icon icon="ListFilter" :size="16" aria-hidden="true" />
-              {{ option.label }}
-            </span>
-          </template>
-        </base-select>
       </div>
 
       <base-empty v-if="!rows.length" class="drama-hub__empty" size="sm" title="没有找到匹配的有声剧">
@@ -109,7 +74,6 @@
               <span>{{ drama.updatedAt }}</span>
             </div>
           </div>
-          <span class="drama-row__source">{{ drama.sourceType === 'manual' ? '自带原稿' : '灵感原创' }}</span>
           <router-link
             class="drama-row__action"
             :to="episode ? { name: 'episode', params: { dramaId: drama.id, episodeId: episode.id } } : detail"
@@ -124,29 +88,11 @@
 </template>
 
 <script setup lang="ts">
-import ideaArt from '@/assets/images/home/studio-original.svg';
-import bookArt from '@/assets/images/home/studio-drama.svg';
 import DramaActions from '@/components/business/drama-actions/index.vue';
 import { useDramaHub } from './composables/use-drama-hub';
 import { projectAvatar } from '@/utils';
 
-const {
-  dramas,
-  showingCreate,
-  choices,
-  keepCreateFocus,
-  restoreCreateFocus,
-  chooseSource,
-  player,
-  isPreviewEmpty,
-  isEmpty,
-  sources,
-  source,
-  keyword,
-  rows,
-  handleResetFilters,
-  handleCreateDrama,
-} = useDramaHub();
+const { dramas, player, isPreviewEmpty, isEmpty, keyword, rows, handleResetFilters, handleCreateDrama } = useDramaHub();
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

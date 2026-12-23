@@ -2,8 +2,9 @@ import { describe, expect, it } from '@rstest/core';
 import { computed } from 'vue';
 import { useLibraryPages } from '@/composables';
 import { createPinia } from 'pinia';
+import { makeSfxPreview } from '@/engine/sfx-preview';
 import { checkEpisode } from '@/engine/episode-production';
-import { BGM_MOODS, buildExternalSearchLinks, SFX_CATEGORIES, useAppStore, useAssetsStore } from '@/stores';
+import { BGM_MOODS, SFX_CATEGORIES, useAppStore, useAssetsStore } from '@/stores';
 import {
   applyScriptPreviewAiInstruction,
   EXTERNAL_SCRIPT_SAMPLE_TEXT,
@@ -41,12 +42,29 @@ describe('素材工坊与外部剧本两步预览流', () => {
     expect(assetsStore.matchSfxAsset('瓷碗摔碎')?.id).toBe(importedSfx.id);
     await assetsStore.removeAssets('sfx', [importedSfx.id]);
     expect(assetsStore.matchSfxAsset('瓷碗摔碎')).toBeUndefined();
+  });
 
-    // 外部找素材链接生成正确（爱给网 + Freesound CC0 + Pixabay）
-    const links = buildExternalSearchLinks('瓷碗摔碎');
-    expect(links.aigeiUrl).toContain('aigei.com');
-    expect(links.freesoundUrl).toContain('freesound.org');
-    expect(links.enKeyword).toContain('ceramic bowl');
+  it('独立音效保留生成描述与来源，三个本地演示预设均有可播放的 PCM 数据', async () => {
+    const store = useAssetsStore(createPinia());
+    for (const kind of ['door', 'rain', 'steps'] as const) {
+      const file = makeSfxPreview(kind, 2);
+      const buffer = await file.arrayBuffer();
+      expect(new TextDecoder().decode(buffer.slice(0, 4))).toBe('RIFF');
+      expect(new DataView(buffer).getUint32(40, true)).toBe(22050 * 2 * 2);
+      expect(new Int16Array(buffer, 44).some((value) => value !== 0)).toBe(true);
+    }
+    const item = await store.importSfxAsset({
+      name: '木门轻敲两下',
+      category: '门窗',
+      loop: false,
+      keywords: [],
+      prompt: '间隔半秒',
+      durationSec: 2,
+      fileName: '敲门.wav',
+    });
+    expect(store.sfxItems[0]).toMatchObject({ id: item.id, source: 'qwen', prompt: '间隔半秒', durationSec: 2 });
+    await store.removeAssets('sfx', [item.id]);
+    expect(store.sfxItems.some((x) => x.id === item.id)).toBe(false);
   });
 
   it('全选只勾选已加载的素材，删除保留其他来源和其余页', async () => {

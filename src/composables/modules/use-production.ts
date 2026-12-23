@@ -3,7 +3,7 @@ import { useAppStore } from '@/stores';
 import type { DramaProject, DramaEpisode, ReadingPart } from '@/types';
 
 /**
- * 两个起点和续集共用建集与跳转。已消费的原文区间只能回到原集。
+ * 首集与续集共用建集与跳转。已消费的原文区间只能回到原集。
  */
 export const useProduction = () => {
   const router = useRouter();

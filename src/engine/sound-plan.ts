@@ -1,4 +1,4 @@
-import type { StudioLine } from '@/types';
+import type { StudioLine, MixCue } from '@/types';
 
 export interface SoundCue {
   kind: 'sfx' | 'bgm';
@@ -76,3 +76,54 @@ export function planSounds(lines: Pick<StudioLine, 'sound' | 'scene'>[]) {
   });
   return { rows, effects, segments };
 }
+
+/** 将原稿中连续的音乐标记归成一段，手调后只保存起点、覆盖范围和结束动作。 */
+export const mixRows = (lines: StudioLine[]): MixCue[][] => {
+  const rows: MixCue[][] = lines.map((line) => line.cues ?? []);
+  let current: MixCue | undefined;
+  const plan = planSounds(lines);
+  for (const [i, cues] of plan.rows.entries()) {
+    if (lines[i]?.cues) {
+      current = undefined;
+      continue;
+    }
+    if (lines[i - 1]?.scene !== lines[i]?.scene) current = undefined;
+    for (const cue of cues) {
+      if (cue.kind === 'sfx') rows[i]!.push({ ...cue });
+      else if (cue.action === '淡出' || cue.action === '停止') {
+        if (current) {
+          current.length = (current.length ?? 0) + 1;
+          current.exit = cue.action;
+        }
+        current = undefined;
+      } else if (current && cue.action === '延续') current.length = (current.length ?? 0) + 1;
+      else {
+        current = { ...cue, length: 1, exit: '停止', level: '标准' };
+        rows[i]!.push(current);
+      }
+    }
+  }
+  return rows;
+};
+
+export const cueEnd = (start: number, cue: MixCue, total: number) => Math.min(total - 1, start + (cue.length ?? 1) - 1);
+
+/** 替换一处音效或一个音乐区间，不改变原稿、台词或演播指导。 */
+export const editMix = (lines: StudioLine[], start: number, index: number, cue?: MixCue, target = start) => {
+  const rows = mixRows(lines).map((row) => row.slice());
+  if (index >= 0) rows[start]?.splice(index, 1);
+  if (cue) {
+    if (
+      cue.kind === 'bgm' &&
+      rows.some((row, i) =>
+        row.some(
+          (item) =>
+            item.kind === 'bgm' && i <= cueEnd(target, cue, lines.length) && cueEnd(i, item, lines.length) >= target
+        )
+      )
+    )
+      return;
+    rows[target]!.push({ ...cue });
+  }
+  return lines.map((line, i) => ({ ...line, cues: rows[i] }));
+};

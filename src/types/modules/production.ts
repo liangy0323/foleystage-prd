@@ -30,6 +30,12 @@ export interface StudioLine {
   sound: string;
   speaker?: string;
   scene: number;
+  /** 手动拆段保留到下一次排版。 */
+  breakBefore?: boolean;
+  /** 随人声录制的场景描述，独立音效和配乐存入 cues。 */
+  soundscape?: string;
+  /** 独立混音的声音安排，缺省从原稿标签读取。 */
+  cues?: MixCue[];
 }
 
 /**
@@ -47,9 +53,36 @@ export interface StudioTake {
  * 作者稿在单集上单独存放，派生内容只在这里演进。
  */
 export interface Production {
+  /** 只供已试制段复用，不等同于整集可导出。 */
+  trials?: SegmentTrial[];
   draft: string;
   lines: StudioLine[];
   takes: StudioTake[];
   messages: { author: string; reply: string }[];
   selected: number;
+}
+
+/** 连录时维持台词顺序和声线，混音调整不改变段的身份。 */
+export interface PerformanceBlock {
+  start: number;
+  end: number;
+  duration: number;
+  key: string;
+}
+
+/** 离线试制快照。 */
+export interface SegmentTrial {
+  key: string;
+  voices: string[];
+}
+
+/** 一处独立音效或一段连续音乐。 */
+export interface MixCue {
+  kind: 'sfx' | 'bgm';
+  name: string;
+  action: string;
+  assetId?: string;
+  length?: number;
+  exit?: string;
+  level?: string;
 }
