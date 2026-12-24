@@ -59,7 +59,8 @@
           >
         </div>
         <div v-if="viewing" class="episode-stage__notice">
-          <strong>历史录音 · 只读回听</strong><base-button size="xs" @click="showVersion()">返回当前</base-button>
+          <strong>版本 {{ (history ?? 0) + 1 }} · 只读回听</strong
+          ><base-button size="xs" @click="showVersion()">返回当前</base-button>
           <base-button size="xs" @click="handleRestore">恢复这一版</base-button>
         </div>
         <div v-else-if="issues.length" class="episode-stage__notice">
@@ -84,12 +85,33 @@
             >下一处<base-icon icon="ChevronRight" :size="14"
           /></base-button>
         </div>
-        <div ref="scroll" class="episode-stage__scroll">
+        <div v-if="!viewing && batch && batchRows.length && batchRole" class="episode-stage__batch">
+          <base-icon icon="Users" :size="14" />另有 {{ batchRows.length }} 句署名「{{ batch.speaker }}」
+          <base-button size="xs" variant="ghost" @click="openBatch"
+            >一起指给{{ batchRole.name }} <base-icon icon="ChevronRight" :size="13"
+          /></base-button>
+          <base-button size="xs" variant="ghost" @click="batch = undefined">忽略</base-button>
+        </div>
+        <div
+          ref="scroll"
+          class="episode-stage__scroll"
+          @pointerdown.capture="extending = false"
+          @mousedown.left.shift.prevent
+          @mouseup.left="extending = false"
+          @wheel.passive="hold"
+          @touchmove.passive="hold"
+          @pointerdown.self="hold"
+          @keydown.page-down="hold"
+          @keydown.page-up="hold"
+        >
           <template v-for="(line, i) in lines" :key="i">
             <div
               v-if="segmentHeads.has(i)"
               class="episode-stage__segment"
-              :class="{ 'is-current': current >= i && current <= segmentHeads.get(i)!.end }"
+              :class="{
+                'is-current': current >= i && current <= segmentHeads.get(i)!.end,
+                'is-playing': playing && playHead === i,
+              }"
             >
               <base-icon icon="AudioLines" :size="15" />
               <strong>第 {{ segmentHeads.get(i)!.number }} 段</strong>
@@ -98,37 +120,60 @@
                 >{{ segmentHeads.get(i)!.end === i ? '独录' : segmentHeads.get(i)!.end - i + 1 + ' 句连录' }} · 约
                 {{ segmentHeads.get(i)!.duration }} 秒</small
               >
-              <base-button
-                v-if="!viewing"
-                size="xs"
-                variant="ghost"
-                :class="{ 'episode-stage__scored': line.soundscape }"
-                :title="line.soundscape || '由千问随本段人声合成环境音与动作声'"
-                @click="handleScene(segmentHeads.get(i)!)"
-                ><base-icon icon="Sparkles" :size="13" />{{
-                  line.soundscape ? '已设场景声音' : '场景声音'
-                }}</base-button
-              >
-              <base-button
-                v-if="segmentHeads.get(i)!.recorded"
-                variant="ghost"
-                size="xs"
-                @click="handleSegmentPlay(segmentHeads.get(i)!)"
-                ><base-icon icon="Play" :size="13" />回听本段</base-button
-              >
-              <base-button v-if="!viewing" size="xs" variant="ghost" @click="handleRequest(segmentHeads.get(i)!)">{{
-                segmentHeads.get(i)!.recorded ? '返录本段' : '试制本段'
-              }}</base-button>
+              <span v-if="playing && playHead === i" class="episode-stage__now">播放中</span>
+              <div class="episode-stage__slot">
+                <base-button
+                  v-if="segmentHeads.get(i)!.recorded"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="'回听第 ' + segmentHeads.get(i)!.number + ' 段'"
+                  @click="handleSegmentPlay(segmentHeads.get(i)!)"
+                >
+                  <base-icon icon="Play" :size="14" /><span class="episode-stage__expand">回听本段</span>
+                </base-button>
+                <base-button
+                  v-else-if="!viewing"
+                  class="episode-stage__try"
+                  size="xs"
+                  variant="ghost"
+                  @click="handleRequest(segmentHeads.get(i)!)"
+                  >试制本段</base-button
+                >
+              </div>
+              <template v-if="!viewing">
+                <base-button
+                  variant="icon"
+                  size="xs"
+                  :popovertarget="menuId + i"
+                  :aria-label="'第 ' + segmentHeads.get(i)!.number + ' 段更多操作'"
+                  ><base-icon icon="Ellipsis" :size="16"
+                /></base-button>
+                <div :id="menuId + i" popover="auto" class="episode-stage__menu" @click="closeMenu">
+                  <button type="button" @click="handleRequest(segmentHeads.get(i)!)">
+                    <base-icon icon="Mic" :size="14" />{{ segmentHeads.get(i)!.recorded ? '返录本段' : '试制本段' }}
+                  </button>
+                  <button type="button" @click="handleScene(segmentHeads.get(i)!)">
+                    <base-icon icon="AudioLines" :size="14" />场景声音
+                  </button>
+                </div>
+              </template>
             </div>
-            <p v-if="line.soundscape && segmentHeads.has(i)" class="episode-stage__soundscape">
+            <button
+              v-if="line.soundscape && segmentHeads.has(i)"
+              type="button"
+              :disabled="!!viewing"
+              class="episode-stage__soundscape"
+              @click="handleScene(segmentHeads.get(i)!)"
+            >
               <base-icon icon="AudioLines" :size="14" />随段合成 · {{ line.soundscape }}
-            </p>
+            </button>
             <article
               :data-line="i"
               class="episode-stage__line"
+              @mouseenter="extending && $event.buttons === 1 && quote(i, true)"
               :class="{
-                'episode-stage__line--active': i === current,
-                'episode-stage__line--quoted': range[0] !== range[1] && i >= range[0] && i <= range[1],
+                'episode-stage__line--active': i === current && (!quoted || !!flags[i]?.length),
+                'episode-stage__line--quoted': quoted && i >= range[0] && i <= range[1],
                 'episode-stage__line--issue': !viewing && !!flags[i]?.length,
                 'episode-stage__line--ready': !viewing && !flags[i]?.length,
               }"
@@ -169,22 +214,34 @@
                   />
                   <span v-else class="episode-stage__unknown"><base-icon icon="CircleHelp" :size="16" /></span>
                   <strong :title="who(line)?.name || line.speaker">{{
-                    who(line)?.name || line.speaker || '待确认'
+                    line.speaker || who(line)?.name || '待确认'
                   }}</strong>
                   <base-icon v-if="!viewing" class="episode-stage__chevron" icon="ChevronDown" :size="13" />
                 </button>
-                <button
-                  type="button"
-                  class="episode-stage__copy"
-                  :aria-pressed="i >= range[0] && i <= range[1]"
-                  @click="locate(i, $event.shiftKey, false)"
-                >
-                  <span class="episode-stage__text">{{ line.text }}</span>
-                  <span v-if="line.delivery?.trim()" class="episode-stage__delivery" title="演播指导">
+                <div class="episode-stage__copy">
+                  <button
+                    type="button"
+                    class="episode-stage__text"
+                    :aria-pressed="quoted && i >= range[0] && i <= range[1]"
+                    :disabled="!!viewing"
+                    @mousedown.left.prevent="beginQuote(i, $event)"
+                    @click="quote(i, $event.shiftKey)"
+                  >
+                    {{ line.text }}
+                  </button>
+                  <button
+                    v-if="line.delivery?.trim()"
+                    type="button"
+                    class="episode-stage__delivery"
+                    :title="viewing ? '演播指导' : '修改演播指导'"
+                    :disabled="!!viewing"
+                    :popovertarget="guideMenu"
+                    @click="selectLine(i)"
+                  >
                     <base-icon icon="AudioLines" :size="14" />
                     <span>{{ line.delivery.trim() }}</span>
-                  </span>
-                </button>
+                  </button>
+                </div>
                 <div v-if="!viewing" class="episode-stage__status">
                   <span class="episode-stage__summary-tag">
                     <base-icon :icon="lineStatus[i] ? 'CircleAlert' : 'Check'" :size="13" />
@@ -245,7 +302,9 @@
                     </button>
                     <button type="button" :disabled="!!viewing" @click="handleMix('sfx', i, index)">
                       <base-icon v-if="!cue.track" icon="AudioWaveform" :size="13" />
-                      {{ cue.name }} · {{ cue.action || '句前' }} <span v-if="!cue.track">待匹配</span>
+                      {{ cue.name }} · {{ cue.action || '句前'
+                      }}{{ cue.level && cue.level !== '标准' ? ' · ' + cue.level : '' }}
+                      <span v-if="!cue.track">待匹配</span>
                       <base-icon icon="ChevronDown" :size="12" />
                     </button>
                   </div>
@@ -262,29 +321,69 @@
           :portraits="portraits"
           :selected="lines[current]?.roleId"
           :index="current"
+          :delivery="lines[current]?.delivery"
+          :hint="
+            selectedBlock && segmentHeads.get(selectedBlock.start)?.recorded
+              ? '修改后需返录' + scopeLabel(blockIndices(selectedBlock))
+              : undefined
+          "
           @assign="handleAssign(current, $event)"
           @add="handleAdd(current, $event)"
           @delivery="confirmDelivery"
         />
+        <div v-if="quoted" class="episode-stage__tools" role="toolbar" aria-label="选中台词操作">
+          <strong>{{ rangeLabel }}</strong>
+          <base-button size="xs" variant="ghost" @click="handleMix('sfx')"
+            ><base-icon icon="AudioWaveform" :size="14" />添加音效<span v-if="range[0] !== range[1]">
+              · 第 {{ range[0] + 1 }} 句</span
+            ></base-button
+          >
+          <base-button size="xs" variant="ghost" @click="handleMix('bgm')"
+            ><base-icon icon="Music" :size="13" />添加配乐</base-button
+          >
+          <base-button
+            v-if="
+              range[0] === range[1] && range[0] > 0 && (!segmentHeads.has(range[0]) || lines[range[0]]?.breakBefore)
+            "
+            size="xs"
+            variant="ghost"
+            @click="handleSplit"
+          >
+            {{ lines[range[0]]?.breakBefore ? '取消手动拆段' : '从此句拆段' }}
+          </base-button>
+          <base-button size="xs" variant="ghost" @click="clearSelection"
+            ><base-icon icon="X" :size="13" />清除</base-button
+          >
+        </div>
         <div class="episode-stage__player">
           <base-button variant="icon" :disabled="!audio" :aria-label="playing ? '暂停' : '模拟试听'" @click="handlePlay"
             ><base-icon :icon="playing ? 'Pause' : 'Play'" :size="16"
           /></base-button>
-          <span>{{
+          <span class="u-tabular">{{
             audio
-              ? (preview ? '本段 · ' : '') +
-                formatDramaDuration(elapsed) +
-                ' / ' +
-                formatDramaDuration(audio.duration) +
-                ' · 模拟试听'
+              ? (preview ? '本段 · ' : '') + formatDramaDuration(elapsed) + ' / ' + formatDramaDuration(audio.duration)
               : changed
                 ? '剧本已更新，旧录音可回听'
                 : '尚未生成配音'
           }}</span>
-          <progress v-if="audio" :value="elapsed" :max="audio.duration" aria-label="模拟试听进度" />
-          <base-button v-if="preview" variant="ghost" size="xs" @click="locate(current)">结束段落试听</base-button>
+          <base-slider
+            v-if="audio"
+            :model-value="elapsed"
+            :min="0"
+            :max="audio.duration"
+            :step="1"
+            aria-label="模拟试听进度"
+            :readout="formatDramaDuration(elapsed)"
+            @update:model-value="seek"
+          />
+          <base-button v-if="playing && !follow" variant="ghost" size="xs" @click="backToPlay">回到播放处</base-button>
+          <base-button v-if="preview" variant="ghost" size="xs" @click="endPreview">结束试听</base-button>
+          <template v-else-if="audio && modified !== undefined && !viewing && !playing">
+            <base-button size="xs" variant="ghost" @click="playFrom(modified)">从修改处回听</base-button>
+            <base-button size="xs" variant="ghost" @click="playFrom(0)">从头播放</base-button>
+          </template>
           <base-button v-if="data.takes.length" variant="ghost" size="xs" @click="dialog = 'history'"
-            ><base-icon icon="History" :size="14" />版本 {{ data.selected + 1 }}</base-button
+            ><base-icon icon="History" :size="14" />版本 {{ (history ?? data.selected) + 1 }}</base-button
           >
         </div>
       </section>
@@ -293,59 +392,76 @@
           <base-icon icon="Sparkles" :size="16" /><strong>AI 导演</strong><span>演示</span>
         </div>
         <div ref="chat" class="episode-stage__chat">
-          <div v-if="!viewing && lines[current]" class="episode-stage__tools">
-            <small>第 {{ range[0] + 1 }}{{ range[0] === range[1] ? '' : '–' + (range[1] + 1) }} 句</small>
-            <div>
-              <base-button size="xs" @click="handleMix('sfx')"
-                ><base-icon icon="AudioWaveform" :size="14" />添加音效</base-button
-              >
-              <base-button size="xs" @click="handleMix('bgm')"
-                ><base-icon icon="Music" :size="14" />添加配乐</base-button
-              >
-            </div>
-            <base-button
-              v-if="range[0] === range[1] && (!segmentHeads.has(current) || lines[current]?.breakBefore)"
-              size="xs"
-              variant="ghost"
-              @click="handleSplit"
-              >{{ lines[current]?.breakBefore ? '取消手动拆段' : '从此句拆段' }}</base-button
-            >
+          <div v-if="viewing" class="episode-stage__intro">
+            <strong>历史版本 · 只读</strong>
+            <p>返回当前版本后可继续讨论，已选台词和输入内容将保留。</p>
           </div>
-          <div v-if="!data.messages.length" class="episode-stage__intro">
-            <base-icon icon="AudioWaveform" :size="32" />
-            <strong>想听到怎样的表演？</strong>
-            <p>点击台词引用一句，按住 Shift 连选多句。先看改动，再决定是否采纳。</p>
+          <div v-else-if="!data.messages.length" class="episode-stage__intro">
+            <template v-if="notes">
+              <strong><base-icon icon="AudioLines" :size="16" />导演构思</strong>
+              <p>{{ notes.intro }}</p>
+              <small v-if="notes.notes.length">第 {{ (lines[current]?.scene ?? 0) + 1 }} 场 · 演法</small>
+              <p v-for="(note, n) in notes.notes" :key="n">{{ note }}</p>
+            </template>
+            <strong v-else>想听到怎样的表演？</strong>
+            <small>点台词引用一句，按住 Shift 连选。未选时讨论整集。</small>
           </div>
-          <div v-for="(item, i) in data.messages" :key="i" class="episode-stage__message">
+          <div v-for="(item, i) in viewing ? [] : data.messages" :key="i" class="episode-stage__message">
             <p>{{ item.author }}</p>
             {{ item.reply }}
           </div>
-          <div v-if="proposal" class="episode-stage__proposal">
+          <div v-if="proposal && !viewing" class="episode-stage__proposal">
             <strong>{{
-              proposal.music ? '本集配乐' : '第 ' + (proposal.from + 1) + ' 至 ' + (proposal.to + 1) + ' 句'
+              proposal.kind === 'music'
+                ? '本集配乐'
+                : '第 ' +
+                  (proposal.from + 1) +
+                  (proposal.to === proposal.from ? '' : '–' + (proposal.to + 1)) +
+                  ' 句 · ' +
+                  { effect: '独立音效', space: '场景声音', delivery: '演播指导' }[proposal.kind]
             }}</strong>
-            <p>{{ proposal.body }}</p>
-            <p>{{ !data.takes.length ? '采纳后用于首次录制' : impact ? '需录制 ' + impact : '可复用全部人声' }}</p>
-            <base-button variant="ghost" size="xs" @click="proposal = undefined">放弃</base-button>
-            <base-button variant="primary" size="xs" @click="handleAccept">采纳调整</base-button>
+            <p v-if="manualChanges.length" class="episode-stage__warning">
+              将覆盖手改指导<span v-for="i in manualChanges" :key="i">
+                · 第 {{ i + 1 }} 句「{{ lines[i]?.delivery }}」</span
+              >
+            </p>
+            <p>
+              {{
+                proposal.kind === 'effect'
+                  ? proposal.cue?.name + ' · ' + proposal.cue?.action + ' · ' + (proposal.cue?.level || '标准')
+                  : proposal.body
+              }}
+            </p>
+            <p v-if="proposal.warning" class="episode-stage__warning">{{ proposal.warning }}</p>
+            <p>
+              {{
+                proposal.kind === 'music' || proposal.kind === 'effect'
+                  ? '只更新混音，无需重录人声'
+                  : !data.takes.length && !data.trials?.length
+                    ? '采纳后用于首次录制'
+                    : impact
+                      ? '需录制 ' + impact
+                      : '可复用已有录音'
+              }}
+            </p>
+            <base-button v-if="proposal.kind === 'effect'" size="xs" @click="chooseEffect">{{
+              needsAsset ? '匹配素材 · 导入或生成' : '调整音效'
+            }}</base-button>
+            <base-button variant="ghost" size="xs" @click="proposal = undefined">{{
+              needsAsset ? '暂时略过' : '放弃'
+            }}</base-button>
+            <base-button v-if="!needsAsset" variant="primary" size="xs" @click="handleAccept">采纳调整</base-button>
           </div>
         </div>
         <div v-if="!viewing" class="episode-stage__composer">
           <div class="episode-stage__row">
-            <base-button
-              size="xs"
-              variant="ghost"
-              @click="
-                locate(0);
-                locate(lines.length - 1, true);
-              "
-              >引用整集</base-button
-            >
+            <base-button v-if="quoted" size="xs" variant="ghost" @click="clearSelection">讨论整集</base-button>
+            <span v-else></span>
             <base-button size="xs" variant="ghost" @click="handleDiscuss(true)">去掉配乐</base-button>
             <base-button v-if="undo" size="xs" variant="ghost" @click="handleUndo">撤销</base-button>
           </div>
           <div class="episode-stage__input">
-            <small>引用第 {{ range[0] + 1 }}{{ range[1] === range[0] ? '' : '–' + (range[1] + 1) }} 句</small>
+            <small>{{ quoted ? '引用' + rangeLabel : '讨论整集' }}</small>
             <textarea
               v-model="message"
               placeholder="说说你想调整的地方…"
@@ -368,6 +484,7 @@
       :end="mix.end"
       :kind="mix.kind"
       :cue="mix.cue"
+      :adding="mix.index < 0"
       @close="mix = undefined"
       @save="handleSaveMix" />
     <voice-dialogs ref="voices" :title="props.work.title" :sources="[lines]" @change="edited" />
@@ -440,9 +557,20 @@
           <p>每行一句，空行分场。修改保留原稿和旧录音。</p>
           <textarea v-model="draft" aria-label="编辑剧本" placeholder="角色（演法）：台词" />
         </template>
+        <template v-if="dialog === 'batch' && batchRole">
+          <strong>将勾选的台词指给{{ batchRole.name }}</strong>
+          <p>只处理本集待确认的「{{ batch?.speaker }}」，保留原称呼，不修改角色别名。</p>
+          <label v-for="i in batchRows" :key="i" class="episode-stage__candidate">
+            <input v-model="checked" type="checkbox" :value="i" />
+            <span
+              ><small v-if="lines[i - 1]">{{ lines[i - 1]!.text }}</small
+              >第 {{ i + 1 }} 句 · {{ lines[i]!.text }}<small v-if="lines[i + 1]">{{ lines[i + 1]!.text }}</small></span
+            >
+          </label>
+        </template>
         <template v-if="dialog === 'export'"
           ><strong>{{ props.episode.title }}</strong>
-          <p>将采用当前混音模拟导出，不生成实际音频文件。</p></template
+          <p>将采用当前版本 {{ data.selected + 1 }} 的混音模拟导出，不生成实际音频文件。</p></template
         >
         <template v-if="dialog === 'history'">
           <base-button v-for="(take, i) in data.takes" :key="i" @click="showVersion(i)"
@@ -467,6 +595,9 @@
           :disabled="!scenePrompt.trim()"
           @click="handleSaveScene()"
           >保存到本段</base-button
+        >
+        <base-button v-if="dialog === 'batch'" variant="primary" :disabled="!checked.length" @click="applyBatch"
+          >确认归属 {{ checked.length }} 句</base-button
         >
         <base-button v-if="dialog === 'script'" variant="primary" :disabled="!draft.trim()" @click="handleStage"
           >更新配戏</base-button
@@ -516,6 +647,7 @@ const showCast = ref(false);
 const props = defineProps<Props>();
 const router = useRouter();
 const titles: Record<string, string> = {
+  batch: '批量确认说话人',
   scene: '千问合成 · 场景声音',
   generate: '确认制作范围',
   source: '原稿对照',
@@ -529,6 +661,29 @@ const {
   soundPlan,
   blocks,
   segmentHeads,
+  selectedBlock,
+  notes,
+  batch,
+  batchRows,
+  batchRole,
+  checked,
+  openBatch,
+  applyBatch,
+  history,
+  manualChanges,
+  needsAsset,
+  chooseEffect,
+  quoted,
+  quote,
+  clearSelection,
+  modified,
+  playFrom,
+  playHead,
+  seek,
+  follow,
+  hold,
+  backToPlay,
+  endPreview,
   preview,
   sceneBlock,
   scenePrompt,
@@ -598,8 +753,20 @@ const previewSound = (track: AudioPlayerTrack) => {
 const voices = useTemplateRef<InstanceType<typeof VoiceDialogs>>('voices');
 const speakerMenu = useId();
 const guideMenu = useId();
+// 鼠标连选只改变台词范围，不把焦点留在正文按钮上。键盘仍走原生按钮的 click。
+let extending = false;
+const beginQuote = (i: number, event: MouseEvent) => {
+  if (!event.shiftKey) return;
+  extending = true;
+  quote(i, true);
+};
 // 行内操作不触发居中滚动，避免弹层在打开时离开点击位置。
-const selectLine = (i: number) => locate(i, false, false);
+const selectLine = (i: number) => locate(i, false);
+const menuId = useId();
+const closeMenu = (event: MouseEvent) => (event.currentTarget as HTMLElement).hidePopover();
+const rangeLabel = computed(
+  () => '第 ' + (range.value[0] + 1) + (range.value[0] === range.value[1] ? '' : '–' + (range.value[1] + 1)) + ' 句'
+);
 const pick = (i: number, mode: 'choose' | 'design') => {
   selectLine(i);
   const role = who(lines.value[i]!);

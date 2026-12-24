@@ -1,3 +1,5 @@
+import { useStudioPlayback } from './use-studio-playback';
+import { directorNotes, firstAudibleChange, sameSound, soundExample, spaceEffect } from '@/engine/director-preview';
 import { mixRows, editMix, cueEnd, withoutMusic } from '@/engine/sound-plan';
 import {
   importedDraft,
@@ -38,15 +40,18 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
   const chat = useTemplateRef<HTMLElement>('chat');
   const draft = ref(''),
     message = ref('');
-  const current = ref(0),
-    anchor = ref(0),
-    elapsed = ref(0),
-    playing = ref(false);
-  const proposal = ref<{ from: number; to: number; body: string; music: boolean }>();
+  const proposal = ref<{
+    from: number;
+    to: number;
+    body: string;
+    kind: 'music' | 'delivery' | 'space' | 'effect';
+    warning?: string;
+    cue?: MixCue;
+    index?: number;
+  }>();
   const undo = ref<StudioLine[]>();
   const dialog = ref('');
   const history = ref<number>();
-  let timer: ReturnType<typeof setInterval> | undefined;
   const initial = (): Production => {
     const p = makeProduction(episode.id === 'ep-rb-1' ? sampleRain : episode.sourceText);
     p.lines = stageScript(p.draft, work.characters);
@@ -142,7 +147,6 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     const first = groups.value.find((group) => group.kind === kind)?.first;
     locate(next?.index ?? first ?? current.value);
   };
-  const range = computed(() => [Math.min(anchor.value, current.value), Math.max(anchor.value, current.value)] as const);
   // 等音效结束时才延长回听，不因换素材重新切分连录段。
   const blocks = computed(() =>
     performanceBlocks(lines.value).map((block) => {
@@ -185,8 +189,17 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     () => !!take.value && (scope.value.length > 0 || mixChanged(data.lines, take.value) || !!data.trials?.length)
   );
   const ready = computed(() => !!take.value && !changed.value && !issues.value.length);
-  const preview = ref<PerformanceBlock>();
-  const audio = computed(() => preview.value ?? viewing.value ?? (ready.value ? take.value : undefined));
+  const playback = useStudioPlayback(
+    lines,
+    blocks,
+    computed(() => viewing.value ?? (ready.value ? take.value : undefined)),
+    history,
+    scroll
+  );
+  const { current, range, locate, stop, endPreview, totalDuration, modified, handleSegmentPlay, clearSelection } =
+    playback;
+  const notes = computed(() => directorNotes(lines.value, cues.value, current.value));
+  const selectedBlock = computed(() => blocks.value.find((b) => b.start <= current.value && current.value <= b.end));
   const saved = computed(() => saveStatus.value);
   const recorded = computed(() => scope.value.reduce((total, i) => total + (data.lines[i]?.text.length ?? 0), 0));
   const scopeLabel = (indices: number[]) => {
@@ -198,30 +211,13 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     }
     return groups.map((g) => '第 ' + (g[0]! + 1) + (g.length > 1 ? '–' + (g.at(-1)! + 1) : '') + ' 句').join('、');
   };
-  const stop = () => {
-    clearInterval(timer);
-    playing.value = false;
-  };
-  const focus = (i: number, extend = false, center = true) => {
-    current.value = i;
-    if (!extend) anchor.value = i;
-    if (center)
-      void nextTick(() => scroll.value?.querySelector('[data-line="' + i + '"]')?.scrollIntoView({ block: 'center' }));
-  };
-  const locate = (i: number, extend = false, center = true) => {
-    stop();
-    preview.value = undefined;
-    focus(i, extend, center);
-    const prior = blocks.value.filter((block) => block.end < i).reduce((sum, b) => sum + b.duration, 0);
-    elapsed.value = Math.floor((prior * (audio.value?.duration ?? 0)) / Math.max(1, totalDuration.value));
-  };
   const jump = (dir: number) => {
     const order = dir > 0 ? issues.value : [...issues.value].reverse();
     locate(order.find((i) => (dir > 0 ? i > current.value : i < current.value)) ?? order[0] ?? current.value);
   };
   const edited = () => {
     stop();
-    preview.value = undefined;
+    endPreview();
     if (data.trials?.length) {
       const valid = new Set(blocks.value.map((b) => b.key));
       data.trials = data.trials.filter((t) => valid.has(t.key));
@@ -238,17 +234,49 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
   });
   const confirmDelivery = (direction: string) => {
     const line = data.lines[current.value];
-    if (!line || line.delivery?.trim() || !direction.trim() || viewing.value) return;
-    line.delivery = direction.trim();
+    if (!line || line.delivery === direction.trim() || !direction.trim() || viewing.value) return;
+    const block = selectedBlock.value;
+    undo.value = data.lines;
+    data.lines = data.lines.map((l, i) =>
+      i === current.value ? { ...l, delivery: direction.trim(), manualDelivery: true } : l
+    );
+    if (block && reuse.value.has(block.key))
+      toast.info('已改第 ' + (current.value + 1) + ' 句演法，需返录' + scopeLabel(blockIndices(block)));
     proposal.value = undefined;
-    undo.value = undefined;
     edited();
+  };
+  const batch = ref<{ speaker: string; roleId: string }>();
+  const batchRows = computed(() =>
+    data.lines.flatMap((line, i) =>
+      batch.value && line.speaker === batch.value.speaker && flags.value[i]?.includes('speaker') ? [i] : []
+    )
+  );
+  const batchRole = computed(() => cast.value.get(batch.value?.roleId ?? ''));
+  const checked = ref<number[]>([]);
+  const openBatch = () => {
+    checked.value = [...batchRows.value];
+    dialog.value = 'batch';
+  };
+  const applyBatch = () => {
+    const role = batchRole.value;
+    if (!role || viewing.value) return;
+    const selected = new Set(batchRows.value.filter((i) => checked.value.includes(i)));
+    if (!selected.size) return;
+    undo.value = data.lines;
+    data.lines = data.lines.map((l, i) => (selected.has(i) ? { ...l, roleId: role.id } : l));
+    proposal.value = undefined;
+    dialog.value = '';
+    batch.value = undefined;
+    const autoAdvance = flags.value[current.value]?.length;
+    edited();
+    if (!autoAdvance && issues.value.length) jump(1);
   };
   const handleAssign = (i: number, id: unknown) => {
     const line = data.lines[i];
     const role = work.characters.find((r) => r.id === id);
     if (!line || !role) return;
-    current.value = anchor.value = i;
+    current.value = i;
+    if (line.speaker && flags.value[i]?.includes('speaker')) batch.value = { speaker: line.speaker, roleId: role.id };
     proposal.value = undefined;
     line.roleId = role.id;
     undo.value = undefined;
@@ -283,11 +311,10 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     locate(block.start);
   };
   const handleSplit = () => {
-    if (viewing.value || !current.value) return;
+    const target = range.value[0];
+    if (viewing.value || !playback.quoted.value || !target || target !== range.value[1]) return;
     undo.value = data.lines;
-    data.lines = data.lines.map((line, i) =>
-      i === current.value ? { ...line, breakBefore: !line.breakBefore } : line
-    );
+    data.lines = data.lines.map((line, i) => (i === target ? { ...line, breakBefore: !line.breakBefore } : line));
     proposal.value = undefined;
     edited();
   };
@@ -300,6 +327,8 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     if (!draft.value.trim()) return;
     const parsed = prepareCast(draft.value, work.characters);
     const original = stageScript(data.draft, work.characters);
+    clearSelection();
+    batch.value = undefined;
     data.lines = restage(parsed, original, data.lines);
     data.draft = draft.value;
     dialog.value = '';
@@ -308,41 +337,125 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     edited();
     locate(issues.value[0] ?? 0);
   };
+  // 原型用本地样例演示「导演提案 → 采纳」。不调用模型，不代替正式意图判断。
   const handleDiscuss = (music = false) => {
     const body = music ? '移除本集配乐，保留拟音与人声' : message.value.trim();
-    if (!body) return;
+    if (!body || viewing.value || !data.lines.length) return;
     const [from, to] = range.value;
-    data.messages.push({
-      author: body,
-      reply: music ? '只需本地重混，人声可复用。' : '演示提案会把这段话作为选中台词的演播指导。采纳前剧本保持原样。',
-    });
-    proposal.value = { from, to, body, music };
-    message.value = '';
+    const example = soundExample(body);
+    const kind = music
+      ? 'music'
+      : spaceEffect(body)
+        ? 'space'
+        : example || /音效|环境声/.test(body)
+          ? 'effect'
+          : 'delivery';
+    const p: NonNullable<typeof proposal.value> = { from, to, body, kind };
+    let reply =
+      from === to ? '先看演播指导和录制范围，采纳后再决定是否返录。' : '保留每句原有的演法，在所选范围内补充这条要求。';
+    if (kind === 'music') {
+      p.from = 0;
+      p.to = data.lines.length - 1;
+      reply = '只移除独立配乐，保留拟音与人声。';
+    } else if (kind === 'space') {
+      const affected = blocks.value.filter((b) => b.start <= to && b.end >= from);
+      p.from = affected[0]!.start;
+      p.to = affected.at(-1)!.end;
+      reply = '让空间感跟随演员的声音，按完整连录段调整。';
+      if (
+        cues.value
+          .slice(p.from, p.to + 1)
+          .flat()
+          .some((c) => c.kind === 'sfx' && sameSound(c.name, body))
+      )
+        p.warning = '这段已有同类独立音效，采纳后两层声音都会保留。';
+    } else if (kind === 'effect') {
+      const name = example?.name ?? body;
+      const existing = cues.value.findIndex(
+        (row, i) => i >= from && i <= to && row.some((c) => c.kind === 'sfx' && sameSound(name, c.name))
+      );
+      const embedded = data.lines.findIndex(
+        (l, i) => i >= from && i <= to && !!l.soundscape && sameSound(l.soundscape, name)
+      );
+      const pos = existing < 0 ? from : existing;
+      const index = cues.value[pos]!.findIndex((c) => c.kind === 'sfx' && sameSound(c.name, name));
+      const prior = cues.value[pos]![index];
+      const asset = assets.sfxItems.find((a) => a.name === name);
+      const quiet = /小点|小一点|远处|压低|轻|弱|别盖/.test(body);
+      p.index = index;
+      p.from = p.to = pos;
+      p.cue = prior ? { ...prior } : { kind: 'sfx', name, assetId: asset?.id, action: '句前' };
+      if (quiet) p.cue.level = '轻衬';
+      reply = prior ? '调整现有音效，保留播放时机，不叠加第二层。' : '独立混入，后续可单独换素材或调整音量。';
+      if (embedded >= 0) {
+        p.warning = '第 ' + (embedded + 1) + ' 句已有随人声录入的同类声音，无法单独调小。';
+        if (!prior) {
+          p.kind = 'space';
+          const b = blocks.value.find((b) => embedded >= b.start && embedded <= b.end)!;
+          p.from = b.start;
+          p.to = b.end;
+          p.body = data.lines[embedded]!.soundscape + '。' + body;
+          reply = '建议修改原场景声音，避免再加一层。需要返录，采纳不会开始录音。';
+        }
+      }
+    }
+    data.messages.push({ author: body, reply });
+    proposal.value = p;
+    if (!music) message.value = '';
     void nextTick(() => {
       if (chat.value) chat.value.scrollTop = chat.value.scrollHeight;
     });
   };
-  const proposed = computed(() =>
-    data.lines.map((line, i) => {
-      const p = proposal.value;
-      if (!p) return line;
-      if (p.music)
-        return {
-          ...line,
-          sound: withoutMusic(line.sound),
-          cues: line.cues?.filter((c) => c.kind !== 'bgm'),
-        };
-      return i >= p.from && i <= p.to ? { ...line, delivery: p.body } : line;
-    })
+  const needsAsset = computed(() => {
+    const cue = proposal.value?.cue;
+    return (
+      proposal.value?.kind === 'effect' &&
+      !!cue &&
+      !assets.sfxItems.some((item) => (cue.assetId ? item.id === cue.assetId : item.name === cue.name))
+    );
+  });
+  const chooseEffect = () => {
+    const p = proposal.value;
+    if (!p?.cue || p.kind !== 'effect') return;
+    stop();
+    player.closePlayer();
+    mix.value = { kind: 'sfx', start: p.from, end: p.from, index: p.index ?? -1, cue: p.cue };
+  };
+  const manualChanges = computed(() =>
+    proposal.value?.kind === 'delivery' && proposal.value.from === proposal.value.to
+      ? data.lines.flatMap((l, i) =>
+          l.manualDelivery && i >= proposal.value!.from && i <= proposal.value!.to ? [i] : []
+        )
+      : []
   );
-  const impact = computed(() =>
-    scopeLabel(
+  const proposed = computed(() => {
+    const p = proposal.value;
+    if (!p) return data.lines;
+    if (p.kind === 'effect') return editMix(data.lines, p.from, p.index ?? -1, p.cue) ?? data.lines;
+    return data.lines.map((line, i) => {
+      if (p.kind === 'music')
+        return { ...line, sound: withoutMusic(line.sound), cues: line.cues?.filter((c) => c.kind !== 'bgm') };
+      if (i < p.from || i > p.to) return line;
+      if (p.kind === 'space') return { ...line, soundscape: p.body };
+      if (p.from !== p.to && line.delivery.trim()) {
+        return line.delivery.includes(p.body)
+          ? line
+          : { ...line, delivery: line.delivery.trim().replace(/。$/u, '') + '。' + p.body };
+      }
+      return { ...line, delivery: p.body, manualDelivery: false };
+    });
+  });
+  const impact = computed(() => {
+    const p = proposal.value;
+    if (!p) return '';
+    return scopeLabel(
       performanceBlocks(proposed.value)
-        .filter((b) => !reuse.value.has(b.key))
+        .filter((b) => !reuse.value.has(b.key) && b.start <= p.to && b.end >= p.from)
         .flatMap(blockIndices)
-    )
-  );
+    );
+  });
   const handleAccept = () => {
+    if (!proposal.value || viewing.value || needsAsset.value) return;
     undo.value = data.lines;
     data.lines = proposed.value;
     proposal.value = undefined;
@@ -356,7 +469,6 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     edited();
   };
   // 复检与剧本提示共用同一份实时结果。只有模拟合成和混音全部完成才发布新版本。
-  const totalDuration = computed(() => blocks.value.reduce((total, b) => total + b.duration, 0));
   const trialBlock = ref<PerformanceBlock>();
   const requested = computed(() => (trialBlock.value ? blockIndices(trialBlock.value) : scope.value));
   const requestedScenes = computed(() => {
@@ -381,13 +493,6 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     stop();
     trialBlock.value = block;
     dialog.value = 'generate';
-  };
-  const handleSegmentPlay = (block: PerformanceBlock) => {
-    stop();
-    focus(block.start, false, false);
-    preview.value = block;
-    elapsed.value = 0;
-    handlePlay();
   };
   const handleGenerate = async () => {
     if (progress.value || viewing.value || (ready.value && !trialBlock.value)) return;
@@ -434,6 +539,12 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     const voices = blocks.value.flatMap(
       (block) => reuse.value.get(block.key) ?? blockIndices(block).map((i) => who(data.lines[i]!)!.voiceId)
     );
+    const prior = take.value;
+    const diff = prior ? firstAudibleChange(prior.lines, data.lines) : -1;
+    const retried = blocks.value.find((b) => data.trials?.some((t) => t.key === b.key));
+    modified.value = prior
+      ? Math.max(0, Math.min(diff >= 0 ? diff : data.lines.length, retried?.start ?? data.lines.length) - 1)
+      : undefined;
     const candidate: StudioTake = {
       draft: data.draft,
       lines: data.lines.map((line) => ({ ...line })),
@@ -443,9 +554,9 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     data.trials = [];
     data.takes.push(candidate);
     data.selected = data.takes.length - 1;
-    elapsed.value = 0;
     edited();
-    locate(0);
+    playback.seekToLine(modified.value ?? 0);
+    locate(modified.value ?? 0);
     toast.success(count ? '模拟配音完成，可以回听了' : '混音已更新，沿用原有人声');
   };
   const handleExport = () => {
@@ -455,37 +566,18 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     edited();
     toast.success('已记录模拟导出，未写入音频文件');
   };
-  const handlePlay = () => {
-    if (!audio.value) return;
-    if (playing.value) {
-      stop();
-      return;
-    }
-    player.closePlayer();
-    if (elapsed.value >= audio.value.duration) elapsed.value = 0;
-    playing.value = true;
-    timer = setInterval(() => {
-      if (!audio.value || ++elapsed.value >= audio.value.duration) {
-        stop();
-        return;
-      }
-      if (preview.value) return;
-      let offset = (elapsed.value / audio.value.duration) * totalDuration.value;
-      const block = blocks.value.find((item) => (offset -= item.duration) < 0);
-      if (block && (current.value < block.start || current.value > block.end)) focus(block.start);
-    }, 1000);
-  };
   const showVersion = (value?: number) => {
-    stop();
-    history.value = value;
-    proposal.value = undefined;
     dialog.value = '';
-    locate(0);
+    playback.switchRecording(value);
   };
   const handleRestore = () => {
     const version = viewing.value;
     if (!version || history.value === undefined) return;
     data.trials = [];
+    clearSelection();
+    modified.value = undefined;
+    proposal.value = undefined;
+    batch.value = undefined;
     data.selected = history.value;
     data.draft = version.draft;
     data.lines = version.lines.map((line) => ({ ...line }));
@@ -524,21 +616,31 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     }
     locate(issues.value[0] ?? 0);
   });
-  onBeforeUnmount(stop);
   return {
+    ...playback,
+    history,
+    manualChanges,
+    needsAsset,
+    chooseEffect,
+    batch,
+    batchRows,
+    batchRole,
+    checked,
+    openBatch,
+    applyBatch,
+    notes,
+    selectedBlock,
     data,
     lines,
     soundPlan,
     blocks,
     segmentHeads,
-    preview,
     sceneBlock,
     scenePrompt,
     handleScene,
     handleSaveScene,
     requestedScenes,
     handleSplit,
-    handleSegmentPlay,
     handleRequest,
     trialBlock,
     requested,
@@ -557,19 +659,12 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     flags,
     confirmDelivery,
     edited,
-    stop,
-    current,
-    range,
-    anchor,
     scope,
     scopeLabel,
     recorded,
     ready,
     changed,
     saved,
-    elapsed,
-    playing,
-    audio,
     who,
     dialog,
     draft,
@@ -578,7 +673,6 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     undo,
     impact,
     viewing,
-    locate,
     jump,
     handleAdd,
     handleAssign,
@@ -589,7 +683,6 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     handleUndo,
     handleGenerate,
     handleExport,
-    handlePlay,
     showVersion,
     handleRestore,
   };

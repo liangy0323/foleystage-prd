@@ -100,7 +100,10 @@ export const restage = (parsed: StudioLine[], original: StudioLine[], directed: 
     const source = original[j];
     if (!prev || !source || line.speaker !== source.speaker) return line;
     if (prev.roleId && (line.speaker || line.text === source.text)) line.roleId = prev.roleId;
-    if (line.delivery === source.delivery) line.delivery = prev.delivery;
+    if (line.delivery === source.delivery) {
+      line.delivery = prev.delivery;
+      if (prev.manualDelivery) line.manualDelivery = true;
+    }
     if (line.sound === source.sound) {
       line.sound = prev.sound;
       line.cues = prev.cues?.map((cue) => {

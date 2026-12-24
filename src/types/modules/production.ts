@@ -27,6 +27,8 @@ export interface StudioLine {
   text: string;
   roleId: string;
   delivery: string;
+  /** 作者已就地确认的演播指导，后续提案需提醒覆盖。 */
+  manualDelivery?: boolean;
   sound: string;
   speaker?: string;
   scene: number;

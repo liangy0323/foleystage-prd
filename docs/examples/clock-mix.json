@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "workId": "clock",
+  "episodeId": "ep1",
+  "scriptRev": 3,
+  "mixRev": 2,
+  "rendererVersion": "mix-v1",
+  "sampleRateHz": 48000,
+  "channels": 2,
+  "durationMs": 20200,
+  "assets": [
+    { "id": "a1", "durationMs": 3000 },
+    { "id": "a2", "durationMs": 12000 },
+    { "id": "a3", "durationMs": 3000 },
+    { "id": "a4", "durationMs": 1000 },
+    { "id": "wood", "durationMs": 1200 },
+    { "id": "strings", "durationMs": 30000 }
+  ],
+  "speech": [
+    { "segmentId": "s1", "requestId": "r1", "assetId": "a1", "startMs": 0, "endMs": 3000, "gainDb": 0, "lineIds": ["L01"] },
+    { "segmentId": "s2", "requestId": "r2", "assetId": "a2", "startMs": 3000, "endMs": 15000, "gainDb": 0, "lineIds": ["L02", "L03", "L04", "L05"] },
+    { "segmentId": "s3", "requestId": "r3", "assetId": "a3", "startMs": 15000, "endMs": 18000, "gainDb": 0, "lineIds": ["L06"] },
+    { "segmentId": "s4", "requestId": "r4", "assetId": "a4", "startMs": 19200, "endMs": 20200, "gainDb": 0, "lineIds": ["L07"] }
+  ],
+  "marks": [
+    { "requestId": "r1", "lineId": "L01", "startMs": 0, "endMs": 3000, "quality": "verified" },
+    { "requestId": "r2", "lineId": "L02", "startMs": 0, "endMs": 3800, "quality": "aligned" },
+    { "requestId": "r2", "lineId": "L03", "startMs": 3800, "endMs": 4900, "quality": "aligned" },
+    { "requestId": "r2", "lineId": "L04", "startMs": 4900, "endMs": 6000, "quality": "aligned" },
+    { "requestId": "r2", "lineId": "L05", "startMs": 8000, "endMs": 12000, "quality": "aligned" },
+    { "requestId": "r3", "lineId": "L06", "startMs": 0, "endMs": 3000, "quality": "verified" },
+    { "requestId": "r4", "lineId": "L07", "startMs": 0, "endMs": 1000, "quality": "verified" }
+  ],
+  "cues": [
+    {
+      "cueId": "knock", "kind": "sfx", "assetId": "wood",
+      "anchor": { "lineId": "L06", "edge": "end", "offsetMs": 0 },
+      "waitBeforeLine": "L07",
+      "startMs": 18000, "endMs": 19200, "trimInMs": 0, "trimOutMs": 1200,
+      "playMode": "once", "gainDb": -8, "fadeInMs": 0, "fadeOutMs": 0
+    },
+    {
+      "cueId": "low", "kind": "bgm", "assetId": "strings",
+      "anchor": { "lineId": "L05", "edge": "start", "offsetMs": 0 },
+      "until": { "lineId": "L06", "edge": "end", "offsetMs": 0 },
+      "startMs": 11000, "endMs": 18000, "trimInMs": 0, "trimOutMs": 7000,
+      "playMode": "once", "gainDb": -23, "fadeInMs": 600, "fadeOutMs": 3000
+    }
+  ],
+  "skippedCueIds": []
+}

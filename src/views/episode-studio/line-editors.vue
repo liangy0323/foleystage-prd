@@ -64,6 +64,7 @@
       placeholder="说说这句的语气、重音或停顿…"
       @keydown.enter.exact="submitDirection"
     />
+    <small v-if="hint">{{ hint }}</small>
     <footer>
       <base-button variant="ghost" size="xs" @click="guide?.hidePopover()">取消</base-button>
       <base-button variant="primary" type="submit" size="xs" :disabled="!direction.trim()">确认指导</base-button>
@@ -81,6 +82,8 @@ const props = defineProps<{
   portraits: Map<string, string>;
   selected?: string;
   index: number;
+  delivery?: string;
+  hint?: string;
 }>();
 const emit = defineEmits<{ assign: [id: string]; add: [name: string]; delivery: [direction: string] }>();
 const speaker = useTemplateRef<HTMLElement>('speaker');
@@ -99,7 +102,12 @@ const matches = computed(() => {
 });
 const canAdd = computed(
   () =>
-    query.value.trim() && query.value.trim() !== '旁白' && !props.roles.some((role) => role.name === query.value.trim())
+    query.value.trim() &&
+    query.value.trim() !== '旁白' &&
+    !props.roles.some(
+      (role) =>
+        role.name === query.value.trim() || role.aliases?.split(/[，,、]/).some((a) => a.trim() === query.value.trim())
+    )
 );
 const resetSearch = (event: ToggleEvent) => {
   if (event.newState !== 'open') return;
@@ -107,7 +115,10 @@ const resetSearch = (event: ToggleEvent) => {
   alignEnd.value = event.source?.getAttribute('data-align') === 'end';
 };
 const resetDirection = (event: ToggleEvent) => {
-  if (event.newState === 'open') direction.value = '';
+  if (event.newState === 'open')
+    void nextTick(() => {
+      direction.value = props.delivery ?? '';
+    });
 };
 const assign = (id: string) => {
   speaker.value?.hidePopover();
@@ -128,8 +139,7 @@ const move = (event: KeyboardEvent, step: number) => {
 const submitSearch = (event: KeyboardEvent) => {
   if (event.isComposing || !query.value.trim()) return;
   event.preventDefault();
-  if (!matches.value.length) add();
-  else if (matches.value.length === 1) assign(matches.value[0]!.id);
+  if (matches.value.length === 1) assign(matches.value[0]!.id);
 };
 const save = () => {
   if (!direction.value.trim()) return;

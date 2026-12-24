@@ -1,7 +1,7 @@
 <template>
   <base-dialog
     :model-value="true"
-    :title="(props.cue ? '调整' : '添加') + (music ? '配乐' : '音效')"
+    :title="(props.cue && !props.adding ? '调整' : '添加') + (music ? '配乐' : '音效')"
     :width="530"
     align-center
     @update:model-value="emits('close')"
@@ -41,6 +41,14 @@
           >退出<base-segmented v-model="exit" size="sm" :options="choices(['淡出', '停止'])" aria-label="退出方式"
         /></label>
       </div>
+      <small v-if="overlap">本段已有同类声音，请确认是否需要保留两层。</small>
+      <label v-if="!music"
+        >音效强度<base-segmented
+          v-model="level"
+          size="sm"
+          :options="choices(['轻衬', '标准', '突出'])"
+          aria-label="音效强度"
+      /></label>
       <label v-if="music"
         >配乐强度<base-segmented
           v-model="level"
@@ -56,7 +64,7 @@
     </div>
     <template #footer>
       <base-button
-        v-if="props.cue"
+        v-if="props.cue && !props.adding"
         variant="ghost"
         class="mix-panel__remove"
         @click="emits('save', undefined, props.start)"
@@ -84,6 +92,9 @@
 </template>
 
 <script setup lang="ts">
+import { sameSound } from '@/engine/director-preview';
+import { mixRows } from '@/engine/sound-plan';
+import { performanceBlocks } from '@/engine/performance';
 import QwenSfxDialog from '@/components/business/qwen-sfx-dialog/index.vue';
 import AssetImportDialog from '@/components/business/asset-import-dialog/index.vue';
 import { useAssetsStore } from '@/stores';
@@ -101,6 +112,7 @@ interface Props {
   end: number;
   /** 编辑已有安排时提供 */
   cue?: MixCue;
+  adding?: boolean;
 }
 interface Emits {
   close: [];
@@ -143,6 +155,28 @@ const entries = choices([
 ]);
 const exit = ref(props.cue?.exit ?? '淡出');
 const level = ref(props.cue?.level ?? '标准');
+const overlap = computed(() => {
+  if (music) return false;
+  const name = items.value.find((item) => item.id === assetId.value)?.name;
+  if (!name) return false;
+  const block = performanceBlocks(props.lines).find((b) => b.start <= start.value && b.end >= start.value);
+  return (
+    sameSound(name, props.lines[start.value]?.soundscape ?? '') ||
+    mixRows(props.lines).some(
+      (row, i) =>
+        block &&
+        i >= block.start &&
+        i <= block.end &&
+        row.some(
+          (c) =>
+            c.kind === 'sfx' &&
+            c !== props.cue &&
+            !(i === props.start && !props.adding && c.name === props.cue?.name) &&
+            sameSound(c.name, name)
+        )
+    )
+  );
+});
 const handleListen = () => {
   if (track.value) player.playTrack({ ...track.value, inline: true });
 };
@@ -156,7 +190,8 @@ const handleSave = () => {
       name,
       assetId: assetId.value,
       action: action.value,
-      ...(music ? { length: end.value - start.value + 1, exit: exit.value, level: level.value } : {}),
+      level: level.value,
+      ...(music ? { length: end.value - start.value + 1, exit: exit.value } : {}),
     },
     start.value
   );
