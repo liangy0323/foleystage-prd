@@ -1,4 +1,5 @@
 import { DEFAULT_WORKSPACE_ROOT } from '@/constants';
+import { effortOptions } from '@/engine/thinking-effort';
 import { useAppStore } from './app';
 import type {
   ExportSettingsConfig,
@@ -9,6 +10,7 @@ import type {
   PersistedSettingsSnapshot,
   ProxyMode,
   SettingsTabId,
+  ThinkingEffort,
   StartupCheckItem,
 } from '@/types';
 
@@ -196,6 +198,7 @@ export const useSettingsStore = defineStore('settings', () => {
           if (!patch) continue;
           if (typeof patch.baseUrl === 'string') provider.baseUrl = patch.baseUrl;
           if (typeof patch.model === 'string') provider.model = patch.model;
+          if (patch.effort && effortOptions(provider).includes(patch.effort)) provider.effort = patch.effort;
           if (isValidProxyMode(patch.proxyMode)) provider.proxyMode = patch.proxyMode;
           if (typeof patch.customProxyUrl === 'string') provider.customProxyUrl = patch.customProxyUrl;
         }
@@ -255,6 +258,7 @@ export const useSettingsStore = defineStore('settings', () => {
         presetId: provider.presetId,
         baseUrl: provider.baseUrl,
         model: provider.model,
+        effort: provider.effort,
         proxyMode: provider.proxyMode,
         customProxyUrl: provider.customProxyUrl,
       };
@@ -371,6 +375,14 @@ export const useSettingsStore = defineStore('settings', () => {
     persistNonSensitiveSettings();
   };
 
+  const setThinkingEffort = (effort?: ThinkingEffort): void => {
+    const provider = activeLlmProvider.value;
+    if (effort && !effortOptions(provider).includes(effort)) return;
+    if (provider.effort === effort) return;
+    provider.effort = effort;
+    persistNonSensitiveSettings();
+  };
+
   const addLlmModel = (
     presetId: LlmPresetId,
     input: Pick<LlmProviderConfig, 'label' | 'model' | 'baseUrl' | 'apiKey' | 'proxyMode' | 'customProxyUrl'>
@@ -417,6 +429,7 @@ export const useSettingsStore = defineStore('settings', () => {
   ): void => {
     const target = getLlmProvider(id);
     if (!target) return;
+    if (patch.model !== undefined && patch.model !== target.model) delete target.effort;
     Object.assign(target, patch);
     target.lastTestStatus = 'idle';
     target.lastTestMessage = '';
@@ -609,6 +622,7 @@ export const useSettingsStore = defineStore('settings', () => {
     addLlmModel,
     removeLlmModel,
     setActiveLlmProvider,
+    setThinkingEffort,
     updateLlmProvider,
     updateQwenTts,
     updateGlobalProxy,

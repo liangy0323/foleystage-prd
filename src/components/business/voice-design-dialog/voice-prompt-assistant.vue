@@ -43,27 +43,19 @@
       </small>
     </div>
 
-    <div class="prompt-assistant__compose">
-      <textarea
-        ref="input"
-        v-model="request"
-        rows="2"
-        aria-label="继续调整声音描述"
-        placeholder="说说想怎么调，比如「声音再低一点，尾音带点笑意」"
-        @keydown.enter.exact="onEnter"
-      />
-      <footer>
-        <chat-model />
-        <base-button size="sm" variant="primary" :disabled="!request.trim()" @click="revise">
-          <base-icon icon="Send" :size="14" />发送
-        </base-button>
-      </footer>
-    </div>
+    <ai-prompt-bar
+      ref="input"
+      v-model="request"
+      class="prompt-assistant__compose"
+      label="继续调整声音描述"
+      placeholder="说说想怎么调，比如「声音再低一点，尾音带点笑意」"
+      @send="revise"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
-import ChatModel from '@/components/business/chat-model/index.vue';
+import AiPromptBar from '@/components/business/ai-prompt-bar/index.vue';
 import type { CharacterGender, CharacterAgeGroup } from '@/types';
 import { formatVoiceAgeGroup, formatVoiceGender, VOICE_DESIGN_PROMPT_MAX_CHARS as maxChars } from '@/utils';
 import { reviseVoicePrompt } from './prompt-demo';
@@ -77,7 +69,7 @@ const revision = computed(() => versions.value[index.value]!);
 const length = computed(() => [...draft.value.trim()].length);
 const tooLong = computed(() => length.value > maxChars);
 const editor = useTemplateRef<HTMLTextAreaElement>('editor');
-const input = useTemplateRef<HTMLTextAreaElement>('input');
+const input = useTemplateRef<InstanceType<typeof AiPromptBar>>('input');
 
 function select(target: number) {
   revision.value.text = draft.value;
@@ -91,12 +83,6 @@ function revise() {
   versions.value.push({ request: detail, text: reviseVoicePrompt(draft.value, detail) });
   select(versions.value.length - 1);
   request.value = '';
-  input.value?.focus();
-}
-function onEnter(event: KeyboardEvent) {
-  if (event.isComposing) return;
-  event.preventDefault();
-  revise();
 }
 onMounted(() => input.value?.focus({ preventScroll: true }));
 </script>

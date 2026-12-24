@@ -20,6 +20,8 @@ export type LlmPresetId = 'deepseek' | 'kimi' | 'doubao' | 'glm' | 'minimax' | '
  */
 export type LlmProviderId = LlmPresetId | `model-${string}`;
 
+export type ThinkingEffort = 'off' | 'on' | 'low' | 'medium' | 'high' | 'max';
+
 /**
  * 大模型接口通信协议族
  */
@@ -58,6 +60,8 @@ export interface LlmProviderConfig {
    * 默认使用的模型名称
    */
   model: string;
+  /** 仅记录主动选择的档位，留空时沿用模型默认设置。 */
+  effort?: ThinkingEffort;
   /**
    * 仅存于当前内存会话的 API Key（正式桌面端经 safeStorage 加密存储，绝不写明文）
    */
@@ -199,7 +203,7 @@ export interface PersistedSettingsSnapshot {
   llmProviders: Partial<
     Record<
       LlmProviderId,
-      Pick<LlmProviderConfig, 'baseUrl' | 'model' | 'proxyMode' | 'customProxyUrl' | 'presetId' | 'label'>
+      Pick<LlmProviderConfig, 'baseUrl' | 'model' | 'effort' | 'proxyMode' | 'customProxyUrl' | 'presetId' | 'label'>
     >
   >;
   /**

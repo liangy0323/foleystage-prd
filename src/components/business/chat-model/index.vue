@@ -1,6 +1,7 @@
 <template>
   <base-select
     class="chat-model"
+    :disabled="disabled"
     size="sm"
     variant="ghost"
     placement="top"
@@ -29,6 +30,7 @@
 import ProviderLogo from '@/components/business/provider-logo/index.vue';
 import { useSettingsStore } from '@/stores';
 
+defineProps<{ disabled?: boolean }>();
 const settings = useSettingsStore();
 const { llmProviders, activeLlmProviderId } = storeToRefs(settings);
 const { setActiveLlmProvider } = settings;

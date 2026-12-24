@@ -460,20 +460,15 @@
             <base-button size="xs" variant="ghost" @click="handleDiscuss(true)">去掉配乐</base-button>
             <base-button v-if="undo" size="xs" variant="ghost" @click="handleUndo">撤销</base-button>
           </div>
-          <div class="episode-stage__input">
-            <small>{{ quoted ? '引用' + rangeLabel : '讨论整集' }}</small>
-            <textarea
-              v-model="message"
-              placeholder="说说你想调整的地方…"
-              @keydown.enter.exact.prevent="!$event.isComposing && handleDiscuss()"
-            />
-            <div class="episode-stage__row">
-              <chat-model />
-              <base-button size="xs" variant="primary" :disabled="!message.trim()" @click="handleDiscuss()"
-                ><base-icon icon="Send" :size="13" />发送</base-button
-              >
-            </div>
-          </div>
+          <ai-prompt-bar
+            v-model="message"
+            class="episode-stage__input"
+            label="与 AI 导演讨论表演"
+            placeholder="说说你想调整的地方…"
+            @send="handleDiscuss()"
+          >
+            <template #context>{{ quoted ? '引用' + rangeLabel : '讨论整集' }}</template>
+          </ai-prompt-bar>
         </div>
       </aside>
     </div>
@@ -619,7 +614,7 @@
 </template>
 <script setup lang="ts">
 import WorkCast from '@/components/business/work-cast/index.vue';
-import ChatModel from '@/components/business/chat-model/index.vue';
+import AiPromptBar from '@/components/business/ai-prompt-bar/index.vue';
 import VoiceDialogs from '@/components/business/role-card/voice-dialogs.vue';
 import { blockIndices } from '@/engine/performance';
 import { cueEnd } from '@/engine/sound-plan';

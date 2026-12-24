@@ -14,7 +14,6 @@
 
   header,
   footer,
-  &__box > div,
   &__ideas {
     display: flex;
     align-items: center;
@@ -90,33 +89,6 @@
   &__ideas {
     margin-bottom: 10px;
     flex-wrap: wrap;
-  }
-
-  &__box {
-    padding: 10px 12px;
-    background: var(--bg-field);
-    border-radius: var(--radius-xl);
-    border: 1px solid var(--border-default);
-
-    &:focus-within {
-      border-color: var(--color-primary-border);
-    }
-
-    textarea {
-      display: block;
-      resize: none;
-      width: 100%;
-      font-size: var(--font-size-base);
-      line-height: 1.65;
-      background: transparent;
-      outline: none;
-      border: 0;
-      margin-bottom: 10px;
-    }
-
-    > div {
-      justify-content: space-between;
-    }
   }
 }
 

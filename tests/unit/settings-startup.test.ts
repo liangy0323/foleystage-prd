@@ -4,6 +4,25 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useAppStore, useSettingsStore } from '@/stores';
 
 describe('设置中心与启动环境检测', () => {
+  it('思考偏好按模型独立保存，未知档位不写入，换模型 ID 或恢复默认后清空', () => {
+    setActivePinia(createPinia());
+    const settings = useSettingsStore();
+    settings.setActiveLlmProvider('deepseek');
+    settings.setThinkingEffort('high');
+    const id = settings.addLlmModel('deepseek', { ...settings.activeLlmProvider, label: '日常写作' });
+    expect(settings.activeLlmProvider.effort).toBeUndefined();
+    settings.setThinkingEffort('low');
+    settings.setThinkingEffort('on');
+    expect(settings.activeLlmProvider.effort).toBe('low');
+    settings.updateLlmProvider(id, { model: 'other' });
+    settings.setThinkingEffort('high');
+    expect(settings.activeLlmProvider.effort).toBeUndefined();
+    settings.setActiveLlmProvider('deepseek');
+    expect(settings.activeLlmProvider.effort).toBe('high');
+    settings.setThinkingEffort();
+    expect(settings.activeLlmProvider.effort).toBeUndefined();
+  });
+
   it('默认 LLM 不含阿里云百炼，语音引擎为独立的百炼业务空间', () => {
     setActivePinia(createPinia());
     const settings = useSettingsStore();

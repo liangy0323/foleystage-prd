@@ -40,33 +40,20 @@
           <base-button size="xs" @click="discuss('把悬念提前', 'hook')">把悬念提前</base-button>
           <base-button size="xs" @click="discuss('少用旁白，多用对白', 'dialogue')">少用旁白，多用对白</base-button>
         </div>
-        <div class="story-partner__box">
-          <textarea
-            v-model="message"
-            :disabled="!work.worldBible"
-            rows="2"
-            aria-label="与 AI 编剧讨论大纲"
-            placeholder="说说想怎么调整大纲…"
-            @keydown.enter.exact.prevent="!$event.isComposing && discuss(message)"
-          />
-          <div>
-            <chat-model />
-            <base-button
-              size="sm"
-              variant="primary"
-              :disabled="!message.trim() || !work.worldBible"
-              @click="discuss(message)"
-              ><base-icon icon="Send" :size="14" />发送</base-button
-            >
-          </div>
-        </div>
+        <ai-prompt-bar
+          v-model="message"
+          :disabled="!work.worldBible"
+          label="与 AI 编剧讨论大纲"
+          placeholder="说说想怎么调整大纲…"
+          @send="discuss(message)"
+        />
       </div>
     </aside>
   </section>
 </template>
 
 <script setup lang="ts">
-import ChatModel from '@/components/business/chat-model/index.vue';
+import AiPromptBar from '@/components/business/ai-prompt-bar/index.vue';
 import MarkdownPreview from '@/components/business/markdown-preview/index.vue';
 import type BaseScrollbar from '@/components/base/base-scrollbar/index.vue';
 import type { DramaProject } from '@/types';
