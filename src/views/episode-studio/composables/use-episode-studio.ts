@@ -585,36 +585,36 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     showVersion();
     edited();
   };
-  onMounted(async () => {
-    player.closePlayer();
-    if (preparing) {
-      if (!(await show(0, 720))) return;
-      data.draft = importedDraft(episode.sourceText, work.adaptation);
-      if (!(await show(1, 580))) return;
-      data.lines = prepareCast(data.draft, work.characters);
-      // 只为内置样例装配演示声音，保留用户已有的绑定。
-      if (episode.sourceText.trim() === sampleChapter && data.draft === sampleScript && episode.index === 1) {
-        const presets: Record<string, string> = {
-          旁白: 'voice-narrator-deep',
-          林夏: 'voice-female-soft',
-          周远: 'voice-male-lead-cold',
-        };
-        for (const role of work.characters) {
-          const voice = voiceActors.value.find((item) => item.id === presets[role.name]);
-          if (voice && !role.voiceId) castVoice(role, voice);
-        }
+  // 预览期间只做排版。停止或离开时不提前写入角色、音色和剧本。
+  const preparationDraft = computed(() => importedDraft(episode.sourceText, work.adaptation));
+  const preparationLines = computed(() => stageScript(preparationDraft.value, work.characters));
+  const handlePrepared = () => {
+    if (progress.value?.mode !== 'prepare') return;
+    data.draft = preparationDraft.value;
+    data.lines = prepareCast(data.draft, work.characters);
+    // 只为内置样例装配演示声音，保留用户已有的绑定。
+    if (episode.sourceText.trim() === sampleChapter && data.draft === sampleScript && episode.index === 1) {
+      const presets: Record<string, string> = {
+        旁白: 'voice-narrator-deep',
+        林夏: 'voice-female-soft',
+        周远: 'voice-male-lead-cold',
+      };
+      for (const role of work.characters) {
+        const voice = voiceActors.value.find((item) => item.id === presets[role.name]);
+        if (voice && !role.voiceId) castVoice(role, voice);
       }
-      if (!(await show(2, 560))) return;
-      const flagged = issues.value.length;
-      if (!(await show(3, 500)) || !(await show(4, 510))) return;
-      episode.production = data;
-      episode.lineCount = data.lines.length;
-      episode.flaggedCount = flagged;
-      delete episode.planned;
-      touch(work, episode);
-      finish();
     }
+    episode.production = data;
+    episode.lineCount = data.lines.length;
+    episode.flaggedCount = issues.value.length;
+    delete episode.planned;
+    touch(work, episode);
+    finish();
     locate(issues.value[0] ?? 0);
+  };
+  onMounted(() => {
+    player.closePlayer();
+    if (!preparing) locate(issues.value[0] ?? 0);
   });
   return {
     ...playback,
@@ -655,6 +655,8 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     lineStatus,
     groups,
     progress,
+    preparationLines,
+    handlePrepared,
     focusIssue,
     flags,
     confirmDelivery,

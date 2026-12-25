@@ -1,14 +1,20 @@
 <template>
+  <prepare-progress
+    v-if="progress?.mode === 'prepare'"
+    :title="props.work.title + ' / ' + props.episode.title"
+    :characters="props.episode.sourceText.length"
+    :lines="preparationLines"
+    @complete="handlePrepared"
+    @back="router.push({ name: 'drama-detail', params: { dramaId: props.work.id } })"
+  />
   <studio-progress
-    v-if="progress"
+    v-else-if="progress"
     :state="progress"
     :title="props.work.title + '  /  ' + props.episode.title"
     :note="
-      progress.mode === 'prepare'
-        ? '原稿 ' + props.episode.sourceText.length.toLocaleString() + ' 字'
-        : trialBlock
-          ? '本段试制 · ' + scopeLabel(requested)
-          : '新录 ' + scope.length + ' 句 · 复用 ' + (data.lines.length - scope.length) + ' 句 · ' + recorded + ' 字'
+      trialBlock
+        ? '本段试制 · ' + scopeLabel(requested)
+        : '新录 ' + scope.length + ' 句 · 复用 ' + (data.lines.length - scope.length) + ' 句 · ' + recorded + ' 字'
     "
   />
   <base-page v-else editor>
@@ -620,6 +626,7 @@ import { blockIndices } from '@/engine/performance';
 import { cueEnd } from '@/engine/sound-plan';
 import MixDialog from './mix-dialog.vue';
 import LineEditors from './line-editors.vue';
+import PrepareProgress from './prepare-progress.vue';
 import StudioProgress from './studio-progress.vue';
 import { formatDramaDuration, rolePortraits } from '@/utils';
 import type { AudioPlayerTrack, DramaProject, DramaEpisode } from '@/types';
@@ -701,6 +708,8 @@ const {
   issues,
   lineStatus,
   progress,
+  preparationLines,
+  handlePrepared,
   groups,
   flags,
   confirmDelivery,

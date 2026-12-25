@@ -38,12 +38,13 @@ const {
   closeSettings: handleCloseSettings,
 } = appStore;
 
+const route = useRoute();
 const settingsStore = useSettingsStore();
 const { shouldPromptOnStartup } = storeToRefs(settingsStore);
 const { openStartupCheck } = settingsStore;
 
 onMounted(() => {
-  if (shouldPromptOnStartup.value) {
+  if (route.name !== 'prepare-preview' && shouldPromptOnStartup.value) {
     openStartupCheck();
   }
 });

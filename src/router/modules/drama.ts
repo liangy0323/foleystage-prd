@@ -5,6 +5,12 @@ import type { RouteRecordRaw } from 'vue-router';
  */
 export const dramaRoutes: RouteRecordRaw[] = [
   {
+    path: 'preview/prepare',
+    name: 'prepare-preview',
+    component: () => import('@/views/episode-studio/prepare-preview.vue'),
+    meta: { title: '单集准备预览', sidebar: 'dramas' },
+  },
+  {
     path: 'dramas',
     name: 'dramas',
     component: () => import('@/views/drama-hub/index.vue'),
