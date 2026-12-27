@@ -638,6 +638,7 @@ const handleGeneratePreview = (): void => {
       index: nextIndex.value,
       title: episodeTitle.value.trim() || `第 ${nextIndex.value} 集`,
       sourceText: sourceText.value.trim(),
+      stage: 'draft' as const,
       status: 'draft' as const,
       lineCount: 0,
       flaggedCount: 0,

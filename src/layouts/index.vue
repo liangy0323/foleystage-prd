@@ -18,12 +18,14 @@
       </main>
     </div>
     <app-settings v-if="isSettingsOpen" @close="handleCloseSettings" />
+    <task-center v-show="!isSettingsOpen" />
     <startup-check-dialog />
   </div>
 </template>
 
 <script setup lang="ts">
 import foleyLogo from '@/assets/images/foleystage.svg';
+import TaskCenter from '@/components/business/task-center/index.vue';
 import AppSettings from './components/app-settings/index.vue';
 import StartupCheckDialog from '@/components/business/startup-check-dialog/index.vue';
 import AppSidebar from './components/app-sidebar/index.vue';

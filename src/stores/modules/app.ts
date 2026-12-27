@@ -659,6 +659,7 @@ const initialDramas: DramaProject[] = [
     episodes: [
       {
         id: 'ep-rb-1',
+        stage: 'ready',
         dramaId: 'drama-rainy-blade',
         index: 1,
         title: '第 1 集 · 破庙夜雨',
@@ -1052,7 +1053,7 @@ export const useAppStore = defineStore('app', () => {
     return dramas.value
       .flatMap((drama) =>
         drama.episodes
-          .filter((ep) => !ep.planned)
+          .filter((ep) => ep.stage !== 'planned')
           .map((ep) => ({
             dramaId: drama.id,
             dramaTitle: drama.title,
@@ -1646,6 +1647,7 @@ export const useAppStore = defineStore('app', () => {
     const nextIndex = drama.episodes.length + 1;
     const lineCount = estimateLines(input.sourceText);
     const episode: DramaEpisode = {
+      stage: 'draft',
       id: `ep-${crypto.randomUUID()}`,
       dramaId,
       index: nextIndex,
@@ -1685,6 +1687,7 @@ export const useAppStore = defineStore('app', () => {
     episode.durationText = '00:00';
     episode.flaggedCount = 0;
     episode.status = 'draft';
+    episode.stage = 'draft';
     episode.updatedAt = '已重拉最新章节';
     markEdit(dramaId, 'episodes', episodeId);
     drama.updatedAt = '刚刚更新';
@@ -1712,12 +1715,25 @@ export const useAppStore = defineStore('app', () => {
   const deleteEpisode = (dramaId: string, episodeId: string): void => {
     const drama = getDramaById(dramaId);
     if (!drama?.episodes.some((item) => item.id === episodeId)) return;
+    // 保留整本原稿与分集范围，解除关联后可从原稿目录重新制作。
+    for (const book of drama.manuscripts ?? []) {
+      for (const part of book.parts) if (part.episodeId === episodeId) delete part.episodeId;
+    }
     if (lastEditedUnit[dramaId] === episodeId) delete lastEditedUnit[dramaId];
     drama.episodes = drama.episodes.filter((item) => item.id !== episodeId);
     drama.episodes.forEach((ep, idx) => {
+      if (ep.index === idx + 1) return;
+      const prefix = `第 ${ep.index} 集`;
+      if (ep.title === prefix || ep.title.startsWith(prefix + ' · ')) {
+        ep.title = `第 ${idx + 1} 集` + ep.title.slice(prefix.length);
+      }
       ep.index = idx + 1;
     });
     delete workbenchCache[episodeId];
+    for (const [date, day] of Object.entries(activity)) {
+      day.episodes.delete(`${dramaId}/${episodeId}`);
+      if (!day.chapters.size && !day.episodes.size) delete activity[date];
+    }
     markEdit(dramaId);
     drama.updatedAt = '刚刚更新';
   };

@@ -195,7 +195,7 @@ describe('自带原稿批量建集', () => {
       index: 2,
       title: '第 2 集 · 新标题',
       sourceText: '第三章 重逢\r\n丙',
-      planned: true,
+      stage: 'planned',
     });
     expect(work.episodes[0]?.production).toBeUndefined();
     expect(book.parts[1]?.episodeId).toBeUndefined();

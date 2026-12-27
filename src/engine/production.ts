@@ -78,7 +78,7 @@ export const confirmEpisodes = (work: Pick<DramaProject, 'id' | 'episodes'>, boo
       index,
       title: '第 ' + index + ' 集 · ' + (part.title.trim() || '未命名'),
       sourceText: book.body.slice(part.start, part.end),
-      planned: true,
+      stage: 'planned',
       status: 'draft',
       durationText: '00:00',
       lineCount: 0,

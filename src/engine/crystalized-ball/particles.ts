@@ -23,11 +23,11 @@ const seeded = (start: number) => {
  * 在同一批顶点中先排布声波采样点，再填充球内浮尘。
  * 声波的第四个分量为负值，普通粒子用它存储色阶索引。
  */
-export const buildParticles = (): { home: Float32Array; seed: Float32Array; count: number } => {
+export const buildParticles = (compact = false): { home: Float32Array; seed: Float32Array; count: number } => {
   const random = seeded(1337);
-  const rows = 19;
-  const columns = 115;
-  const count = rows * columns + 6500;
+  const rows = compact ? 9 : 19;
+  const columns = compact ? 54 : 115;
+  const count = rows * columns + (compact ? 1400 : 6500);
   const home = new Float32Array(count * 4);
   const seed = new Float32Array(count * 4);
   let k = 0;

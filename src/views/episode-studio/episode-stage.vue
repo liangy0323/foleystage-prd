@@ -1,27 +1,5 @@
 <template>
-  <prepare-progress
-    v-if="progress?.mode === 'prepare'"
-    :title="props.work.title + ' / ' + props.episode.title"
-    :characters="props.episode.sourceText.length"
-    :lines="preparationLines"
-    @complete="handlePrepared"
-    @back="router.push({ name: 'drama-detail', params: { dramaId: props.work.id } })"
-  />
-  <studio-progress
-    v-else-if="progress"
-    :mode="progress.mode"
-    :tasks="progress.tasks"
-    @complete="handleProgressComplete"
-    @stop="handleStopProgress"
-    :title="props.work.title + '  /  ' + props.episode.title"
-    :note="
-      progress.mode === 'export'
-        ? '版本 ' + (data.selected + 1) + ' · ' + data.lines.length + ' 句'
-        : trialBlock
-          ? '本段试制 · ' + scopeLabel(requested)
-          : '新录 ' + scope.length + ' 句 · 复用 ' + (data.lines.length - scope.length) + ' 句 · ' + recorded + ' 字'
-    "
-  />
+  <studio-progress v-if="progress" :job="progress" @stop="handleStopProgress" />
   <base-page v-else editor>
     <template #header>
       <base-page-header
@@ -631,10 +609,10 @@ import { blockIndices } from '@/engine/performance';
 import { cueEnd } from '@/engine/sound-plan';
 import MixDialog from './mix-dialog.vue';
 import LineEditors from './line-editors.vue';
-import PrepareProgress from './prepare-progress.vue';
 import StudioProgress from './studio-progress.vue';
 import { formatDramaDuration, rolePortraits } from '@/utils';
 import type { AudioPlayerTrack, DramaProject, DramaEpisode } from '@/types';
+import { toast } from '@/composables';
 import { useEpisodeStudio } from './composables/use-episode-studio';
 
 /**
@@ -714,9 +692,6 @@ const {
   lineStatus,
   progress,
   handleStopProgress,
-  handleProgressComplete,
-  preparationLines,
-  handlePrepared,
   groups,
   flags,
   confirmDelivery,
@@ -726,7 +701,6 @@ const {
   current,
   range,
   scope,
-  recorded,
   ready,
   changed,
   saved,
@@ -756,6 +730,19 @@ const {
   showVersion,
   handleRestore,
 } = useEpisodeStudio(props.work, props.episode);
+// 从剧集菜单进入时只打开本次确认；返回、刷新和取消都不会再次触发。
+onMounted(() => {
+  const history = router.options.history;
+  const action = history.state.episodeAction;
+  if (action !== 'record' && action !== 'export') return;
+  history.replace(history.location, { episodeAction: null });
+  if (progress.value) return;
+  if (action === 'record' && !ready.value) handleRequest();
+  if (action === 'export') {
+    if (ready.value) dialog.value = 'export';
+    else toast.info('当前版本还不能导出，请先检查台词与配音');
+  }
+});
 const portraits = computed(() => rolePortraits(props.work.characters));
 const previewSound = (track: AudioPlayerTrack) => {
   stop();

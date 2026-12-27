@@ -39,7 +39,7 @@
       <drama-hero :drama="work" :duration="duration" />
       <div class="work-space__bar">
         <base-segmented v-model="tab" :options="tabs" aria-label="作品空间" />
-        <template v-if="tab === 'episodes' && work.episodes.length">
+        <div v-if="tab === 'episodes' && work.episodes.length" class="work-space__tools">
           <base-input
             v-model="keyword"
             class="work-space__search"
@@ -49,7 +49,7 @@
             ><template #prefix><base-icon icon="Search" :size="14" /></template
           ></base-input>
           <base-select v-model="filter" class="work-space__filter" :options="filters" aria-label="剧集状态" />
-        </template>
+        </div>
       </div>
       <section v-if="tab === 'episodes'">
         <div v-if="pending" class="work-space__continue">
@@ -77,25 +77,55 @@
             >清空筛选</base-button
           >
         </base-empty>
-        <button
-          v-for="ep in matches.slice(0, limit)"
+        <article
+          v-for="{ episode: ep, stage, job } in rows"
           :key="ep.id"
-          class="app-card app-card--interactive work-space__episode"
-          type="button"
-          @click="open(work, ep.id)"
+          class="app-card app-card--interactive work-space__row"
         >
-          <b class="u-tabular">第 {{ ep.index }} 集</b>
-          <div>
-            <strong>{{ episodeDisplayTitle(ep.title) }}</strong>
-            <p>{{ ep.sourceText.length.toLocaleString() }} 字 · {{ excerpt(ep) }}</p>
-          </div>
-          <small :class="{ 'is-ready': stateOf(ep) === 'ready' }"
-            >{{ labels[stateOf(ep)] }}{{ ep.durationText !== '00:00' ? ' · ' + ep.durationText : '' }}</small
-          >
-          <span class="work-space__action"
-            >{{ ep.planned ? '开始制作' : '继续制作' }}<base-icon icon="ArrowRight" :size="14"
-          /></span>
-        </button>
+          <button type="button" class="work-space__episode" @click="open(work, ep.id)">
+            <b class="u-tabular">第 {{ ep.index }} 集</b>
+            <div class="work-space__copy">
+              <strong>{{ episodeDisplayTitle(ep.title) }}</strong>
+              <p>{{ ep.sourceText.length.toLocaleString() }} 字 · {{ excerpt(ep) }}</p>
+            </div>
+            <small
+              v-if="job && isPending(job)"
+              class="work-space__progress u-tabular"
+              :class="{ 'is-paused': stage === 'paused' }"
+            >
+              {{ labels[stage] }} · {{ job.percent }}%
+              <i :style="{ width: job.percent + '%' }" />
+            </small>
+            <small
+              v-else
+              :class="{ 'is-ready': stage === 'ready', 'is-paused': stage === 'failed' }"
+              :title="job?.error"
+            >
+              {{ labels[stage] }}{{ stage === 'ready' && ep.durationText !== '00:00' ? ' · ' + ep.durationText : '' }}
+            </small>
+            <span class="work-space__action"
+              >{{
+                job && isPending(job)
+                  ? '查看进度'
+                  : stage === 'planned'
+                    ? '制作剧本'
+                    : stage === 'failed'
+                      ? '检查本集'
+                      : stage === 'draft'
+                        ? '进入制作'
+                        : '继续制作'
+              }}<base-icon icon="ArrowRight" :size="14"
+            /></span>
+          </button>
+          <episode-actions
+            :episode="ep"
+            :state="stage"
+            @open="open(work, ep.id)"
+            @record="open(work, ep.id, 'record')"
+            @export="open(work, ep.id, 'export')"
+            @remove="handleRemove(ep)"
+          />
+        </article>
         <p v-if="matches.length > 50" class="work-space__count">
           已显示 {{ Math.min(limit, matches.length) }} / {{ matches.length }} 集
         </p>
@@ -154,15 +184,16 @@
 <script setup lang="ts">
 import RoleReview from '@/components/business/role-review/index.vue';
 import BookReview from '@/components/business/book-review/index.vue';
-import { mixChanged } from '@/engine/performance';
-import { confirmEpisodes, recordingScope } from '@/engine/production';
+import EpisodeActions from './episode-actions.vue';
+import { episodeStage, episodeStageLabels as labels } from '@/engine/episode-stage';
+import { confirmEpisodes } from '@/engine/production';
 import DramaHero from '@/views/drama-detail/components/drama-hero/index.vue';
 import StoryPartner from '@/components/business/story-partner/index.vue';
 import { applyReviewedRoles } from '@/engine/role-suggestions';
 import WorkCast from '@/components/business/work-cast/index.vue';
 import ReadingPlan from '@/components/business/reading-plan/index.vue';
-import { useProduction } from '@/composables';
-import { useAppStore } from '@/stores';
+import { useProduction, confirmDialog, toast, useAudioPlayer } from '@/composables';
+import { useAppStore, useStudioTasks, isPending } from '@/stores';
 import { formatDramaDuration, episodeDisplayTitle, getEpisodeTrack } from '@/utils';
 import type { Manuscript, ReadingPart, DramaEpisode, DramaCharacter } from '@/types';
 
@@ -173,6 +204,35 @@ const app = useAppStore();
 const { saveStatus } = storeToRefs(app);
 const { getDramaById, markEdit } = app;
 const work = computed(() => getDramaById(String(route.params.dramaId)));
+const tasks = useStudioTasks();
+const player = useAudioPlayer();
+const handleRemove = async (ep: DramaEpisode) => {
+  const current = work.value;
+  if (!current) return;
+  const linked = current.manuscripts?.some((book) => book.parts.some((part) => part.episodeId === ep.id));
+  const confirmed = await confirmDialog({
+    title: '删除剧集',
+    message:
+      '确定删除「' +
+      ep.title +
+      '」吗？本集剧本和录音版本将一并移除。' +
+      (linked ? '整本原稿仍会保留，可从原稿目录重新制作。' : '此操作无法撤销。'),
+    type: 'danger',
+    confirmText: '删除',
+  });
+  if (!confirmed || current !== work.value || !current.episodes.includes(ep)) return;
+  const job = tasks.find(current.id, ep.id);
+  if (job && isPending(job)) return toast.info('请先结束本集的制作任务');
+  if (player.isTrackActive('drama-preview-' + ep.id)) player.closePlayer();
+  if (job) tasks.cancel(job);
+  app.deleteEpisode(current.id, ep.id);
+  for (const other of tasks.jobs) {
+    if (other.dramaId !== current.id) continue;
+    const item = app.getEpisodeById(current.id, other.episodeId);
+    if (item) other.title = current.title + ' / ' + item.title;
+  }
+  toast.success('已删除「' + ep.title + '」');
+};
 const tab = ref('episodes');
 const bookIndex = ref(0),
   index = ref(0);
@@ -222,18 +282,14 @@ const handleNew = () => router.push({ name: 'episode-create', params: { dramaId:
 const limit = ref(50),
   keyword = ref(''),
   filter = ref('all');
-const labels = { planned: '未开始', draft: '待配音', ready: '已生成', changed: '待更新' };
 const filters = [
   { label: '全部状态', value: 'all' },
   ...Object.entries(labels).map(([value, label]) => ({ value, label })),
 ];
-const stateOf = (ep: DramaEpisode): keyof typeof labels => {
-  if (ep.planned) return 'planned';
-  const p = ep.production,
-    take = p?.takes[p.selected];
-  if (p && take && (recordingScope(p.lines, take).length || mixChanged(p.lines, take) || p.trials?.length))
-    return 'changed';
-  return take || ep.durationText !== '00:00' ? 'ready' : 'draft';
+const rowFor = (episode: DramaEpisode) => {
+  const job = tasks.find(episode.dramaId, episode.id);
+  const stage = episodeStage(episode, job, work.value!.characters, app.voiceActors);
+  return { episode, job, stage };
 };
 const excerpt = (ep: DramaEpisode) =>
   ep.sourceText
@@ -245,11 +301,12 @@ const matches = computed(() => {
   return (
     work.value?.episodes.filter(
       (ep) =>
-        (filter.value === 'all' || filter.value === stateOf(ep)) &&
+        (filter.value === 'all' || filter.value === rowFor(ep).stage) &&
         (!q || ep.title.toLowerCase().includes(q) || String(ep.index) === q)
     ) ?? []
   );
 });
+const rows = computed(() => matches.value.slice(0, limit.value).map(rowFor));
 watch([keyword, filter, tab], () => {
   limit.value = 50;
 });

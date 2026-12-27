@@ -1029,8 +1029,8 @@ export interface DramaCharacterDraft {
  * 供剧目列表和导航读取的单集制作摘要
  */
 export interface DramaEpisode {
-  /** 已备好原文，首次进入制作页时才准备剧本。 */
-  planned?: boolean;
+  /** 最后一次保存的制作阶段；排队和进行中的任务仅在当前会话显示。 */
+  stage: 'planned' | 'draft' | 'ready' | 'changed';
   /**
    * 原稿与用于演播的文字分开保存
    */

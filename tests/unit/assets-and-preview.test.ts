@@ -113,6 +113,7 @@ describe('素材工坊与外部剧本两步预览流', () => {
       index: 9,
       title: '第 9 集 · 三更旧账',
       sourceText: EXTERNAL_SCRIPT_SAMPLE_TEXT,
+      stage: 'draft' as const,
       status: 'draft' as const,
       lineCount: 0,
       flaggedCount: 0,

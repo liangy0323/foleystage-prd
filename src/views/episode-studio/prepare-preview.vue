@@ -1,31 +1,11 @@
 <template>
-  <studio-progress
-    v-if="mode === 'export' || mode === 'effects'"
-    :key="mode"
-    :mode="mode === 'export' ? 'export' : 'record'"
-    :tasks="mode === 'export' ? exporting : effects"
-    :note="mode === 'export' ? '版本 1 · 104 句' : '新录 104 句 · 复用 0 句'"
-    title="老祖，你是这么破案的 / 第 1 集 · 半间古屋"
-    preview
-    @back="router.push({ name: 'dramas' })"
-  />
-  <prepare-progress
-    v-else
-    title="老祖，你是这么破案的 / 第 1 集 · 半间古屋"
-    :characters="3308"
-    :lines="lines"
-    :examples="examples"
-    preview
-    @back="router.push({ name: 'dramas' })"
-  />
+  <studio-progress :key="job.mode" :job="job" @restart="handleRestart" />
 </template>
-
 <script setup lang="ts">
-import PrepareProgress from './prepare-progress.vue';
+import { useStudioTasks } from '@/stores';
 import StudioProgress from './studio-progress.vue';
-import { exportTasks } from './composables/use-studio-progress';
+import { exportTasks, prepareTasks } from './composables/use-studio-progress';
 
-const router = useRouter();
 const route = useRoute();
 const mode = computed(() => route.query.mode);
 const exporting = exportTasks(1, '12:36').map((task) => ({ ...task, duration: task.duration * 3 }));
@@ -69,4 +49,49 @@ const lines = [
   ['旁白', '片刻后，墙里也响了三下。'],
   ['宋怀昭', '陈队，叫人来。'],
 ].map(([speaker, text]) => ({ speaker, text: text! }));
+
+const recording = [
+  { phase: '配音检查', label: '检查音色', detail: '旁白、陈国栋、宋怀昭', duration: 1800 },
+  ...effects,
+  ...['旁白 · 雨夜的巷子', '陈国栋、宋怀昭 · 推门', '宋怀昭 · 发现脚印', '陈国栋、宋怀昭 · 墙里的回应'].map(
+    (detail, i) => ({ phase: '人声合成', label: '第 ' + (i + 1) + ' 段', detail, duration: 2800 })
+  ),
+  { phase: '整合混音', label: '合并音轨', detail: '核对人声与环境音', duration: 2400 },
+];
+const jobs = useStudioTasks();
+const preview =
+  mode.value === 'record'
+    ? 'record'
+    : mode.value === 'effects'
+      ? 'effects'
+      : mode.value === 'export'
+        ? 'export'
+        : 'prepare';
+const start = () =>
+  jobs.start({
+    dramaId: 'preview',
+    episodeId: preview,
+    preview,
+    title: '老祖，你是这么破案的 / 第 1 集 · 半间古屋',
+    mode: preview === 'effects' ? 'record' : preview,
+    tasks:
+      preview === 'prepare'
+        ? prepareTasks(3308, lines, true, examples)
+        : preview === 'export'
+          ? exporting
+          : preview === 'record'
+            ? recording
+            : effects,
+    note:
+      preview === 'prepare'
+        ? '原稿 3,308 字 · 104 句'
+        : preview === 'export'
+          ? '版本 1 · 104 句'
+          : '新录 104 句 · 复用 0 句',
+  });
+const job = shallowRef(jobs.find('preview', preview) ?? start());
+const handleRestart = () => {
+  jobs.cancel(job.value);
+  job.value = start();
+};
 </script>

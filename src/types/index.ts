@@ -11,3 +11,4 @@ export * from './modules/studio';
 export * from './modules/render';
 
 export * from './modules/production';
+export * from './modules/studio-task';

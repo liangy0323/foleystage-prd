@@ -7,7 +7,7 @@
   >
     <div class="base-crystal-loading__visual" aria-hidden="true">
       <canvas v-if="!fallback" ref="canvas" @webglcontextlost.prevent="handleLost" />
-      <base-loading v-else :size="36" />
+      <slot v-else name="fallback"><base-loading :size="36" /></slot>
     </div>
     <span v-if="props.label" class="base-crystal-loading__title">{{ props.label }}</span>
   </div>
@@ -22,6 +22,8 @@ interface Props {
    * 遮罩背景色，支持 CSS 颜色和主题变量。
    */
   backgroundColor?: string;
+  /** 关闭后保留一帧，不再持续绘制。 */
+  animated?: boolean;
   /**
    * 正方形画布的期望边长，单位为 CSS 像素，空间不足时自动缩小。
    */
@@ -34,6 +36,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   backgroundColor: 'transparent',
+  animated: true,
   canvasSize: 240,
   label: '',
 });
@@ -41,25 +44,29 @@ const props = withDefaults(defineProps<Props>(), {
 const canvasSize = computed(() => `${Number.isFinite(props.canvasSize) ? Math.max(1, props.canvasSize) : 240}px`);
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const fallback = ref(false);
-let dispose: (() => void) | undefined;
+let ball: ReturnType<typeof import('@/engine/crystalized-ball').mountCrystalizedBall> | undefined;
+watch(
+  () => props.animated,
+  (value) => ball?.setAnimated(value)
+);
 
 const handleLost = (): void => {
-  dispose?.();
-  dispose = undefined;
+  ball?.dispose();
+  ball = undefined;
   fallback.value = true;
 };
 
 onMounted(async () => {
   try {
     const { mountCrystalizedBall } = await import('@/engine/crystalized-ball');
-    if (canvas.value) dispose = mountCrystalizedBall(canvas.value);
+    if (canvas.value) ball = mountCrystalizedBall(canvas.value, props.animated);
   } catch {
     // 图形设备不可用时保留普通加载指示，不中断调用方的任务。
     handleLost();
   }
 });
 
-onBeforeUnmount(() => dispose?.());
+onBeforeUnmount(() => ball?.dispose());
 </script>
 
 <style lang="scss" scoped>

@@ -15,7 +15,7 @@ export const workTimestamp = (work: DramaProject, edits: Readonly<Record<string,
 export const resumeEpisode = (work: DramaProject, lastId?: string) =>
   work.episodes.find((ep) => ep.id === lastId) ??
   work.episodes
-    .filter((ep) => !ep.planned)
+    .filter((ep) => ep.stage !== 'planned')
     .sort((a, b) => (b.editedAt ?? 0) - (a.editedAt ?? 0) || b.index - a.index)[0];
 
 /**
