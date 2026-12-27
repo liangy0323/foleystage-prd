@@ -1,7 +1,18 @@
 <template>
+  <studio-progress
+    v-if="mode === 'export' || mode === 'effects'"
+    :key="mode"
+    :mode="mode === 'export' ? 'export' : 'record'"
+    :tasks="mode === 'export' ? exporting : effects"
+    :note="mode === 'export' ? '版本 1 · 104 句' : '新录 104 句 · 复用 0 句'"
+    title="老祖，你是这么破案的 / 第 1 集 · 半间古屋"
+    preview
+    @back="router.push({ name: 'dramas' })"
+  />
   <prepare-progress
-    title="老祖宗，你这洗冤录不对劲 / 第 1 集 · 半间古屋"
-    :characters="3307"
+    v-else
+    title="老祖，你是这么破案的 / 第 1 集 · 半间古屋"
+    :characters="3308"
     :lines="lines"
     :examples="examples"
     preview
@@ -11,8 +22,24 @@
 
 <script setup lang="ts">
 import PrepareProgress from './prepare-progress.vue';
+import StudioProgress from './studio-progress.vue';
+import { exportTasks } from './composables/use-studio-progress';
 
 const router = useRouter();
+const route = useRoute();
+const mode = computed(() => route.query.mode);
+const exporting = exportTasks(1, '12:36').map((task) => ({ ...task, duration: task.duration * 3 }));
+const effects = [
+  '巷口的雨声渐弱',
+  '车轮碾过积水',
+  '手机短促振动两声',
+  '皮鞋踩上湿石阶',
+  '老木门转轴轻响',
+  '远处传来一声闷雷',
+  '墙内传来三声轻叩',
+  '厚重朴刀坠落青石板',
+].map((detail, i) => ({ phase: '独立音效', label: '音效 ' + (i + 1), detail, duration: 2400 }));
+
 // 仅供独立预览页演示流式节奏，不读取或修改任何作品。
 const examples = [
   '第 9 句「等一下，怎么只有进来的？」归属陈国栋',

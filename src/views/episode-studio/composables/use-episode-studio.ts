@@ -22,7 +22,7 @@ import {
   mixChanged,
   restage,
 } from '@/engine/performance';
-import { useStudioProgress } from './use-studio-progress';
+import { exportTasks, useStudioProgress, type StudioTask } from './use-studio-progress';
 import { toast, useProduction, useAudioPlayer } from '@/composables';
 import { useAppStore, useAssetsStore } from '@/stores';
 import { formatDramaDuration } from '@/utils';
@@ -67,7 +67,7 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     return p;
   };
   const preparing = !!episode.planned && !episode.production;
-  const { progress, start, show, finish } = useStudioProgress(preparing);
+  const { progress, run, finish } = useStudioProgress(preparing);
   if (!preparing && !episode.production) episode.production = initial();
   const data = episode.production ?? reactive(makeProduction(''));
   const take = computed(() => data.takes[data.selected]);
@@ -503,8 +503,10 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     stop();
     player.closePlayer();
     const count = indices.length;
-    start(count ? 'record' : 'remix', count);
-    if (!(await show(0, 540)) || !(await show(1, 620))) return;
+    const tasks: StudioTask[] = [
+      { phase: '配音检查', label: '复核剧本', detail: '核对台词归属与演播指导', duration: 540 },
+      { phase: '配音检查', label: '确认音色', detail: '检查出场角色与参考音频', duration: 620 },
+    ];
     const issue = pending();
     if (!data.lines.length || issue !== undefined) {
       finish();
@@ -513,14 +515,32 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
       toast.info(issues.value.length ? '还有项目需要确认，已定位到第一处' : '剧本为空，请先补充台词');
       return;
     }
-    if (count) {
-      const batches = Math.min(count, 20);
-      for (let i = 0; i < batches; i++) {
-        if (!(await show(2, Math.ceil(2200 / batches), Math.floor((i * count) / batches)))) return;
-      }
+    const sounds = soundRows.value.flatMap((row, i) =>
+      trial && (i < trial.start || i > trial.end) ? [] : row.filter((cue) => cue.track)
+    );
+    const effects = sounds.filter((cue) => cue.kind === 'sfx');
+    effects.forEach((cue, i) => {
+      tasks.push({ phase: '独立音效', label: '音效 ' + (i + 1), detail: cue.name, duration: 650 });
+    });
+    for (const block of segmentHeads.value.values()) {
+      if (trial ? block.start !== trial.start : block.recorded) continue;
+      tasks.push({
+        phase: '人声合成',
+        label: '第 ' + block.number + ' 段',
+        detail: block.names + ' · ' + scopeLabel(blockIndices(block)),
+        duration: 650,
+      });
     }
-    if (!(await show(count ? 3 : 2, 720, count))) return;
-    finish();
+    for (const cue of sounds.filter((item) => item.kind === 'bgm')) {
+      tasks.push({ phase: '整合混音', label: '铺设配乐', detail: cue.name, duration: 650 });
+    }
+    tasks.push({
+      phase: '整合混音',
+      label: '合并音轨',
+      detail: trial ? '合成本段试制音频' : '合成整集多轨母带',
+      duration: 800,
+    });
+    if (!(await run(count ? 'record' : 'remix', tasks))) return;
     const unresolved = pending();
     if (unresolved !== undefined) {
       locate(unresolved);
@@ -559,10 +579,19 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     locate(modified.value ?? 0);
     toast.success(count ? '模拟配音完成，可以回听了' : '混音已更新，沿用原有人声');
   };
-  const handleExport = () => {
-    if (!ready.value || !take.value || viewing.value) return;
-    take.value.exported = true;
+  const handleStopProgress = () => {
+    finish();
+    trialBlock.value = undefined;
+  };
+  const handleExport = async () => {
+    const currentTake = take.value;
+    if (progress.value || !ready.value || !currentTake || viewing.value) return;
+    stop();
+    player.closePlayer();
     dialog.value = '';
+    if (!(await run('export', exportTasks(data.selected + 1, formatDramaDuration(currentTake.duration))))) return;
+    if (!ready.value || take.value !== currentTake) return;
+    currentTake.exported = true;
     edited();
     toast.success('已记录模拟导出，未写入音频文件');
   };
@@ -655,6 +684,8 @@ export const useEpisodeStudio = (work: DramaProject, episode: DramaEpisode) => {
     lineStatus,
     groups,
     progress,
+    handleStopProgress,
+    handleProgressComplete: () => finish(true),
     preparationLines,
     handlePrepared,
     focusIssue,

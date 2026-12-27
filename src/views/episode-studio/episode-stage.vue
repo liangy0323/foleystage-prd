@@ -9,12 +9,17 @@
   />
   <studio-progress
     v-else-if="progress"
-    :state="progress"
+    :mode="progress.mode"
+    :tasks="progress.tasks"
+    @complete="handleProgressComplete"
+    @stop="handleStopProgress"
     :title="props.work.title + '  /  ' + props.episode.title"
     :note="
-      trialBlock
-        ? '本段试制 · ' + scopeLabel(requested)
-        : '新录 ' + scope.length + ' 句 · 复用 ' + (data.lines.length - scope.length) + ' 句 · ' + recorded + ' 字'
+      progress.mode === 'export'
+        ? '版本 ' + (data.selected + 1) + ' · ' + data.lines.length + ' 句'
+        : trialBlock
+          ? '本段试制 · ' + scopeLabel(requested)
+          : '新录 ' + scope.length + ' 句 · 复用 ' + (data.lines.length - scope.length) + ' 句 · ' + recorded + ' 字'
     "
   />
   <base-page v-else editor>
@@ -708,6 +713,8 @@ const {
   issues,
   lineStatus,
   progress,
+  handleStopProgress,
+  handleProgressComplete,
   preparationLines,
   handlePrepared,
   groups,
